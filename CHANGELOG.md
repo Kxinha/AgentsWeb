@@ -1,5 +1,53 @@
 # Changelog
 
+## 2.4.0 (2026-11-26)
+
+New
+
+- **Codex (OpenAI) is the third AI.** Start a Codex chat next to Claude Code and Antigravity. It runs the Codex
+  CLI you already use (`codex exec`), with its models, the effort levels each model offers and three
+  permission modes (Full access, Edit in the folder, Read only). Codex can join any chat with **Call another
+  AI**, and every joined pair (Claude and Codex, Antigravity and Codex) gets its own mixed colors and both
+  marks. The sidebar filter has a Codex tab.
+- **Codex sign in from any device.** Accounts, **Sign in with a code** shows a link and a one-time code: open
+  the link on the phone or the PC, type the code and the page notices by itself when you are in. **Browser on
+  the PC** is there too. Extra Codex accounts get their own `CODEX_HOME`, so logins never mix.
+- **Real Codex limits.** Usage and the sidebar show the 5 hour and weekly limits of your ChatGPT plan, read from
+  the Codex CLI itself (`codex app-server`, which opens no turn and spends nothing), plus credits when the
+  plan has them.
+- **Slash commands in the message box.** Type `/` and a command list opens, as in the terminal: arrows to pick,
+  Enter runs, Tab completes, Esc closes. Each AI gets its own list. Agents Web runs `/clear`, `/compact` (for
+  Antigravity and Codex), `/loop`, `/model`, `/effort`, `/usage` and `/new` itself. Claude chats also list the
+  Claude Code commands and skills your CLI reports (`/compact`, `/context`, `/init`, `/review`, your own
+  skills...), and Antigravity chats list the commands of `agy /help`. Saved prompts sit in the same list.
+- **`/loop`, work that goes on while you are away.** `/loop 30m run the tests and fix what fails` runs the
+  task now and again every 30 minutes, and `/loop <task>` lets the AI choose when to run next (1 to 60
+  minutes, longer when nothing changes) and stop by itself when the task is done. In Claude chats it is the
+  Claude Code `/loop`, and Agents Web keeps its wakeups and scheduled jobs alive after the CLI exits, so they
+  no longer die with the session. A bar above the message box shows the run, the mode and the next run, with
+  **Run now** and **Stop loop**, and the chat list marks chats with a loop. A loop survives a restart of the
+  service and ends with `/loop stop`, after 7 days, or after 3 failed runs in a row, with a note saying why.
+- **`/clear` and `/compact` you can see.** `/clear` starts a fresh session in the same chat, and a line in the
+  chat marks where the AI forgot everything before it. `/compact` shows a card with the context size before
+  and after (Claude), or folds the summary a fresh Antigravity or Codex session starts from.
+- **Codex look.** Dark teal and cyan theme with a slow animated background: drifting glows, a faint dot grid,
+  floating code symbols and a large Codex mark that spins faster while a reply is being written. A light
+  version follows the Light theme.
+- **Smoother page.** New messages slide in, dialogs fade in over a blurred backdrop, notices slide up, and the
+  open chat has an accent bar in the list.
+
+Changed
+
+- **Void is true black.** Every surface is now `#000` (sidebar, header, messages, box, menus, dialogs), the glow
+  of the planet is gone, the stars are fewer and fainter, and only the mascot of the chat's own AI (both in a
+  joined chat) drifts at the side.
+- **Fewer tokens.** The Rich replies hint is shorter (about 140 tokens, was about 250) and asks for a preview
+  only when a chart really helps. Claude chats compact by themselves at 300k tokens of context by default;
+  Settings, **Tokens**, **Compact Claude chats at** picks 150k, 200k, 300k, 500k or the CLI default. A **Big
+  context** chip with `/compact` appears in the token bar above 150k, because every message re-reads the whole
+  context.
+- Settings has a **Codex** section for the permission mode of new Codex chats.
+
 ## 2.3.1 (2026-11-19)
 
 Fixed

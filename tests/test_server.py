@@ -88,7 +88,30 @@ FAKE_CLAUDE = textwrap.dedent(f"""\
     with open(H + "/claude-args.jsonl") as f:
         n = len(f.read().splitlines())
     out({{"type": "system", "subtype": "init", "session_id": "{SID}", "model": "claude-fake-1",
-         "permissionMode": "bypassPermissions"}})
+         "permissionMode": "bypassPermissions", "slash_commands": ["compact", "context", "loop", "fakeskill", "doctor"],
+         "terminal_slash_commands": ["doctor"], "skills": ["fakeskill", "loop"]}})
+    if prompt.strip() == "/compact":
+        out({{"type": "system", "subtype": "status", "status": "compacting", "session_id": "{SID}"}})
+        out({{"type": "system", "subtype": "compact_boundary", "session_id": "{SID}",
+             "compact_metadata": {{"trigger": "manual", "pre_tokens": 19553, "post_tokens": 5815}}}})
+        out({{"type": "user", "message": {{"role": "user", "content": "<local-command-stdout>Compacted </local-command-stdout>"}}}})
+        out({{"type": "result", "subtype": "success", "is_error": False, "result": "", "num_turns": 0, "session_id": "{SID}"}})
+        ate_fechar()
+        sys.exit(0)
+    if prompt.strip() == "/context":
+        out({{"type": "user", "message": {{"role": "user", "content": "<local-command-stdout>## Context Usage 11.9k</local-command-stdout>"}}}})
+        out({{"type": "result", "subtype": "success", "is_error": False, "result": "", "num_turns": 0, "session_id": "{SID}"}})
+        ate_fechar()
+        sys.exit(0)
+    if prompt.startswith("schedule wakeup") or prompt.startswith("cron create") or prompt.startswith("cron delete"):
+        if prompt.startswith("schedule wakeup"):
+            nome, e, res = "ScheduleWakeup", {{"delaySeconds": 120, "prompt": "/loop check the build", "reason": "waiting"}}, "Next wakeup scheduled"
+        elif prompt.startswith("cron create"):
+            nome, e, res = "CronCreate", {{"cron": "*/5 * * * *", "prompt": "run the tests", "recurring": True}}, "Scheduled recurring job 4355afb5 (Every 5 minutes)."
+        else:
+            nome, e, res = "CronDelete", {{"id": "4355afb5"}}, "Cancelled job 4355afb5."
+        out({{"type": "assistant", "message": {{"id": "m0", "content": [{{"type": "tool_use", "id": "tw1", "name": nome, "input": e}}]}}}})
+        out({{"type": "user", "message": {{"content": [{{"type": "tool_result", "tool_use_id": "tw1", "content": res}}]}}}})
     if os.path.exists((os.environ.get("CLAUDE_CONFIG_DIR") or H + "/.claude") + "/limitado"):
         # an account at its usage limit, as the real CLI reports it
         out({{"type": "rate_limit_event", "rate_limit_info": {{"status": "rejected", "rateLimitType": "five_hour",
@@ -170,6 +193,86 @@ FAKE_AGY = textwrap.dedent(f"""\
 """)
 
 
+# A tiny stand-in for the Codex CLI: `codex exec --json [...] [resume <id>] -` with the prompt on stdin,
+# plus the read-only commands Agents Web uses (login status, debug models, app-server).
+FAKE_CODEX = textwrap.dedent(f"""\
+    #!{sys.executable}
+    import json, os, sys
+    args = sys.argv[1:]
+    home = os.environ.get("CODEX_HOME") or os.environ["HOME"] + "/.codex"
+    with open(os.environ["HOME"] + "/codex-args.jsonl", "a") as f:
+        f.write(json.dumps({{"args": args, "codex_home": os.environ.get("CODEX_HOME", "")}}) + "\\n")
+    def out(d):
+        print(json.dumps(d))
+        sys.stdout.flush()
+    if args[:2] == ["login", "status"]:
+        print("Logged in using ChatGPT")
+        sys.exit(0)
+    if args[:2] == ["login", "--device-auth"]:
+        if os.path.exists(os.environ["HOME"] + "/codex-login-mudo"):
+            sys.exit(1)
+        print("\x1b[1mOpen this link:\x1b[0m https://auth.example.invalid/codex/device.")
+        print("Enter this one-time code: ABCD-12345")
+        sys.stdout.flush()
+        sys.exit(0)
+    if args[:2] == ["debug", "models"]:
+        out({{"models": [
+            {{"slug": "gpt-fake-1", "display_name": "GPT Fake 1", "visibility": "list", "priority": 1,
+              "default_reasoning_level": "medium",
+              "supported_reasoning_levels": [{{"effort": "low"}}, {{"effort": "medium"}}, {{"effort": "high"}}]}},
+            {{"slug": "gpt-hidden", "display_name": "Hidden", "visibility": "hide", "priority": 2}}]}})
+        sys.exit(0)
+    if args[:1] == ["app-server"]:
+        for linha in sys.stdin:
+            d = json.loads(linha)
+            if d.get("method") == "initialize":
+                out({{"id": d["id"], "result": {{"userAgent": "fake"}}}})
+                # the real server also sends requests and notifications of its own, with ids of its own
+                out({{"id": 7, "method": "account/chatgptAuthTokens/refresh", "params": {{}}}})
+                out({{"method": "account/updated", "params": {{}}}})
+            elif d.get("method") == "account/rateLimits/read":
+                out({{"id": d["id"], "result": {{"ordinaryUsageAllowed": True, "rateLimits": {{
+                    "limitId": "codex", "planType": "plus",
+                    "primary": {{"usedPercent": 12, "windowDurationMins": 300, "resetsAt": 1900000000}},
+                    "secondary": {{"usedPercent": 40, "windowDurationMins": 10080, "resetsAt": 1900500000}}}}}}}})
+            elif d.get("method") == "account/read":
+                out({{"id": d["id"], "result": {{"account": {{"type": "chatgpt", "email": "fake@example.com",
+                                                              "planType": "plus"}}}}}})
+        sys.exit(0)
+    if args[:1] != ["exec"]:
+        sys.exit(2)
+    prompt = sys.stdin.read()
+    with open(os.environ["HOME"] + "/codex-prompts.jsonl", "a") as f:
+        f.write(json.dumps(prompt) + "\\n")
+    tid = args[args.index("resume") + 1] if "resume" in args else "019a0000-0000-7000-8000-00000000c0de"
+    linhas = [l for l in prompt.strip().splitlines() if l.strip()]
+    ultima = linhas[-1] if linhas else ""
+    out({{"type": "thread.started", "thread_id": tid}})
+    out({{"type": "turn.started"}})
+    if "fail" in ultima:
+        out({{"type": "error", "message": "Reconnecting... 1/5"}})
+        out({{"type": "turn.failed", "error": {{"message": "the fake model failed"}}}})
+        sys.exit(1)
+    out({{"type": "item.completed", "item": {{"id": "item_0", "type": "reasoning", "text": "**Thinking** about it"}}}})
+    if "slow" in ultima:
+        import time
+        time.sleep(3)
+    if "run" in ultima:
+        out({{"type": "item.started", "item": {{"id": "item_1", "type": "command_execution", "command": "bash -lc ls",
+             "aggregated_output": "", "exit_code": None, "status": "in_progress"}}}})
+        out({{"type": "item.completed", "item": {{"id": "item_1", "type": "command_execution", "command": "bash -lc ls",
+             "aggregated_output": "a.txt\\n", "exit_code": 0, "status": "completed"}}}})
+    reply = "codex: " + ultima
+    if "stop the loop" in ultima:
+        reply += "\\n<<loop stop>>"
+    elif "loop again" in ultima:
+        reply += "\\n<<loop next=5>>"
+    out({{"type": "item.completed", "item": {{"id": "item_2", "type": "agent_message", "text": reply}}}})
+    out({{"type": "turn.completed", "usage": {{"input_tokens": 1200, "cached_input_tokens": 1000, "output_tokens": 30,
+         "reasoning_output_tokens": 10}}}})
+""")
+
+
 def porta_livre():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -192,6 +295,9 @@ class Servidor:
         agy = binarios / "agy"
         agy.write_text(FAKE_AGY)
         agy.chmod(0o755)
+        codex = binarios / "codex"
+        codex.write_text(FAKE_CODEX)
+        codex.chmod(0o755)
         run = self.tmp / "run"
         run.mkdir(mode=0o700)
         self.porta = porta_livre()
@@ -837,7 +943,7 @@ class TestServidor(unittest.TestCase):
         self.s.espera_parado(c["id"])
         a, _ = self.s.execucoes()[-1]
         ajuste = json.loads(a[a.index("--settings") + 1])
-        self.assertEqual(ajuste, {"autoMemoryDirectory": str(A / "projects" / nome / "memory")})
+        self.assertEqual(ajuste, {"autoMemoryDirectory": str(A / "projects" / nome / "memory"), "autoCompactWindow": 300000})
         m = A / "projects" / nome / "memory"
         self.assertEqual((m / "tabs.md").read_text(), "tabs")
         self.assertEqual((m / "style.md").read_text(), "style A")
@@ -864,13 +970,15 @@ class TestServidor(unittest.TestCase):
         c3 = self.s.api("/api/chats", {"agente": "claude", "conta": "claude1", "cwd": str(repo)})
         self.s.api(f"/api/chats/{c3['id']}/enviar", {"texto": "hi"})
         self.s.espera_parado(c3["id"])
-        self.assertNotIn("--settings", self.s.execucoes()[-1][0])
+        a = self.s.execucoes()[-1][0]
+        self.assertNotIn("autoMemoryDirectory", json.loads(a[a.index("--settings") + 1]) if "--settings" in a else {})
         # turned off: each account keeps its own memory
         self.s.api("/api/preferencias", {"memoria_unica": False})
         try:
             self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "hi"})
             self.s.espera_parado(c["id"])
-            self.assertNotIn("--settings", self.s.execucoes()[-1][0])
+            a = self.s.execucoes()[-1][0]
+            self.assertNotIn("autoMemoryDirectory", json.loads(a[a.index("--settings") + 1]) if "--settings" in a else {})
         finally:
             self.s.api("/api/preferencias", {"memoria_unica": True})
 
@@ -1449,6 +1557,310 @@ class TestServidor(unittest.TestCase):
         # joining with an account that is gone is refused at once
         self.s.api(f"/api/chats/{c['id']}/convidar", {"agente": "claude", "conta": cid_conta, "modo": "junto"},
                    esperado=400)
+
+
+    # ---------------------------------------------------------------- Codex (2.4.0)
+    def args_codex(self):
+        p = self.s.home / "codex-args.jsonl"
+        return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def execs_codex(self):
+        return [x["args"] for x in self.args_codex() if x["args"][:1] == ["exec"]]
+
+    def prompts_codex(self):
+        p = self.s.home / "codex-prompts.jsonl"
+        return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def chat_codex(self, **kw):
+        return self.s.api("/api/chats", {"agente": "codex", **kw})
+
+    def test_codex_conversa_ferramentas_e_retomada(self):
+        c = self.chat_codex()
+        self.assertEqual(c["conta"], "openai")
+        self.assertEqual(c["perm"], "full")
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "please run it"})
+        chat = self.s.espera_parado(c["id"])
+        m = chat["mensagens"][-1]
+        self.assertEqual(m["texto"], "codex: please run it")
+        self.assertIn("Thinking", m["pensamento"])
+        self.assertEqual([f["nome"] for f in m["ferramentas"]], ["Bash"])
+        self.assertEqual(m["ferramentas"][0]["saida"].strip(), "a.txt")
+        self.assertEqual(m["uso"]["entrada"], 200)   # OpenAI counts the cached part inside input_tokens
+        self.assertEqual(m["uso"]["cache_l"], 1000)
+        self.assertEqual(chat["sessao"], "019a0000-0000-7000-8000-00000000c0de")
+        a = self.execs_codex()[-1]
+        self.assertEqual(a[:4], ["exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox"])
+        self.assertEqual(a[-1], "-")
+        self.assertNotIn("resume", a)
+        self.assertIn("[Interface note:", self.prompts_codex()[-1])
+        # the next message resumes the same thread, without the note
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "second"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertEqual(chat["mensagens"][-1]["texto"], "codex: second")
+        a = self.execs_codex()[-1]
+        self.assertEqual(a[-3:], ["resume", "019a0000-0000-7000-8000-00000000c0de", "-"])
+        self.assertNotIn("[Interface note:", self.prompts_codex()[-1])
+
+    def test_codex_permissao_esforco_e_falha(self):
+        c = self.chat_codex(perm="read-only", modelo="gpt-fake-1", effort="high")
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "make it fail"})
+        chat = self.s.espera_parado(c["id"])
+        a = self.execs_codex()[-1]
+        for par in (["-m", "gpt-fake-1"], ["-c", 'model_reasoning_effort="high"'], ["-c", 'sandbox_mode="read-only"']):
+            i = a.index(par[0], a.index(par[1]) - 1)
+            self.assertEqual(a[i:i + 2], par)
+        self.assertNotIn("--dangerously-bypass-approvals-and-sandbox", a)
+        self.assertEqual(chat["mensagens"][-1]["erro"], "the fake model failed")
+        self.assertEqual(chat["mensagens"][-1]["effort"], "high")
+
+    def test_codex_conta_modelos_e_uso(self):
+        st = self.s.api("/api/contas/status?forcar=1")
+        self.assertTrue(st["openai"]["logado"])
+        ms = self.s.api("/api/modelos?agente=codex")
+        self.assertEqual([m["id"] for m in ms], ["gpt-fake-1"])
+        self.assertEqual(ms[0]["esforcos"], ["low", "medium", "high"])
+        uso = self.s.api("/api/uso?forcar=openai")
+        lim = uso["limites"]["openai"]
+        self.assertEqual([(j["nome"], j["usado"]) for j in lim["janelas"]], [("5 hours", 12), ("Weekly", 40)])
+        self.assertEqual(lim["email"], "fake@example.com")
+        self.assertEqual(lim["plano"], "plus")
+        # a second Codex account gets its own CODEX_HOME
+        n = self.s.api("/api/contas/nova", {"agente": "codex", "nome": "Work GPT"})
+        c = self.chat_codex(conta=n["id"])
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "hi"})
+        self.s.espera_parado(c["id"])
+        self.assertTrue(self.args_codex()[-1]["codex_home"].endswith("/contas/" + n["id"]))
+
+    def test_codex_login_com_codigo(self):
+        conta = {"id": "openai"}   # the default Codex account
+        r = self.s.api("/api/contas/login", {"id": conta["id"], "dispositivo": True})
+        self.assertEqual(r, {"url": "https://auth.example.invalid/codex/device", "codigo": "ABCD-12345"})
+        (self.s.home / "codex-login-mudo").write_text("")
+        try:
+            self.s.api("/api/contas/login", {"id": conta["id"], "dispositivo": True}, esperado=400)
+        finally:
+            (self.s.home / "codex-login-mudo").unlink()
+        # both sign in runs are reaped: no zombie stays under the server
+        def zumbis():
+            out = subprocess.run(["ps", "-o", "stat=", "--ppid", str(self.s.proc.pid)],
+                                 capture_output=True, text=True).stdout
+            return [l for l in out.split() if l.startswith("Z")]
+        for _ in range(40):
+            if not zumbis():
+                break
+            time.sleep(0.1)
+        self.assertEqual(zumbis(), [])
+
+    # ---------------------------------------------------------------- slash commands
+    def test_comandos_da_lista(self):
+        nomes = lambda ag: [x["nome"] for x in self.s.api(f"/api/comandos?agente={ag}")]
+        cx = nomes("codex")
+        for n in ("clear", "compact", "loop", "model", "effort", "usage", "new"):
+            self.assertIn(n, cx)
+        c = self.novo_chat()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "hi"})
+        self.s.espera_parado(c["id"])
+        cl = self.s.api(f"/api/comandos?chat={c['id']}")
+        por = {x["nome"]: x for x in cl}
+        self.assertEqual(por["compact"]["fonte"], "cli")
+        self.assertEqual(por["fakeskill"]["fonte"], "skill")
+        self.assertNotIn("doctor", por)   # works only in the terminal
+        self.assertEqual(len([x for x in cl if x["nome"] == "loop"]), 1)
+
+    def test_clear_abre_sessao_nova(self):
+        c = self.chat_codex()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "one"})
+        self.s.espera_parado(c["id"])
+        r = self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/clear"})
+        self.assertIn("cleared", r["aviso"])
+        chat = self.s.api(f"/api/chats/{c['id']}")
+        self.assertEqual(chat["sessao"], "")
+        self.assertEqual(chat["divisores"][-1], {**chat["divisores"][-1], "i": 2, "tipo": "limpo"})
+        self.assertEqual(len(chat["mensagens"]), 2)   # /clear itself is no message
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "two"})
+        self.s.espera_parado(c["id"])
+        self.assertNotIn("resume", self.execs_codex()[-1])
+        self.assertIn("[Interface note:", self.prompts_codex()[-1])
+
+    def test_model_e_effort_pelo_texto(self):
+        c = self.chat_codex()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/model gpt-fake-1"})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/effort low"})
+        chat = self.s.api(f"/api/chats/{c['id']}")
+        self.assertEqual((chat["modelo"], chat["effort"]), ("gpt-fake-1", "low"))
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/effort turbo"}, esperado=400)
+        self.assertEqual(chat["mensagens"], [])
+
+    def test_compact_codex_resume_numa_sessao_nova(self):
+        c = self.chat_codex()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "remember banana"})
+        self.s.espera_parado(c["id"])
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/compact"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertIn("Summarize our whole conversation", self.prompts_codex()[-1])
+        self.assertEqual(chat["mensagens"][-2]["texto"], "/compact")
+        self.assertTrue(chat["mensagens"][-1]["compacto"]["web"])
+        self.assertEqual(chat["sessao"], "")
+        self.assertTrue(chat["resumo_ctx"])
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "what now"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertNotIn("resume", self.execs_codex()[-1])
+        self.assertIn("[Summary of this chat so far", self.prompts_codex()[-1])
+        self.assertNotIn("resumo_ctx", chat)
+        self.assertTrue(chat["sessao"])
+
+    def test_compact_e_context_do_claude(self):
+        c = self.novo_chat()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "hi"})
+        self.s.espera_parado(c["id"])
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/compact"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertEqual(self.s.stdin_claude()[-1]["message"]["content"], "/compact")
+        self.assertEqual(chat["mensagens"][-1]["compacto"], {"antes": 19553, "depois": 5815, "como": "manual"})
+        self.assertEqual(chat["divisores"][-1]["tipo"], "compacto")
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/context"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertEqual(chat["mensagens"][-1]["texto"], "## Context Usage 11.9k")
+        self.assertTrue(chat["mensagens"][-1]["local"])
+
+    # ---------------------------------------------------------------- loops
+    def test_loop_codex_no_ritmo_dele(self):
+        c = self.chat_codex()
+        r = self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop loop again"})
+        self.assertTrue(r["rodando"])
+        chat = self.s.espera_parado(c["id"])
+        self.assertIn("Agents Web loop, run 1", self.prompts_codex()[-1])
+        self.assertEqual(chat["mensagens"][-1]["texto"], "codex: loop again")   # the marker is gone
+        lp = chat["loop"]
+        self.assertEqual(lp["modo"], "ritmo")
+        self.assertAlmostEqual(lp["proximo"], time.time() + 300, delta=15)
+        self.assertGreaterEqual(self.s.api("/api/estado")["chats"][0]["loop"], 1)
+        # run now (the page's button): run 2 goes out with the same task
+        self.s.api(f"/api/chats/{c['id']}/loop", {"agora": True})
+        fim = time.time() + 15
+        while time.time() < fim and len(self.s.api(f"/api/chats/{c['id']}")["mensagens"]) < 4:
+            time.sleep(0.1)
+        chat = self.s.espera_parado(c["id"])
+        self.assertEqual(chat["mensagens"][-2]["loop"], 2)
+        self.assertIn("Agents Web loop, run 2", self.prompts_codex()[-1])
+        self.assertEqual(chat["loop"]["voltas"], 2)
+        r = self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop stop"})
+        self.assertEqual(r["aviso"], "Loop stopped")
+        chat = self.s.api(f"/api/chats/{c['id']}")
+        self.assertNotIn("loop", chat)
+        self.assertEqual(chat["ultimo_loop"]["voltas"], 2)
+
+    def test_parar_uma_volta_no_ritmo_da_ia_encerra_o_loop(self):
+        c = self.chat_codex()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop slow loop again"})
+        time.sleep(0.8)
+        self.s.api(f"/api/chats/{c['id']}/parar", {})
+        chat = self.s.espera_parado(c["id"], 15)
+        self.assertNotIn("loop", chat)   # nothing would ever say when to run again
+        self.assertEqual(chat["ultimo_loop"]["motivo"], "you stopped a run")
+
+    def test_frase_com_barra_vai_como_mensagem(self):
+        c = self.chat_codex()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/model is too slow, pick a faster one"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertEqual(chat["modelo"], "")
+        self.assertEqual(chat["mensagens"][-1]["texto"], "codex: /model is too slow, pick a faster one")
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/clear the cache folder"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertTrue(chat["sessao"])   # not cleared: it went to Codex as a message
+        self.assertNotIn("divisores", chat)
+
+    def test_comando_do_claude_em_dupla_leva_o_que_a_outra_ia_disse(self):
+        c = self.novo_chat()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "hi"})
+        self.s.espera_parado(c["id"])
+        self.s.api(f"/api/chats/{c['id']}/convidar", {"agente": "codex", "conta": "openai", "modo": "uma",
+                                                       "texto": "your view"})
+        self.s.espera_parado(c["id"])
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/context"})
+        self.s.espera_parado(c["id"])
+        enviado = self.s.stdin_claude()[-1]["message"]["content"]
+        if isinstance(enviado, list):
+            enviado = " ".join(x.get("text", "") for x in enviado)
+        self.assertIn("<conversation>", enviado)   # Codex's reply reached Claude, the command went as text
+        self.assertIn("/context", enviado)
+        # with nothing new from the other AI the command goes to the CLI as it is
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/context"})
+        self.s.espera_parado(c["id"])
+        self.assertEqual(self.s.stdin_claude()[-1]["message"]["content"], "/context")
+
+    def test_loop_termina_quando_a_ia_diz(self):
+        c = self.chat_codex()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop 10m stop the loop"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertIn("every 10 minutes", self.prompts_codex()[-1])
+        self.assertNotIn("loop", chat)
+        self.assertIn("done", chat["ultimo_loop"]["motivo"])
+
+    def test_loop_do_claude_sobrevive_ao_fim_do_cli(self):
+        c = self.novo_chat()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "schedule wakeup please"})
+        chat = self.s.espera_parado(c["id"])
+        lp = chat["loop"]
+        self.assertEqual((lp["modo"], lp["prompt"], lp["fonte"]), ("ritmo", "/loop check the build", "claude"))
+        self.assertAlmostEqual(lp["proximo"], time.time() + 120, delta=15)
+        self.s.api(f"/api/chats/{c['id']}/loop", {"agora": True})
+        fim = time.time() + 15
+        while time.time() < fim and len(self.s.api(f"/api/chats/{c['id']}")["mensagens"]) < 4:
+            time.sleep(0.1)
+        chat = self.s.espera_parado(c["id"])
+        self.assertEqual(self.s.stdin_claude()[-1]["message"]["content"], "/loop check the build")
+        # that run did not schedule another one: the loop is over
+        self.assertNotIn("loop", chat)
+        self.assertIn("did not schedule", chat["ultimo_loop"]["motivo"])
+
+    def test_loop_cron_do_claude(self):
+        c = self.novo_chat()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "cron create"})
+        chat = self.s.espera_parado(c["id"])
+        lp = chat["loop"]
+        self.assertEqual((lp["modo"], lp["cron"], lp["job"]), ("cron", "*/5 * * * *", "4355afb5"))
+        prox = time.localtime(lp["proximo"])
+        self.assertEqual(prox.tm_min % 5, 0)
+        self.assertLessEqual(lp["proximo"] - time.time(), 301)
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "cron delete"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertNotIn("loop", chat)
+
+
+class TestCron(unittest.TestCase):
+    """proximo_cron, read straight from the server module (imported in a throwaway HOME)."""
+
+    def test_proximo_cron(self):
+        tmp = Path(tempfile.mkdtemp(prefix="agents-web-cron-"))
+        try:
+            codigo = textwrap.dedent("""
+                import sys, time, json
+                from datetime import datetime
+                sys.path.insert(0, sys.argv[1])
+                import server
+                base = datetime(2026, 11, 26, 10, 47, 30).timestamp()
+                f = lambda e: datetime.fromtimestamp(server.proximo_cron(e, base)).strftime("%Y-%m-%d %H:%M %a")
+                out = {e: f(e) for e in ["*/5 * * * *", "0 9 * * 1-5", "30 2 1 * *", "15 */2 * * *", "0 0 29 2 *", "0 8 * * 0"]}
+                try:
+                    server.proximo_cron("61 * * * *", base)
+                except ValueError:
+                    out["bad"] = "error"
+                print(json.dumps(out))
+            """)
+            env = {"HOME": str(tmp), "PATH": "/usr/bin:/bin", "TZ": "UTC"}
+            r = subprocess.run([sys.executable, "-c", codigo, str(SERVIDOR.parent)], env=env, capture_output=True,
+                               text=True, timeout=60)
+            out = json.loads(r.stdout.strip().splitlines()[-1])
+            self.assertEqual(out["*/5 * * * *"], "2026-11-26 10:50 Thu")
+            self.assertEqual(out["0 9 * * 1-5"], "2026-11-27 09:00 Fri")
+            self.assertEqual(out["30 2 1 * *"], "2026-12-01 02:30 Tue")
+            self.assertEqual(out["15 */2 * * *"], "2026-11-26 12:15 Thu")
+            self.assertEqual(out["0 0 29 2 *"], "2028-02-29 00:00 Tue")
+            self.assertEqual(out["0 8 * * 0"], "2026-11-29 08:00 Sun")
+            self.assertEqual(out["bad"], "error")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 if __name__ == "__main__":

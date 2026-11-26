@@ -12,13 +12,20 @@
 :root{--col:860px;--fs:1;--code:rgba(0,0,0,.42);--code2:rgba(0,0,0,.3);--sh:rgba(0,0,0,.45);--brilho:#fff;--hk:#c792ea;--hs:#c3e88d;--hc:#737b8c;--hn:#f78c6c;--hf:#82aaff;--ht:#ffcb6b;--hl:#ff9e80;--hv:#89ddff;--hd:#ff8a8a;--bg:#000;--p1:rgba(10,10,10,.94);--p2:#121212;--p3:#1b1b1b;--bd:#232323;--bd2:#353535;--tx:#ececec;--mu:#8d8d8d;--mu2:#5f5f5f;--ac:#fff;--acs:#fff;--actx:#000;--tint:rgba(255,255,255,.08);--ok:#6fd38a;--er:#ff7b7b;--am:#e8c66a;--mono:ui-monospace,"JetBrains Mono","Cascadia Code","DejaVu Sans Mono",monospace;--ui:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;--resp:var(--ui);--raio:10px}
 body[data-tema=claude]{--bg:#1a1917;--p1:rgba(33,32,30,.94);--p2:#262523;--p3:#302e2b;--bd:#363430;--bd2:#4a4741;--tx:#f3f0e8;--mu:#a9a397;--mu2:#77736a;--ac:#d97757;--acs:#e3896a;--actx:#fff;--tint:rgba(217,119,87,.14);--raio:14px}
 body[data-tema=agy]{--bg:#05060a;--p1:rgba(10,12,20,.92);--p2:#10132a;--p3:#181c38;--bd:#1f2546;--bd2:#2f3863;--tx:#e9ecfa;--mu:#8e97be;--mu2:#5c6590;--ac:linear-gradient(100deg,#4285f4,#8b6cff 55%,#c46bff);--acs:#86a6ff;--actx:#fff;--tint:rgba(110,140,255,.14);--raio:12px}
+body[data-tema=codex]{--bg:#060a09;--p1:rgba(10,16,14,.92);--p2:#0d1613;--p3:#14201c;--bd:#1a2924;--bd2:#284038;--tx:#e6f2ed;--mu:#8ca59a;--mu2:#5a7067;--ac:linear-gradient(100deg,#0f9e7b,#19c39b 55%,#4cc9f0);--acs:#3dd6ab;--actx:#fff;--tint:rgba(16,163,127,.14);--raio:12px}
 *{box-sizing:border-box}
 :root{color-scheme:dark}
 body.claro{color-scheme:light;--ok:#24834a;--er:#c33d36;--am:#946a00;--sh:rgba(40,35,20,.16);--brilho:#111;--hk:#8839ef;--hs:#2f8a2f;--hc:#8b8f9c;--hn:#d2550a;--hf:#1e60e0;--ht:#a86a00;--hl:#c4310f;--hv:#0b7ea0;--hd:#d20f39}
 body.claro[data-tema=claude]{--bg:#faf9f5;--p1:rgba(243,241,235,.94);--p2:#fff;--p3:#ebe8df;--bd:#e3dfd4;--bd2:#d0cbbe;--tx:#27251f;--mu:#6b675c;--mu2:#9a958a;--ac:#c96442;--acs:#bf5b38;--actx:#fff;--tint:rgba(201,100,66,.1);--code:#f3f1ea;--code2:#f3f1ea}
 body.claro[data-tema=agy]{--bg:#f6f7fc;--p1:rgba(255,255,255,.88);--p2:#fff;--p3:#edf0fa;--bd:#dfe3f2;--bd2:#cad1ea;--tx:#191d30;--mu:#5a6283;--mu2:#8a91ad;--ac:linear-gradient(100deg,#3b78e7,#7c5cf5 55%,#b65cf0);--acs:#4769dc;--actx:#fff;--tint:rgba(71,105,220,.1);--code:#f2f4fb;--code2:#f2f4fb}
+body.claro[data-tema=codex]{--bg:#f4faf7;--p1:rgba(255,255,255,.9);--p2:#fff;--p3:#e8f3ee;--bd:#d8e7e0;--bd2:#c2d7ce;--tx:#0f1f19;--mu:#4c6258;--mu2:#84998f;--ac:linear-gradient(100deg,#0c8a6a,#10a37f 55%,#1592b8);--acs:#0c8a6a;--actx:#fff;--tint:rgba(12,138,106,.1);--code:#eef6f2;--code2:#eef6f2}
 body[data-tema=duo]{--bg:#100e13;--p1:rgba(24,21,29,.93);--p2:#1b1820;--p3:#25212c;--bd:#302b38;--bd2:#453e50;--tx:#f1eef7;--mu:#a69fb5;--mu2:#6f6882;--ac:linear-gradient(100deg,#d97757,#c46bff 55%,#4285f4);--acs:#c08cff;--actx:#fff;--tint:rgba(170,120,255,.13);--raio:13px}
 body.claro[data-tema=duo]{--bg:#f8f6fb;--p1:rgba(255,255,255,.9);--p2:#fff;--p3:#efebf5;--bd:#e3ddeb;--bd2:#cfc7dc;--tx:#221d2b;--mu:#625a70;--mu2:#958da3;--ac:linear-gradient(100deg,#c96442,#9a5cf0 55%,#3b78e7);--acs:#8b52e0;--actx:#fff;--tint:rgba(139,82,224,.1);--code:#f4f1f8;--code2:#f4f1f8}
+/* a joined chat with Codex blends the two colors of that pair */
+body[data-tema=duo][data-par*=codex][data-par*=claude]{--ac:linear-gradient(100deg,#d97757,#7fb98f 50%,#19c39b);--acs:#5fd0b0;--tint:rgba(80,200,160,.12)}
+body[data-tema=duo][data-par*=codex][data-par*=agy]{--ac:linear-gradient(100deg,#4285f4,#8b6cff 45%,#19c39b);--acs:#7fc8e8;--tint:rgba(90,170,230,.12)}
+body.claro[data-tema=duo][data-par*=codex][data-par*=claude]{--ac:linear-gradient(100deg,#c96442,#0c8a6a);--acs:#0c8a6a;--tint:rgba(12,138,106,.1)}
+body.claro[data-tema=duo][data-par*=codex][data-par*=agy]{--ac:linear-gradient(100deg,#3b78e7,#7c5cf5 45%,#0c8a6a);--acs:#3b6fd8}
 body.claro .fa{background:none}
 body.claro .aur{opacity:.32}body.claro.trabalhando .aur{opacity:.5}
 body.claro .clawd{opacity:.13}body.claro .ag-p{opacity:.11}body.claro.trabalhando .ag-p{opacity:.2}
@@ -31,7 +38,8 @@ body.claro dialog::backdrop{background:rgba(30,28,20,.35)}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font:13.5px/1.5 var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
 body{transition:background-color .7s,color .7s}
 body.arrastando #app{transition:none}
-aside,header,#barra,.caixa,.m.u .corpo,.btn,.chip-sel,.item,details.tool,.cart,dialog,.seg,.sug{transition:background-color .6s,border-color .6s,color .6s,box-shadow .25s,opacity .2s}
+aside,header,#barra,.caixa,.m.u .corpo,.btn,.chip-sel,.item,details.tool,.cart,dialog,.seg,.sug{transition:background-color .6s,border-color .6s,color .6s,box-shadow .25s,opacity .2s,transform .15s}
+.btn:hover,.chip-sel:hover,.item:hover,.seg button:hover{transition-duration:.15s}
 button,select,input,textarea{font:inherit;color:inherit}
 svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--bd2);background:var(--p2);color:var(--tx);font-weight:500;cursor:pointer;white-space:nowrap}
@@ -62,6 +70,8 @@ a{color:var(--acs)}
 #fundo>div{position:absolute;inset:0;opacity:0;transition:opacity 1s ease}
 body[data-tema=claude] #fundo .fc,body[data-tema=agy] #fundo .fa{opacity:1}
 body[data-tema=duo] #fundo .fc{opacity:.8}body[data-tema=duo] #fundo .fa{opacity:.6}
+body[data-tema=codex] #fundo .fx{opacity:1}body[data-tema=duo][data-par*=codex] #fundo .fx{opacity:.75}
+body[data-tema=duo][data-par*=codex]:not([data-par*=agy]) #fundo .fa,body[data-tema=duo][data-par*=codex]:not([data-par*=claude]) #fundo .fc{opacity:0}
 .fc{background:radial-gradient(ellipse at 75% 80%,rgba(217,119,87,.10),transparent 60%)}
 .clawd-w{position:absolute;right:5vw;bottom:13vh;width:min(44vw,520px)}
 .clawd-p{animation:boia 3.6s ease-in-out infinite}
@@ -114,6 +124,40 @@ body.trabalhando .ag-g{animation-duration:1.6s}
 @keyframes flutua{50%{transform:translateY(-4.5%)}}
 @keyframes sombra2{50%{transform:scaleX(.8);opacity:.55}}
 @keyframes pulsa{50%{opacity:.55;transform:scale(1.08)}}
+/* Codex: an original orbit mark (a prompt chevron and cursor inside a rotating ring), teal mesh, dot grid, drifting code */
+svg.cx{flex:none;overflow:visible;--cxc:#3dd6ab}
+body.claro svg.cx{--cxc:#0c8a6a}
+svg.cx .cx-o{transform-origin:12px 12px}
+svg.cx .cx-r{fill:none;stroke:url(#cxg);stroke-width:2;stroke-linecap:round;stroke-dasharray:76 24}
+svg.cx .cx-s{fill:#4cc9f0}
+svg.cx .cx-c,svg.cx .cx-u{fill:none;stroke:var(--cxc);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+svg.cx .cx-u{stroke:#4cc9f0}
+svg.cx.lento .cx-o{animation:roda 16s linear infinite}
+svg.cx.vivo .cx-o{animation:roda 1.5s cubic-bezier(.5,.1,.4,.9) infinite}
+svg.cx.vivo .cx-u{animation:pis .5s steps(2,jump-none) infinite alternate}
+svg.cx.vivo .cx-c{animation:cx-empurra 1.5s ease-in-out infinite}
+@keyframes cx-empurra{50%{transform:translateX(1.2px)}}
+.fx>.cx-m{position:absolute;border-radius:50%;will-change:transform;opacity:.85;transition:opacity 1s}
+.cx-m.m1{width:72vmax;height:72vmax;left:-24vmax;bottom:-38vmax;background:radial-gradient(closest-side,rgba(16,163,127,.24),transparent);animation:cx-deriva1 30s ease-in-out infinite alternate}
+.cx-m.m2{width:62vmax;height:62vmax;right:-24vmax;top:-28vmax;background:radial-gradient(closest-side,rgba(76,201,240,.15),transparent);animation:cx-deriva2 37s ease-in-out infinite alternate}
+.cx-m.m3{width:46vmax;height:46vmax;left:32vw;top:18vh;background:radial-gradient(closest-side,rgba(61,214,171,.09),transparent);animation:cx-deriva3 45s ease-in-out infinite alternate}
+body.trabalhando .fx>.cx-m{opacity:1}
+@keyframes cx-deriva1{to{transform:translate(14vmax,-10vmax) scale(1.12)}}
+@keyframes cx-deriva2{to{transform:translate(-12vmax,12vmax) scale(.9)}}
+@keyframes cx-deriva3{to{transform:translate(-16vmax,-6vmax) scale(1.2)}}
+.cx-grade{position:absolute;inset:0;background-image:radial-gradient(rgba(130,240,205,.2) 1px,transparent 1.6px);background-size:26px 26px;-webkit-mask:radial-gradient(ellipse 60% 55% at 74% 72%,#000,transparent 75%);mask:radial-gradient(ellipse 60% 55% at 74% 72%,#000,transparent 75%);opacity:.5;animation:cx-grade 9s ease-in-out infinite alternate}
+@keyframes cx-grade{to{opacity:.85}}
+body.trabalhando .cx-grade{animation-duration:1.6s}
+.cx-glifos i{position:absolute;bottom:-40px;left:var(--x);font:600 var(--s) var(--mono);font-style:normal;color:#3dd6ab;opacity:0;white-space:nowrap;animation:cx-sobe var(--d) linear infinite;animation-delay:var(--dl);will-change:transform}
+@keyframes cx-sobe{0%{transform:translateY(0);opacity:0}10%,85%{opacity:var(--o)}100%{transform:translateY(-112vh);opacity:0}}
+.cx-w{position:absolute;right:6vw;bottom:14vh;width:min(28vw,330px);aspect-ratio:1}body[data-tema=duo] .cx-p{opacity:.08}body[data-tema=duo] .cx-halo{opacity:.5}body[data-tema=duo] .cx-w{right:auto;left:calc(var(--lado,284px) + 3vw);bottom:auto;top:16vh;width:min(20vw,240px)}
+.cx-p{width:100%;height:100%;opacity:.15;animation:flutua 7s ease-in-out infinite;transition:opacity 1s}
+.cx-p svg{width:100%;height:100%;display:block}
+.cx-halo{position:absolute;inset:-28%;background:radial-gradient(closest-side,rgba(16,163,127,.2),rgba(76,201,240,.06) 60%,transparent);animation:pulsa 7s ease-in-out infinite}
+body.trabalhando .cx-p{opacity:.3}
+body.trabalhando .cx-p .cx-o{animation:roda 2.2s cubic-bezier(.5,.1,.4,.9) infinite}
+body.trabalhando .cx-halo{animation-duration:1.7s}
+body.claro .fx>.cx-m{opacity:.45}body.claro .cx-p{opacity:.1}body.claro .cx-glifos i{color:#0c8a6a}body.claro .cx-grade{background-image:radial-gradient(rgba(12,138,106,.22) 1px,transparent 1.6px)}
 /* Claude spark mark */
 svg.spark{flex:none;overflow:visible}
 svg.spark g{stroke:#d97757;stroke-width:2.4;stroke-linecap:round;transform-origin:12px 12px}
@@ -127,6 +171,7 @@ svg.spark.vivo line{animation:raio 1.6s ease-in-out infinite;animation-delay:cal
 .onda{position:fixed;inset:0;z-index:60;pointer-events:none;animation:onda .95s cubic-bezier(.2,.7,.2,1) forwards}
 .onda.claude{background:radial-gradient(circle at var(--x) var(--y),rgba(217,119,87,.55),rgba(217,119,87,.18) 35%,rgba(27,26,24,0) 70%)}
 .onda.duo{background:radial-gradient(circle at var(--x) var(--y),rgba(217,119,87,.5),rgba(196,107,255,.32) 30%,rgba(66,133,244,.16) 50%,rgba(16,14,19,0) 72%)}
+.onda.codex{background:radial-gradient(circle at var(--x) var(--y),rgba(61,214,171,.5),rgba(76,201,240,.18) 35%,rgba(6,10,9,0) 70%)}
 .onda.agy{background:radial-gradient(circle at var(--x) var(--y),rgba(134,166,255,.55),rgba(139,108,255,.2) 35%,rgba(5,6,10,0) 70%)}
 @keyframes onda{from{clip-path:circle(0 at var(--x) var(--y));opacity:1}60%{opacity:.85}to{clip-path:circle(150vmax at var(--x) var(--y));opacity:0}}
 body.troca main{animation:entra .55s ease-out}
@@ -135,58 +180,57 @@ body.sem-anim *,body.sem-anim *::after,body.sem-anim *::before{animation:none!im
 @media (prefers-reduced-motion:reduce){*,*::after,*::before{animation:none!important}}
 
 
-/* ---------------- VOID: pitch black everywhere, Clawd and the Antigravity mark adrift over a dark horizon ---------------- */
-body.void,body.void[data-tema]{color-scheme:dark;--bg:#000;--p1:#000;--p2:#0a0a0a;--p3:#141414;--bd:#181818;--bd2:#272727;--tx:#ededed;--mu:#8f8f8f;--mu2:#5b5b5b;--code:#060606;--code2:#060606;--sh:rgba(0,0,0,.85);--raio:13px;
- --v1:#d97757;--v2:#9b72ff;--v3:#4285f4;--vg1:rgba(217,119,87,.2);--vg2:rgba(120,110,255,.16);--vc:.3;--va:.3}
-body.void[data-tema=claude]{--ac:#d97757;--acs:#e5906f;--actx:#fff;--tint:rgba(217,119,87,.09);--vg1:rgba(217,119,87,.24);--vg2:rgba(150,100,255,.1);--vc:.4;--va:.2}
-body.void[data-tema=agy]{--ac:linear-gradient(100deg,#4285f4,#8b6cff 55%,#c46bff);--acs:#8fa9ff;--actx:#fff;--tint:rgba(110,140,255,.09);--v1:#7b6cff;--vg1:rgba(110,120,255,.22);--vg2:rgba(66,133,244,.16);--vc:.2;--va:.42}
-body.void[data-tema=duo]{--ac:linear-gradient(100deg,#d97757,#c46bff 55%,#4285f4);--acs:#c08cff;--actx:#fff;--tint:rgba(170,120,255,.08)}
-body.void #fundo .fc,body.void #fundo .fa{opacity:0}body.void #fundo .fv{opacity:1}
-body.void #comp,body.void #barra{background:transparent}body.void #barra{border-top-color:transparent}
-body.void header,body.void aside,body.void #trilho{background:#000}
-body.void .m.u .corpo{background:#0b0b0b;border-color:#1c1c1c}
-body.void .caixa{background:rgba(0,0,0,.82);border-color:#262626;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 10px 40px rgba(0,0,0,.9)}
-body.void[data-tema=claude] .caixa:focus-within{border-color:#d9775766;box-shadow:0 0 0 1px #d9775733,0 0 34px rgba(217,119,87,.12)}
-body.void[data-tema=agy] .caixa:focus-within{border-color:#7b8cff66;box-shadow:0 0 0 1px #7b8cff33,0 0 34px rgba(110,130,255,.13)}
-body.void[data-tema=duo] .caixa:focus-within{border-color:#b48cff66;box-shadow:0 0 0 1px #c08cff33,0 0 34px rgba(196,107,255,.13)}
-body.void dialog{background:#070707;border-color:#262626;box-shadow:0 0 0 1px #000,0 40px 120px rgba(0,0,0,.95)}
-body.void dialog::backdrop{background:rgba(0,0,0,.72)}
-body.void .seg{background:#000}body.void .seg button.on{background:#1a1a1a;box-shadow:none}
-body.void .item:hover{background:#0c0c0c}body.void .item.on{background:var(--tint);border-color:#262626}
-body.void .menu-ctx,body.void .toast{background:#0b0b0b;border-color:#262626}
-body.void .corpo pre{border-color:#1a1a1a}
+/* ---------------- VOID: true black for OLED screens. No glow, no horizon, faint stars and only the chat's own mascot ---------------- */
+body.void,body.void[data-tema]{color-scheme:dark;--bg:#000;--p1:#000;--p2:#000;--p3:#0d0d0d;--bd:#141414;--bd2:#1f1f1f;--tx:#e6e6e6;--mu:#858585;--mu2:#525252;--code:#050505;--code2:#050505;--sh:rgba(0,0,0,.9);--raio:13px;--vc:.16;--va:.15;--vx:.17;--vf:#2a2a2a}
+body.void[data-tema=claude]{--ac:#d97757;--acs:#e5906f;--actx:#fff;--tint:rgba(217,119,87,.07);--vf:#d9775740}
+body.void[data-tema=agy]{--ac:linear-gradient(100deg,#4285f4,#8b6cff 55%,#c46bff);--acs:#8fa9ff;--actx:#fff;--tint:rgba(110,140,255,.07);--vf:#7b8cff40}
+body.void[data-tema=codex]{--ac:linear-gradient(100deg,#0f9e7b,#19c39b 55%,#4cc9f0);--acs:#3dd6ab;--actx:#fff;--tint:rgba(16,163,127,.07);--vf:#3dd6ab40}
+body.void[data-tema=duo]{--ac:linear-gradient(100deg,#d97757,#c46bff 55%,#4285f4);--acs:#c08cff;--actx:#fff;--tint:rgba(170,120,255,.06);--vf:#c08cff40}
+body.void #fundo>div{opacity:0}body.void #fundo .fv{opacity:1}
+body.void #comp,body.void #barra,body.void header,body.void aside,body.void #trilho{background:#000}body.void #barra{border-top-color:transparent}
+body.void .m.u .corpo{background:#080808;border-color:#1a1a1a}
+body.void .caixa{background:#000;border-color:#222;box-shadow:none}
+body.void .caixa:focus-within{border-color:var(--vf);box-shadow:none}
+body.void dialog{background:#000;border-color:#222;box-shadow:0 0 0 1px #000,0 40px 120px #000}
+body.void dialog::backdrop{background:rgba(0,0,0,.8)}
+body.void .seg{background:#000}body.void .seg button.on{background:#141414;box-shadow:none}
+body.void .item:hover{background:#0a0a0a}body.void .item.on{background:var(--tint);border-color:#1f1f1f}
+body.void .menu-ctx,body.void .toast,body.void #pmenu{background:#000;border-color:#222}
+body.void .corpo pre{border-color:#161616}
+body.void .btn.pri{box-shadow:none}
 /* hidden layers stop moving */
-body[data-tema=claude]:not(.void) #fundo .fa *,body[data-tema=agy]:not(.void) #fundo .fc *,body.void #fundo .fc *,body.void #fundo .fa *,body:not(.void) #fundo .fv *{animation-play-state:paused!important}
-.fv{background:radial-gradient(60vmax 45vmax at 12% 8%,rgba(217,119,87,.045),transparent 70%),radial-gradient(60vmax 50vmax at 92% 18%,rgba(90,110,255,.05),transparent 70%),#000}
+body:not([data-tema=agy]):not([data-tema=duo]) #fundo .fa *,body:not([data-tema=claude]):not([data-tema=duo]) #fundo .fc *,body:not([data-tema=codex]):not([data-tema=duo]) #fundo .fx *,
+body.void #fundo .fc *,body.void #fundo .fa *,body.void #fundo .fx *,body:not(.void) #fundo .fv *{animation-play-state:paused!important}
+.fv{background:#000}
 #vCeu{position:absolute;inset:0;width:100%;height:100%}
-.v-tw i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:0;box-shadow:0 0 5px 1px rgba(255,255,255,.35);animation:v-tw var(--d) ease-in-out infinite;animation-delay:var(--dl)}
+.v-tw i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:0;animation:v-tw var(--d) ease-in-out infinite;animation-delay:var(--dl)}
 @keyframes v-tw{0%,100%{opacity:0;transform:scale(.5)}50%{opacity:var(--o);transform:scale(1)}}
-/* the edge of a dark planet, lit from behind in the two colors */
-.v-hz{position:absolute;left:50%;width:300vmax;height:300vmax;bottom:calc(var(--vhz,15vh) - 300vmax);transform:translateX(-50%);border-radius:50%;background:#000}
-.v-hz::before{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(90deg,transparent 33%,var(--v1) 44%,var(--v2) 50%,var(--v3) 56%,transparent 67%);
- -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 1.8px),#000 calc(100% - .4px));mask:radial-gradient(farthest-side,transparent calc(100% - 1.8px),#000 calc(100% - .4px));opacity:.85;transition:opacity 1s}
-.v-gl{position:absolute;left:50%;top:-30vh;width:120vw;height:60vh;transform:translateX(-50%);
- background:radial-gradient(closest-side,var(--vg1),transparent 70%),radial-gradient(closest-side at 62% 55%,var(--vg2),transparent 75%);transition:opacity 1s}
-.v-ar{position:absolute;left:50%;top:0;width:100vw;height:18vh;transform:translateX(-50%);background:radial-gradient(ellipse 50% 100% at 50% 0,rgba(140,120,255,.05),transparent 70%)}
-body.void.trabalhando .v-hz::before{animation:v-pulso 2.6s ease-in-out infinite}
-body.void.trabalhando .v-gl{animation:v-brilho 2.6s ease-in-out infinite}
-@keyframes v-pulso{50%{opacity:1}}
-@keyframes v-brilho{50%{opacity:1.6;transform:translateX(-50%) scale(1.06)}}
-/* the mascots, weightless */
+/* the mascots, weightless, one per AI of the chat */
+.v-cl,.v-ag,.v-cx{display:none}
+body[data-tema=claude] .v-cl,body[data-par*=claude] .v-cl,body[data-tema=duo][data-par=""] .v-cl{display:block}
+body[data-tema=agy] .v-ag,body[data-par*=agy] .v-ag,body[data-tema=duo][data-par=""] .v-ag{display:block}
+body[data-tema=codex] .v-cx,body[data-par*=codex] .v-cx{display:block}
 .v-cl{position:absolute;right:var(--vgd,8vw);top:16vh;width:clamp(70px,min(8.5vw,calc(var(--vgw,200px)*.62)),128px);transform:translateX(50%)}
 .v-clp{animation:v-deriva 21s ease-in-out infinite;will-change:transform}
-#fundo .fv .clawd{fill:var(--v1);opacity:var(--vc);filter:drop-shadow(0 0 10px rgba(217,119,87,.55));transition:opacity 1s}
-body.void[data-tema=agy] #fundo .fv .clawd{fill:#d97757}
+#fundo .fv .clawd{fill:#d97757;opacity:var(--vc);transition:opacity 1s}
 #fundo .fv .clawd .perna-a,#fundo .fv .clawd .perna-b,#fundo .fv .clawd .braco-e,#fundo .fv .clawd .braco-d{animation-play-state:paused}
 body.trabalhando #fundo .fv .clawd .perna-a,body.trabalhando #fundo .fv .clawd .perna-b,body.trabalhando #fundo .fv .clawd .braco-e,body.trabalhando #fundo .fv .clawd .braco-d{animation-play-state:running}
-body.void.trabalhando #fundo .fv .clawd{opacity:calc(var(--vc) + .12)}
+body.void.trabalhando #fundo .fv .clawd{opacity:calc(var(--vc) + .1)}
 .v-ag{position:absolute;left:var(--vge,30vw);bottom:30vh;--b:clamp(3.5px,min(.6vw,calc(var(--vgw,200px)*.045)),8px);transform:translateX(-50%)}
-.v-agp{animation:v-deriva2 26s ease-in-out infinite;opacity:var(--va);filter:drop-shadow(0 0 9px rgba(110,140,255,.5));transition:opacity 1s;will-change:transform}
-body.void.trabalhando .v-agp{opacity:calc(var(--va) + .12)}
+.v-agp{animation:v-deriva2 26s ease-in-out infinite;opacity:var(--va);transition:opacity 1s;will-change:transform}
+body.void.trabalhando .v-agp{opacity:calc(var(--va) + .1)}
 body.void.trabalhando .v-agp .agl i{animation:levita2 1.05s ease-in-out infinite;animation-delay:calc(var(--c)*-.09s)}
+.v-cx{position:absolute;right:var(--vgd,8vw);top:18vh;width:clamp(54px,min(6.5vw,calc(var(--vgw,200px)*.5)),100px);transform:translateX(50%)}
+body[data-par*=claude] .v-cx{right:auto;top:auto;left:var(--vge,30vw);bottom:30vh;transform:translateX(-50%)}
+.v-cxp{animation:v-deriva2 24s ease-in-out infinite;opacity:var(--vx);transition:opacity 1s;will-change:transform}
+.v-cxp svg{width:100%;height:auto;display:block}
+body.void.trabalhando .v-cxp{opacity:calc(var(--vx) + .1)}
+body.void.trabalhando .v-cxp .cx-o{animation:roda 2.2s linear infinite}
 @keyframes v-deriva{0%,100%{transform:translate(0,0) rotate(-8deg)}30%{transform:translate(-14px,-20px) rotate(3deg)}65%{transform:translate(10px,-8px) rotate(10deg)}}
 @keyframes v-deriva2{0%,100%{transform:translate(0,0) rotate(6deg)}40%{transform:translate(16px,-14px) rotate(-5deg)}75%{transform:translate(-8px,10px) rotate(2deg)}}
-@media (max-width:760px){.v-cl{top:auto;bottom:calc(var(--vhz,15vh) + 3px);right:9vw;width:46px;transform:none}.v-clp{animation:none}.v-ag{display:none}}   /* phone: Clawd stands on the planet, beside the token counter */
+@media (max-width:760px){   /* phone: the mascot sits just above the message box, beside the token counter */
+ .v-cl,.v-cx{top:auto;bottom:calc(var(--vhz,15vh) + 3px);right:9vw;left:auto;transform:none}.v-cl{width:46px}.v-cx{width:38px}
+ .v-clp,.v-cxp{animation:none}.v-ag{display:none!important}body[data-par*=claude] .v-cx{display:none}}
 
 /* ---------------- sidebar ---------------- */
 aside{position:relative;border-right:1px solid var(--bd);display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--p1)}
@@ -719,13 +763,63 @@ kbd{display:inline-block;font:600 11px/1 var(--mono);padding:4px 6px;min-width:2
 .seg.ajuste button{height:26px;padding:0 10px;font-size:12.5px}
 .toast{display:flex;gap:8px;align-items:center}
 .toast svg{flex:none}
+
+/* ---------------- 2.4: Codex, commands, loops, compact, motion ---------------- */
+#agSeg button.on[data-a=codex]{background:rgba(16,163,127,.18);color:#b5f0dc}
+body.claro #agSeg button.on[data-a=codex]{color:#0b7a5e}
+.m.a.lado.codex{--gc:linear-gradient(180deg,#10a37f,#4cc9f0);--gt:#5fdcb8;--gb:rgba(61,214,171,.45)}
+body.claro .m.a.lado.codex{--gt:#0c8a6a}
+body[data-tema=codex] .vazio h2{background:var(--ac);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
+body[data-tema=codex] .shimmer{background-image:linear-gradient(90deg,#5f8f80 0%,#5f8f80 30%,#7ff0cc 45%,#c4f4ff 53%,#5f8f80 68%,#5f8f80 100%)}
+body.claro[data-tema=codex] .shimmer{background-image:linear-gradient(90deg,#3f6f62 0%,#3f6f62 30%,#10a37f 45%,#1592b8 53%,#3f6f62 68%,#3f6f62 100%)}
+body[data-tema=codex] .caixa:focus-within{box-shadow:0 0 0 1px #3dd6ab44,0 0 28px rgba(16,163,127,.22)}
+body.claro[data-tema=codex] .caixa:focus-within{box-shadow:0 0 0 3px rgba(12,138,106,.14)}
+.duo-m .mais{background:var(--dg,linear-gradient(100deg,#d97757,#c46bff,#4285f4));-webkit-background-clip:text;background-clip:text}
+.av.duo.g{background:linear-gradient(var(--p3),var(--p3)) padding-box,var(--dg,linear-gradient(100deg,#d97757,#c46bff,#4285f4)) border-box}
+/* motion: chats and dialogs glide in, the open chat gets an accent bar */
+.m.entra{animation:surge .5s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--d,0)*38ms)}
+dialog[open]{animation:dlg-in .3s cubic-bezier(.2,.9,.3,1.12)}
+@keyframes dlg-in{from{opacity:0;transform:translateY(14px) scale(.97)}}
+dialog[open]::backdrop{animation:fundo-in .25s ease-out;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+@keyframes fundo-in{from{opacity:0}}
+.item.on::before{content:"";position:absolute;left:-1px;top:24%;bottom:24%;width:3px;border-radius:3px;background:var(--ac);animation:barra-in .35s cubic-bezier(.2,.8,.3,1)}
+@keyframes barra-in{from{transform:scaleY(0);opacity:0}}
+.toast{animation:toast-in .38s cubic-bezier(.2,.9,.3,1.25)}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,16px) scale(.95)}}
+#envBtn:not(:disabled):hover{transform:translateY(-1px)}
+.sug{transition:transform .25s cubic-bezier(.2,.8,.3,1),border-color .2s,background-color .6s}
+/* dividers: context cleared, conversation compacted */
+.div-m{display:flex;align-items:center;gap:10px;margin:4px 0 22px;color:var(--mu2);font-size:11.5px;font-weight:500;letter-spacing:.02em;animation:surge .4s ease-out}
+.div-m::before,.div-m::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--bd2),transparent)}
+.div-m span{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}.div-m svg{color:var(--acs)}
+.cmp{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:2px 0 8px 30px;padding:8px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--p1);font-size:12.5px;color:var(--mu)}
+.cmp svg{color:var(--acs);flex:none}.cmp b{color:var(--tx);font-weight:600}.cmp .num{font:500 12px var(--mono);color:var(--tx)}
+.m.a>details.resumo{margin-left:30px}
+.lp-ic{display:inline-flex;vertical-align:-2px;margin-right:5px;color:var(--acs)}
+.loop-b{border-color:color-mix(in srgb,var(--acs) 35%,var(--bd))}
+.loop-b .lp-roda{animation:roda 6s linear infinite;display:inline-flex}
+body.trabalhando .loop-b .lp-roda{animation-duration:1.4s}
+.loop-fim{display:flex;gap:8px;align-items:center;justify-content:center;margin:0 auto 16px;color:var(--mu);font-size:12px}
+.loop-fim svg{color:var(--mu2)}
+#barra .st1.alerta{color:var(--am);cursor:pointer;border:1px dashed rgba(232,198,106,.35);border-radius:7px;padding:0 7px}
+#barra .st1.alerta b{color:var(--am)}
+/* command palette (shares the saved prompts menu) */
+#pmenu .pi .cn{font:600 12.5px var(--mono)}
+#pmenu .pi .ca{color:var(--mu2);font:400 12px var(--mono);margin-left:7px}
+#pmenu .pi>.tg{margin-left:auto;font-size:10.5px;font-weight:500;padding:1px 7px;border-radius:999px;border:1px solid var(--bd2);color:var(--mu);flex:none;align-self:center;white-space:nowrap}
+#pmenu .pi>.tg.web,#pmenu .pi>.tg.ui{color:var(--acs);border-color:color-mix(in srgb,var(--acs) 40%,transparent)}
+#pmenu .pc+.pl{margin-bottom:2px}
+#pmenu .dica-c{padding:8px 10px;font-size:12px;color:var(--mu)}#pmenu .dica-c b{font:600 12.5px var(--mono);color:var(--tx)}
+@media (max-width:820px){.cmp,.m.a>details.resumo{margin-left:0}.cx-w,body[data-tema=duo] .cx-w{left:auto;top:auto;right:50%;transform:translateX(50%);bottom:24vh;width:62vw}.cx-p{opacity:.1}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="cxg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10a37f"/><stop offset=".55" stop-color="#3dd6ab"/><stop offset="1" stop-color="#4cc9f0"/></linearGradient></defs></svg>
 <div id="fundo" aria-hidden="true">
  <div class="fc"><div class="brilhos" id="brilhos"></div><div class="clawd-w"><div class="clawd-p"><svg class="clawd" id="clawd" viewBox="0 -1 18 7" shape-rendering="crispEdges"></svg></div><div class="clawd-s"></div></div></div>
  <div class="fa"><div class="aur a1"></div><div class="aur a2"></div><div class="aur a3"></div><div class="orbs" id="orbs"></div><div class="ag-w"><div class="ag-g"></div><div class="ag-p" id="agFundo"></div><div class="ag-s"></div></div></div>
- <div class="fv"><canvas id="vCeu"></canvas><div class="v-tw" id="vTw"></div><div class="v-hz"><i class="v-gl"></i><i class="v-ar"></i></div><div class="v-cl"><div class="v-clp"><svg class="clawd" id="vClawd" viewBox="0 -1 18 7" shape-rendering="crispEdges"></svg></div></div><div class="v-ag"><div class="v-agp" id="vAg"></div></div></div>
+ <div class="fx"><div class="cx-m m1"></div><div class="cx-m m2"></div><div class="cx-m m3"></div><div class="cx-grade"></div><div class="cx-glifos" id="cxGlifos"></div><div class="cx-w"><div class="cx-halo"></div><div class="cx-p" id="cxFundo"></div></div></div>
+ <div class="fv"><canvas id="vCeu"></canvas><div class="v-tw" id="vTw"></div><div class="v-cl"><div class="v-clp"><svg class="clawd" id="vClawd" viewBox="0 -1 18 7" shape-rendering="crispEdges"></svg></div></div><div class="v-ag"><div class="v-agp" id="vAg"></div></div><div class="v-cx"><div class="v-cxp" id="vCx"></div></div></div>
 </div>
 <div id="app">
 <nav id="trilho" aria-label="Compact sidebar">
@@ -741,11 +835,11 @@ kbd{display:inline-block;font:600 11px/1 var(--mono);padding:4px 6px;min-width:2
  <button class="btn" id="tAjustes" title="Settings (Ctrl+,)"></button>
 </nav>
 <aside id="lado">
- <div class="marca"><div class="logo" id="marcaLogo"></div><div><b>Agents</b><small>Claude Code · Antigravity</small></div><button class="btn ghost ic sm recolhe" id="recolheBtn" title="Hide the chat list (Ctrl+B)"></button></div>
+ <div class="marca"><div class="logo" id="marcaLogo"></div><div><b>Agents</b><small>Claude Code · Antigravity · Codex</small></div><button class="btn ghost ic sm recolhe" id="recolheBtn" title="Hide the chat list (Ctrl+B)"></button></div>
  <div class="lado-acoes">
   <button class="btn pri" id="novoBtn"></button>
   <div class="busca"><span id="buscaIc"></span><input type="text" id="busca" placeholder="Search chats and messages" title="Ctrl+K"></div>
-  <div class="seg" id="filtros"><button data-f="" class="on">All</button><button data-f="claude">Claude</button><button data-f="agy">Antigravity</button></div>
+  <div class="seg" id="filtros"><button data-f="" class="on">All</button><button data-f="claude">Claude</button><button data-f="agy">Antigravity</button><button data-f="codex">Codex</button></div>
  </div>
  <div class="lista-cab"><span class="lbl">Chats</span><button class="btn ghost sm" id="selBtn" title="Select chats to delete"></button></div>
  <div id="lista"></div>
@@ -765,7 +859,7 @@ kbd{display:inline-block;font:600 11px/1 var(--mono);padding:4px 6px;min-width:2
    <button class="btn ghost ic" id="menuBtn" title="Chats"></button>
    <div class="av g" id="cabAv"></div>
    <input id="titulo" type="text" value="" placeholder="Untitled chat" spellcheck="false">
-   <div class="seg" id="agSeg"><button data-a="claude"></button><button data-a="agy"></button></div>
+   <div class="seg" id="agSeg"><button data-a="claude"></button><button data-a="agy"></button><button data-a="codex"></button></div>
    <button class="btn sm" id="chamaBtn" title="Call another AI into this chat: it reads the conversation and replies here, once or in a debate"></button>
    <button class="btn ghost ic" id="dupBtn" title="New chat with the same settings"></button>
    <button class="btn ghost ic perigo" id="apaBtn" title="Delete chat"></button>
@@ -781,7 +875,7 @@ kbd{display:inline-block;font:600 11px/1 var(--mono);padding:4px 6px;min-width:2
    <div class="acoes">
     <button class="btn ghost ic" id="anexBtn" title="Attach files"></button>
     <input type="file" id="arq" multiple hidden>
-    <button class="btn ghost ic" id="promBtn" title="Saved prompts (type / in an empty message)"></button>
+    <button class="btn ghost ic" id="promBtn" title="Commands and saved prompts (type / in an empty message)"></button>
     <button class="btn ghost ic" id="micBtn" title="Dictate" hidden></button>
     <span class="dica" id="dica"></span>
     <button class="btn pri" id="envBtn" title="Send"></button>
@@ -807,7 +901,7 @@ const dt=z=>z==null?null:new Date(typeof z==="number"?(z<1e12?z*1000:z):z);
 const hora=t=>dt(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
 const quando=t=>{if(!t)return"";const d=dt(t),h=new Date();return d.toDateString()===h.toDateString()?hora(t):d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+", "+hora(t)};
 const diaHora=t=>{const d=dt(t);return d.toLocaleDateString("en-GB",{weekday:"short"})+" "+hora(t)};
-function falta(z){const d=dt(z);if(!d)return"";let s=Math.max(0,(d-Date.now())/1000);const D=Math.floor(s/86400);s-=D*86400;const H=Math.floor(s/3600),M=Math.floor((s-H*3600)/60);return D?`${D}d ${H}h`:H?`${H}h ${M}m`:`${M}m`}
+function falta(z){const d=dt(z);if(!d)return"";let s=Math.max(0,(d-Date.now())/1000);const D=Math.floor(s/86400);s-=D*86400;const H=Math.floor(s/3600),M=Math.floor((s-H*3600)/60);return D?`${D}d ${H}h`:H?`${H}h ${M}m`:M?`${M}m`:"<1m"}
 const LS={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 (()=>{const app=document.getElementById("app"),h=document.getElementById("arrasta"),PAD=284,MIN=220;
  const lim=w=>Math.round(Math.max(MIN,Math.min(w,Math.min(620,innerWidth*.55))));
@@ -840,6 +934,7 @@ const P={branch:"M6 3v12M18 9a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6a3 
  mic:"M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3M8 21h8",eye:"M2 12s3.5-7 10-7s10 7 10 7s-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
  ext:"M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
  painel:"M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9.5 4v16",bolt:"M13 2.5L4.5 13.5H12l-1 8l8.5-11H12z",chats:"M20.5 12a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1-4.4A8.5 8.5 0 1 1 20.5 12z",
+ loop:"M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3",comprime:"M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
  teclado:"M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",fila:"M4 6h11M4 12h11M4 18h7M18 14v7M14.5 17.5h7"};
 const ic=(n,s=16)=>`<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px"><path d="${P[n]}"/></svg>`;
 function spark(px,cls){
@@ -847,6 +942,12 @@ function spark(px,cls){
  const d=document.createElement("span");d.innerHTML=`<svg class="spark ${cls||""}" viewBox="0 0 24 24" width="${px}" height="${px}"><g>${ln}</g></svg>`;return d.firstChild;
 }
 
+/* Codex's mark: a prompt chevron and a cursor inside a ring that turns (slowly at rest, fast while working) */
+function orbita(px,cls){
+ const d=document.createElement("span"),t=px?`width="${px}" height="${px}"`:"";
+ d.innerHTML=`<svg class="cx ${cls||""}" viewBox="0 0 24 24" ${t}><g class="cx-o"><circle class="cx-r" cx="12" cy="12" r="9.6" pathLength="100"/><circle class="cx-s" cx="19.2" cy="5.6" r="1.45"/></g><path class="cx-c" d="M8.3 9.1l3 2.9-3 2.9"/><path class="cx-u" d="M13 15h3.5"/></svg>`;
+ return d.firstChild;
+}
 /* ---------- animated background ---------- */
 const LOGO_AG=[[0,5,"#ee902f"],[0,6,"#ec7036"],
  [1,4,"#d7ad31"],[1,5,"#f59030"],[1,6,"#f1733a"],[1,7,"#ee563e"],
@@ -864,13 +965,16 @@ function logoAg(b,classe,soltos){
  for(let i=0;i<(soltos||0);i++){const[r,c,k]=LOGO_AG[(i*7+3)%LOGO_AG.length];w.append(el("b",{style:`--r:${r};--c:${c};--k:${k};--d:${7+(i*3)%6}s;--dl:-${(i*2.7)%9}s`}))}
  return w;
 }
-const marcaUm=(ag,px)=>ag==="claude"?spark(px,"lento"):logoAg((px/11).toFixed(2)+"px");
-function marcaDuo(px,a,b){return el("span",{class:"duo-m"},marcaUm(a||"claude",px),el("span",{class:"mais"},"+"),marcaUm(b||"agy",px))}
-function avatarDuo(grande,a,b){const m=x=>x==="claude"?spark(grande?14:10):logoAg(grande?"1.15px":"0.85px","parado");const d=el("div",{class:"av duo"+(grande?" g":"")});d.append(m(a),m(b));return d}
+const marcaUm=(ag,px)=>ag==="claude"?spark(px,"lento"):ag==="codex"?orbita(px,"lento"):logoAg((px/11).toFixed(2)+"px");
+/* the joined mark and border take the two colors of the pair */
+const COR_AG={claude:"#d97757",agy:"#8b6cff",codex:"#19c39b"};
+const gradDuo=(a,b)=>a!=="codex"&&b!=="codex"?"":`--dg:linear-gradient(100deg,${COR_AG[a]||"#d97757"},${COR_AG[b]||"#4285f4"})`;
+function marcaDuo(px,a,b){a=a||"claude";b=b||"agy";return el("span",{class:"duo-m",style:gradDuo(a,b)||null},marcaUm(a,px),el("span",{class:"mais"},"+"),marcaUm(b,px))}
+function avatarDuo(grande,a,b){const m=x=>x==="claude"?spark(grande?14:10):x==="codex"?orbita(grande?14:10):logoAg(grande?"1.15px":"0.85px","parado");const d=el("div",{class:"av duo"+(grande?" g":""),style:gradDuo(a,b)||null});d.append(m(a),m(b));return d}
 /* two different AIs in one chat get the joined theme; two Claudes keep Claude's */
 const temaDe=c=>c&&c.duo&&c.convidado&&c.convidado.agente!==c.agente?"duo":(c?c.agente:"claude");
 const avatarDe=c=>c.duo?avatarDuo(false,c.agente,c.duo):avatar(c.agente);
-const avatar=(ag,grande)=>{const a=el("div",{class:"av"+(grande?" g":"")});a.append(ag==="claude"?spark(grande?20:15):logoAg(grande?"1.75px":"1.3px","parado"));return a};
+const avatar=(ag,grande)=>{const a=el("div",{class:"av"+(grande?" g":"")});a.append(ag==="claude"?spark(grande?20:15):ag==="codex"?orbita(grande?20:15):logoAg(grande?"1.75px":"1.3px","parado"));return a};
 function pintaClawd(svg){
  const mapa=["000111111111111000","000110111111011000","011111111111111110","000111111111111000","000010100001010000"];
  const ns="http://www.w3.org/2000/svg";
@@ -891,18 +995,21 @@ function pintaClawd(svg){
  for(let i=0;i<14;i++){const s=8+(i*13)%46;O.append(el("i",{class:i%4===1?"anel":null,style:`--x:${(i*29+5)%96}%;--s:${s}px;--r:${i%5===3?"28%":"50%"};--c:${cores[i%cores.length]};--o:${.18+(i%3)*.12};--d:${22+(i*7)%26}s;--dl:-${(i*4.3)%30}s;--dx:${((i*17)%60)-30}px`}))}
  $("#agFundo").append(logoAg(null,"",6));
  $("#vAg").append(logoAg(null,"",4));
- const T=$("#vTw");for(let i=0;i<16;i++)T.append(el("i",{style:`--x:${(i*61+13)%97}%;--y:${(i*37+5)%74}%;--s:${1.4+(i%3)*.5}px;--o:${.35+(i%4)*.15};--d:${5+(i*7)%9}s;--dl:-${(i*1.9)%9}s`}));
+ $("#cxFundo").append(orbita(null,"lento"));$("#vCx").append(orbita(null,"lento"));
+ const G=$("#cxGlifos"),gs=[">_","{ }","</>","=>","fn()","[ ]","&&","::","#!","λ","$ git","++"];
+ for(let i=0;i<12;i++)G.append(el("i",{style:`--x:${(i*41+9)%94}%;--s:${11+(i*5)%9}px;--o:${.07+(i%4)*.035};--d:${26+(i*7)%22}s;--dl:-${(i*5.3)%40}s`},gs[i]));
+ const T=$("#vTw");for(let i=0;i<12;i++)T.append(el("i",{style:`--x:${(i*61+13)%97}%;--y:${(i*37+5)%74}%;--s:${1.2+(i%3)*.4}px;--o:${.18+(i%4)*.08};--d:${6+(i*7)%9}s;--dl:-${(i*1.9)%9}s`}));
 })();
-/* Void's sky: a few hundred faint stars, drawn once per size (nothing moves, nothing to repaint) */
+/* Void's sky: a sparse field of faint stars, drawn once per size (nothing moves, nothing to repaint) */
 let CEU="";
 function pintaCeu(){
  if(!document.body.classList.contains("void"))return;
  const c=$("#vCeu"),r=devicePixelRatio||1,w=innerWidth,h=innerHeight,k=w+"x"+h+"@"+r;if(CEU===k)return;CEU=k;
  c.width=Math.round(w*r);c.height=Math.round(h*r);const g=c.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
  let sem=7;const rnd=()=>(sem=(sem*16807)%2147483647)/2147483647;
- const n=Math.round(w*h/5200);
- for(let i=0;i<n;i++){const x=rnd()*w,y=rnd()*h*.92,z=rnd(),a=.05+Math.pow(rnd(),2.2)*.55,t=rnd();
-  g.fillStyle=t<.07?`rgba(255,200,180,${a})`:t<.15?`rgba(190,205,255,${a})`:`rgba(255,255,255,${a})`;
+ const n=Math.round(w*h/9000);
+ for(let i=0;i<n;i++){const x=rnd()*w,y=rnd()*h*.92,z=rnd(),a=.035+Math.pow(rnd(),2.4)*.4,t=rnd();
+  g.fillStyle=t<.04?`rgba(255,200,180,${a})`:t<.09?`rgba(190,205,255,${a})`:`rgba(255,255,255,${a})`;
   g.beginPath();g.arc(x,y,z<.9?.45+z*.35:.9+z*.5,0,6.283);g.fill()}
 }
 addEventListener("resize",()=>{clearTimeout(pintaCeu.t);pintaCeu.t=setTimeout(pintaCeu,200)});
@@ -919,7 +1026,7 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>requestAnimationFrame(
 const APAR={modo:LS.get("ag.modo","escuro"),largura:LS.get("ag.largura","normal"),fonte:LS.get("ag.fonte","m")};
 const MQCLARO=matchMedia("(prefers-color-scheme: light)");
 const claro=()=>APAR.modo==="claro"||(APAR.modo==="sistema"&&MQCLARO.matches);
-function corMeta(){document.querySelector('meta[name=theme-color]').content=APAR.modo==="void"?"#000000":claro()?({agy:"#f6f7fc",duo:"#f8f6fb"}[TEMA]||"#faf9f5"):({agy:"#05060a",duo:"#100e13"}[TEMA]||"#1a1917")}
+function corMeta(){document.querySelector('meta[name=theme-color]').content=APAR.modo==="void"?"#000000":claro()?({agy:"#f6f7fc",duo:"#f8f6fb",codex:"#f4faf7"}[TEMA]||"#faf9f5"):({agy:"#05060a",duo:"#100e13",codex:"#060a09"}[TEMA]||"#1a1917")}
 function aplicaAparencia(redesenha){
  const antes=document.body.classList.contains("claro"),agora=claro(),r=document.documentElement.style;
  document.body.classList.toggle("claro",agora);
@@ -931,11 +1038,17 @@ function aplicaAparencia(redesenha){
 }
 if(MQCLARO.addEventListener)MQCLARO.addEventListener("change",()=>aplicaAparencia(true));
 let TEMA="";
+const marcaPeq=(ag,tl)=>ag==="claude"?spark(tl?11:10,"lento"):ag==="codex"?orbita(tl?11:10,"lento"):logoAg(tl?"0.95px":"0.85px");
+const marcaMed=(ag,tl)=>ag==="claude"?spark(tl?20:18,"lento"):ag==="codex"?orbita(tl?20:18,"lento"):logoAg(tl?"1.8px":"1.6px");
 function setTema(t,origem){
- if(TEMA===t)return;const primeiro=!TEMA;TEMA=t;document.body.dataset.tema=t;LS.set("tema",t);
+ /* a joined chat also says which two AIs it joins, for the colors of that pair */
+ const par=t==="duo"&&CHAT&&CHAT.convidado?CHAT.agente+"+"+CHAT.convidado.agente:"";
+ if(TEMA===t&&(document.body.dataset.par||"")===par)return;
+ const primeiro=!TEMA,igual=TEMA===t;TEMA=t;document.body.dataset.tema=t;document.body.dataset.par=par;LS.set("tema",t);
  corMeta();
- for(const id of["#marcaLogo","#tLogo"]){const ml=$(id);ml.textContent="";ml.append(t==="duo"?el("span",{class:"duo-m mini"},spark(id==="#tLogo"?11:10,"lento"),logoAg(id==="#tLogo"?"0.95px":"0.85px")):t==="claude"?spark(id==="#tLogo"?20:18,"lento"):logoAg(id==="#tLogo"?"1.8px":"1.6px"))}
- if(primeiro||document.body.classList.contains("sem-anim"))return;
+ const[pa,pb]=par?par.split("+"):["claude","agy"];
+ for(const id of["#marcaLogo","#tLogo"]){const ml=$(id),tl=id==="#tLogo";ml.textContent="";ml.append(t==="duo"?el("span",{class:"duo-m mini"},marcaPeq(pa,tl),marcaPeq(pb,tl)):marcaMed(t,tl))}
+ if(primeiro||igual||document.body.classList.contains("sem-anim"))return;
  const r=(origem||$("#agSeg")).getBoundingClientRect(),o=el("div",{class:"onda "+t});
  o.style.setProperty("--x",(r.left+r.width/2)+"px");o.style.setProperty("--y",(r.top+r.height/2)+"px");
  document.body.append(o);o.addEventListener("animationend",()=>o.remove());setTimeout(()=>o.remove(),1500);
@@ -966,11 +1079,11 @@ $("#baixo").innerHTML=ic("chev",18);
 $("#tExp").innerHTML=ic("painel",19);$("#tNovo").innerHTML=ic("plus",19);$("#tBusca").innerHTML=ic("search",18);$("#tChats").innerHTML=ic("chats",18);
 $("#tUso").innerHTML=ic("chart",18);$("#tContas").innerHTML=ic("users",18);$("#tCel").innerHTML=ic("phone",18);$("#tAjustes").innerHTML=ic("gear",18);
 $("#recolheBtn").innerHTML=ic("painel",16);$("#promBtn").innerHTML=ic("bolt",18);
-{const[b1,b2]=$("#agSeg").children;b1.append(spark(14),el("span",{},"Claude Code"));b2.append(logoAg("1.2px","parado"),el("span",{},"Antigravity"))}
+{const[b1,b2,b3]=$("#agSeg").children;b1.append(spark(14),el("span",{},"Claude Code"));b2.append(logoAg("1.2px","parado"),el("span",{},"Antigravity"));b3.append(orbita(14),el("span",{},"Codex"))}
 if(LS.get("semanim","0")==="1")document.body.classList.add("sem-anim");
 $("#animBtn").title="Animations, alerts, voice";
 aplicaAparencia(false);
-setTema(["claude","agy","duo"].includes(LS.get("tema"))?LS.get("tema"):"claude");
+setTema(["claude","agy","duo","codex"].includes(LS.get("tema"))?LS.get("tema"):"claude");
 
 /* ---------- syntax highlighting (small, no dependencies) ---------- */
 const HLK={
@@ -1150,14 +1263,23 @@ document.addEventListener("click",e=>{
  if(b.classList.contains("cp"))copiar(pre.querySelector("code").textContent,b);else b.classList.toggle("on",pre.classList.toggle("quebra"))});
 
 /* ---------- state ---------- */
-let EST={contas:[],chats:[],limites:{}},CHAT=null,FILTRO="",ES=null,VIVO=null,PEND=[],MODELOS={claude:[],agy:[]},USO=null,SEL=null;
+let EST={contas:[],chats:[],limites:{}},CHAT=null,FILTRO="",ES=null,VIVO=null,PEND=[],MODELOS={claude:[],agy:[],codex:[]},USO=null,SEL=null;
 const PERMS={claude:[["bypassPermissions","Full access"],["acceptEdits","Accept edits, ask for the rest"],["manual","Ask before each action"],["plan","Plan first, then approve"],["auto","Auto"],["dontAsk","Don't ask (deny)"]],
- agy:[["skip","Full access"],["accept-edits","Accept edits"],["auto","Auto"],["plan","Plan only"],["","Default (may hang)"]]};
+ agy:[["skip","Full access"],["accept-edits","Accept edits"],["auto","Auto"],["plan","Plan only"],["","Default (may hang)"]],
+ codex:[["full","Full access"],["workspace-write","Edit in the folder"],["read-only","Read only"]]};
 const EFFORT=[["","Default effort"],["low","Low"],["medium","Medium"],["high","High"],["xhigh","Extra high"],["max","Max"]];
-const NOMEAG={claude:"Claude Code",agy:"Antigravity"},CURTO={claude:"Claude",agy:"Antigravity"};
+const NIVEL={minimal:"Minimal",low:"Low",medium:"Medium",high:"High",xhigh:"Extra high",max:"Max",ultra:"Ultra"};
+/* the effort levels a chat can pick: Claude's fixed list, Codex's from the model it uses, none for Antigravity
+   (its model ids carry the level) */
+function esforcosDe(ag,modelo){
+ if(ag==="claude")return EFFORT;if(ag!=="codex")return null;
+ const ms=MODELOS.codex||[],m=ms.find(x=>x.id===modelo)||ms[0],es=m&&m.esforcos&&m.esforcos.length?m.esforcos:["low","medium","high","xhigh"];
+ return[["","Default effort"],...es.map(e=>[e,NIVEL[e]||cap(e)])];
+}
+const NOMEAG={claude:"Claude Code",agy:"Antigravity",codex:"Codex"},CURTO={claude:"Claude",agy:"Antigravity",codex:"Codex"};
 const contaNome=id=>(EST.contas.find(c=>c.id===id)||{}).nome||id;
 function nomeModelo(m){
- if(!m)return"";const a=(MODELOS.agy||[]).find(x=>x.id===m);if(a&&a.nome)return a.nome;
+ if(!m)return"";const a=[...(MODELOS.agy||[]),...(MODELOS.codex||[])].find(x=>x.id===m);if(a&&a.nome)return a.nome;
  return m.replace(/^claude-/,"").replace(/-\d{8}$/,"").replace(/-(\d+)-(\d+)$/," $1.$2").replace(/^./,c=>c.toUpperCase());
 }
 
@@ -1226,7 +1348,7 @@ function desenharLista(){
   const marcado=SEL&&SEL.has(c.id);
   const it=el("div",{class:"item"+(CHAT&&CHAT.id===c.id&&!SEL?" on":"")+(marcado?" marcado":""),onclick:()=>{if(SEL){SEL.has(c.id)?SEL.delete(c.id):SEL.add(c.id);desenharLista()}else if(c.cli)abrirCli(c);else abrir(c.id).then(()=>c.busca&&destacar(c.busca.msg,$("#busca").value.trim()))}});
   if(SEL){const k=el("span",{class:"chk"});k.innerHTML=ic("check",13);it.append(k)}else it.append(avatarDe(c));
-  it.append(el("span",{class:"tt",html:(c.cli?`<span class="term" title="Terminal conversation">${ic("terminal",13)}</span>`:"")+((EST.pedidos||[]).some(p=>p.chat===c.id)?'<span class="pk-dot" title="Waiting for you"></span>':c.rodando?'<span class="vivo-dot" title="Running"></span>':NOVOS.has(c.id)?'<span class="novo-dot" title="New reply"></span>':"")+esc(c.titulo)}),
+  it.append(el("span",{class:"tt",html:(c.cli?`<span class="term" title="Terminal conversation">${ic("terminal",13)}</span>`:"")+((EST.pedidos||[]).some(p=>p.chat===c.id)?'<span class="pk-dot" title="Waiting for you"></span>':c.rodando?'<span class="vivo-dot" title="Running"></span>':NOVOS.has(c.id)?'<span class="novo-dot" title="New reply"></span>':"")+(c.loop>=0&&c.loop!=null?`<span class="lp-ic" title="${c.loop?"Loop on · next run "+esc(quando(c.loop)):"Loop on"}">${ic("loop",12)}</span>`:"")+esc(c.titulo)}),
    el("span",{class:"sub",title:c.cwd||""},c.cli?`${contaNome(c.conta)} · ${curta(c.cwd)||"?"} · ${plural(c.n,"prompt")}${c.ativo?" · open in a terminal":""}`:[contaNome(c.conta),curta(c.cwd)!=="~"?curta(c.cwd):null,plural(c.n,"message"),c.fila?`${c.fila} queued`:null].filter(Boolean).join(" · ")));
   it.append(el("span",{class:"qd",title:quando(c.atualizado)},relCurto(c.atualizado)));
   if(c.busca&&c.busca.msg>=0)it.append(el("span",{class:"trecho",html:esc(c.busca.antes)+"<mark>"+esc(c.busca.achado)+"</mark>"+esc(c.busca.depois)}));
@@ -1245,7 +1367,7 @@ document.addEventListener("pointerdown",e=>{if(!e.target.closest("#menuCtx,.item
 document.addEventListener("keydown",e=>{if(e.key==="Escape")fechaMenu()});
 $("#lista").addEventListener("scroll",fechaMenu,{passive:true});
 function mdChat(c){
- const ag=c.agente==="claude"?"Claude":"Antigravity",cn=contaNome(c.conta),L=[`# ${c.titulo}`,"",[ag,cn!==ag?cn:null,c.modelo?nomeModelo(c.modelo):null,c.cwd].filter(Boolean).join(" · "),`Exported from Agents on ${new Date().toLocaleString()}`,""];
+ const ag=CURTO[c.agente]||c.agente,cn=contaNome(c.conta),L=[`# ${c.titulo}`,"",[ag,cn!==ag?cn:null,c.modelo?nomeModelo(c.modelo):null,c.cwd].filter(Boolean).join(" · "),`Exported from Agents on ${new Date().toLocaleString()}`,""];
  for(const m of c.mensagens){
   const q=m.ts?" · "+new Date(m.ts*1000).toLocaleString():"";
   if(m.papel==="usuario"){L.push(`## You${m.para?" to "+m.para:""}${q}`,"",m.texto||"");for(const a of m.anexos||[])L.push(`- Attached ${a.nome} (${a.caminho})`);L.push("");continue}
@@ -1315,6 +1437,7 @@ function resumoConta(c){
   const l=EST.limites[c.id];if(l)return{ls:janelas(l.info).slice(0,2),erro:null};
   return{ls:[],erro:L?L.erro:null};
  }
+ if(c.agente==="codex")return{ls:(L&&L.janelas||[]).filter(j=>j.usado!=null).map(j=>({n:j.nome,p:j.usado,z:j.reinicia})),erro:L?L.erro:null};
  if(L&&L.grupos&&L.grupos.length)return{ls:L.grupos.map(g=>{const b=[...g.linhas].sort((a,b)=>b.usado-a.usado)[0];return b&&{n:g.nome.replace(/ models$/i,"")+" · "+b.nome,p:b.usado,z:b.reinicia}}).filter(Boolean),erro:L.antigo?L.erro:null};
  return{ls:[],erro:L?L.erro:null};
 }
@@ -1351,7 +1474,7 @@ function pintarUso(){
  const rb=el("button",{class:"btn sm",title:"Ask both CLIs again",onclick:async()=>{rb.classList.add("girando");rb.disabled=true;await carregarUso("1");rb.classList.remove("girando");rb.disabled=false;toast("Usage refreshed")}});rb.innerHTML=ic("refresh",14)+"Refresh";
  X.append(seg,rb);
  if(!USO){B.append(el("div",{class:"carregando",html:`${spark(22,"vivo").outerHTML}<span class="shimmer" style="font-size:13px">Asking the CLIs for live usage…</span>`}));return}
- B.append(el("div",{class:"nota",style:"margin:0 0 12px;display:flex;gap:6px;align-items:center",html:`${ic("clock",13)}Updated ${quando(USO.agora)}. Claude limits come from the same endpoint the Claude Code <b>/usage</b> command reads, Antigravity quota from <b>agy -p /usage</b>.`}));
+ B.append(el("div",{class:"nota",style:"margin:0 0 12px;display:flex;gap:6px;align-items:center",html:`${ic("clock",13)}<span>Updated ${quando(USO.agora)}. Claude limits come from the same endpoint the Claude Code <b>/usage</b> command reads, Antigravity quota from <b>agy -p /usage</b>, Codex limits from <b>codex app-server</b>.</span>`}));
  if(UABA==="limites")pintaLimites(B);else pintaTokens(B);
 }
 function linhaLim(nome,p,z,nota,sub){
@@ -1365,8 +1488,9 @@ function pintaLimites(B){
  for(const c of EST.contas){
   const L=USO.limites[c.id]||{},s=c.status||{};
   const k=el("div",{class:"uso-cart"});
-  const t=el("div",{class:"t"},el("b",{},`${c.nome}`),el("small",{},c.agente==="claude"?["Claude",s.plano&&cap(s.plano),s.email].filter(Boolean).join(" · "):"Google · Antigravity"));
-  const ok=c.agente==="claude"?(L.linhas&&L.linhas.length):(L.grupos&&L.grupos.length);
+  if(c.agente==="codex"&&s.falta)continue;
+  const t=el("div",{class:"t"},el("b",{},`${c.nome}`),el("small",{},c.agente==="claude"?["Claude",s.plano&&cap(s.plano),s.email].filter(Boolean).join(" · "):c.agente==="codex"?["OpenAI · Codex",(L.plano||s.plano)&&cap(L.plano||s.plano),L.email||s.email].filter(Boolean).join(" · "):"Google · Antigravity"));
+  const ok=c.agente==="claude"?(L.linhas&&L.linhas.length):c.agente==="codex"?(L.janelas&&L.janelas.length):(L.grupos&&L.grupos.length);
   k.append(el("div",{class:"topo"},avatar(c.agente,true),t,el("span",{class:"estado "+(ok&&!L.antigo?"ok":"nao")},ok?(L.antigo?"Last known":"Live"):"Unavailable")));
   if(L.erro)k.append(el("div",{class:"aviso",html:ic("alert",14)+"<span>"+esc(L.erro)+(L.antigo&&L.quando?` Showing values from ${esc(quando(L.quando))}.`:"")+"</span>"}));
   if(c.agente==="claude"){
@@ -1376,6 +1500,13 @@ function pintaLimites(B){
    if(L.origem&&L.origem.length)ch.append(el("span",{html:"Weekly use by surface:"}),...L.origem.map(o=>el("span",{html:`${esc(o.nome)} <b>${o.pct}%</b>`})));
    if(L.extra)ch.append(el("span",{html:`Extra usage <b>${L.extra.ativo?"On":"Off"}</b>`}));
    if(ch.children.length)k.append(ch);
+  }else if(c.agente==="codex"){
+   for(const j of L.janelas||[])if(j.usado!=null)k.append(linhaLim(j.nome,j.usado,j.reinicia,""));
+   const cr=L.creditos,ch=el("div",{class:"chips-o"});
+   if(cr&&(cr.unlimited||cr.balance!=null))ch.append(el("span",{html:`Credits <b>${cr.unlimited?"Unlimited":esc(String(cr.balance))}</b>`}));
+   if(L.permitido===false)ch.append(el("span",{html:"Plan usage <b>used up</b>"}));
+   if(ch.children.length)k.append(ch);
+   if(!L.erro&&!(L.janelas||[]).length&&s.logado===false)k.append(el("p",{class:"nota"},"Not signed in. Sign in under Accounts."));
   }else{
    for(const g of L.grupos||[]){
     const gd=el("div",{class:"grupo-u"},el("div",{class:"gt"},g.nome),el("div",{class:"gd"},g.desc||""));
@@ -1494,27 +1625,28 @@ function desenharCab(){
  C.textContent="";
  if(g)C.append(el("span",{class:"chip-sep",title:"The chat's own AI answers first"},avatar(c.agente),CURTO[c.agente]));
  const travConta=trav&&c.agente!=="claude";
- C.append(chipSel("user",travConta?"Account (fixed: the Antigravity conversation belongs to this account)":trav?"Account (the conversation moves along to the account you pick)":"Account",EST.contas.filter(x=>x.agente===c.agente).map(x=>[x.id,x.nome]),c.conta,v=>mudarConta(v),travConta));
- const ms=(MODELOS[c.agente]||[]).map(m=>[m.id,m.nome||m.id]);if(c.agente==="agy")ms.unshift(["","Default model"]);
+ C.append(chipSel("user",travConta?`Account (fixed: the ${CURTO[c.agente]} conversation belongs to this account)`:trav?"Account (the conversation moves along to the account you pick)":"Account",EST.contas.filter(x=>x.agente===c.agente).map(x=>[x.id,x.nome]),c.conta,v=>mudarConta(v),travConta));
+ const ms=(MODELOS[c.agente]||[]).map(m=>[m.id,m.nome||m.id]);if(c.agente!=="claude")ms.unshift(["","Default model"]);
  C.append(chipSel("cpu","Model",ms,c.modelo||"",v=>salvarCfg("modelo",v)));
  C.append(chipSel("shield","Permissions",PERMS[c.agente],c.perm||"",v=>salvarCfg("perm",v)));
- if(c.agente==="claude")C.append(chipSel("gauge","Reasoning effort",EFFORT,c.effort||"",v=>salvarCfg("effort",v)));
+ {const es=esforcosDe(c.agente,c.modelo);if(es)C.append(chipSel("gauge","Reasoning effort",es,c.effort||"",v=>salvarCfg("effort",v)))}
  if((c.permitidos||[]).length){const fb=el("button",{class:"chip-sel btnc forget",title:"Tools Claude may use in this chat without asking. Click to make it ask again"});fb.innerHTML=ic("check",14)+esc("Always allowed: "+c.permitidos.join(", "));
   fb.onclick=async()=>{if(!confirm(`Make Claude ask again before using ${c.permitidos.join(", ")} in this chat?`))return;try{const r=await api(`/api/chats/${c.id}/permitidos`,{});CHAT.permitidos=r.permitidos;desenharCab();toast("Claude will ask again")}catch(e){toast(cap(e.message))}};C.append(fb)}
  const travaPasta=trav&&c.agente!=="claude";
- const pb=el("button",{class:"chip-sel btnc",title:travaPasta?"Antigravity keeps the folder where this conversation started":trav?"Working folder (the conversation continues from the new folder)":"Working folder"});
+ const pb=el("button",{class:"chip-sel btnc",title:travaPasta?`${CURTO[c.agente]} keeps the folder where this conversation started`:trav?"Working folder (the conversation continues from the new folder)":"Working folder"});
  pb.innerHTML=ic("folder",14)+esc(curta(c.cwd));pb.disabled=travaPasta;pb.onclick=()=>pasta(c.cwd);C.append(pb);
  if(g){
   C.append(el("span",{class:"chip-sep g2",title:"Answers right after, building on that reply"},avatar(g.agente),g.nome||CURTO[g.agente]));
   const gm=(MODELOS[g.agente]||[]).map(m=>[m.id,m.nome||m.id]);gm.unshift(["","Default model"]);
   const k=chipSel("cpu","Model",gm,g.modelo||"",v=>salvarConv({modelo:v}));k.title=(g.nome||CURTO[g.agente])+" model";C.append(k);
-  if(g.agente==="claude"){const e=chipSel("gauge","Reasoning effort",EFFORT,g.effort||"",v=>salvarConv({effort:v}));e.title=(g.nome||CURTO[g.agente])+" effort";C.append(e)}
+  {const ge=esforcosDe(g.agente,g.modelo);if(ge){const e=chipSel("gauge","Reasoning effort",ge,g.effort||"",v=>salvarConv({effort:v}));e.title=(g.nome||CURTO[g.agente])+" effort";C.append(e)}}
   const gn=g.nome||CURTO[g.agente],so=el("button",{class:"chip-sel btnc",title:`Go on with ${gn} alone: ${CURTO[c.agente]} leaves and ${gn} answers from now on`});
   so.innerHTML=ic("troca",14)+"Keep only";so.onclick=()=>ficarSo({},gn);C.append(so);
   const sai=el("button",{class:"chip-sel btnc",title:`Take ${gn} out of this chat, ${CURTO[c.agente]} goes on alone`});sai.innerHTML=ic("x",14)+"Remove";sai.onclick=()=>sairDuo();C.append(sai)}
  C.scrollLeft=0;requestAnimationFrame(bordasChips);
- $("#dica").textContent=(c.sessao?`Session ${c.sessao.slice(0,8)} · `:"New session · ")+"Enter to send, Shift+Enter for a new line, drop or paste files to attach";
- $("#txt").placeholder=g?`Message ${CURTO[c.agente]} and ${g.nome||CURTO[g.agente]}…`:c.agente==="claude"?"Message Claude…":"Ask Antigravity…";
+ $("#dica").textContent=(c.sessao?`Session ${c.sessao.slice(0,8)} · `:"New session · ")+"/ for commands · Enter to send, Shift+Enter for a new line, drop or paste files";
+ $("#txt").placeholder=g?`Message ${CURTO[c.agente]} and ${g.nome||CURTO[g.agente]}…`:c.agente==="claude"?"Message Claude…":c.agente==="codex"?"Ask Codex…":"Ask Antigravity…";
+ carregaCmds(c);
  if(g)$("#dica").textContent=`Both answer: ${CURTO[c.agente]} first, then ${g.nome||CURTO[g.agente]} builds on it · `+$("#dica").textContent;
 }
 async function mudarConta(v){
@@ -1540,18 +1672,19 @@ $("#titulo").onchange=e=>salvarCfg("titulo",e.target.value.trim()||"New chat");
 });
 
 const SUGS={claude:[["folder","Explain what's in my home folder"],["search","Find the 10 largest files on this PC"],["gauge","Check CPU, RAM and disk health"]],
- agy:[["globe","Summarize a web page for me"],["terminal","Review the code in a folder"],["sparkles","Write a script to automate a task"]]};
+ agy:[["globe","Summarize a web page for me"],["terminal","Review the code in a folder"],["sparkles","Write a script to automate a task"]],
+ codex:[["terminal","Run the tests in a folder and fix what fails"],["search","Explain how this project is organized"],["pencil","Refactor a file and show me the diff"]]};
 function vazio(){
  const c=CHAT;
- if(!c){const v=el("div",{class:"vazio"}),mg=el("div",{class:"marca-g"});mg.append(TEMA==="agy"?logoAg("8px"):spark(54,"lento"));v.append(mg,el("h2",{},"Agents"),el("p",{},"Pick up where you left off, or start a new chat."));const b=el("button",{class:"btn pri",onclick:()=>$("#novoBtn").click()});b.innerHTML=ic("plus")+"New chat";v.append(b);
+ if(!c){const v=el("div",{class:"vazio"}),mg=el("div",{class:"marca-g"});mg.append(TEMA==="agy"?logoAg("8px"):TEMA==="codex"?orbita(54,"lento"):spark(54,"lento"));v.append(mg,el("h2",{},"Agents"),el("p",{},"Pick up where you left off, or start a new chat."));const b=el("button",{class:"btn pri",onclick:()=>$("#novoBtn").click()});b.innerHTML=ic("plus")+"New chat";v.append(b);
   const rs=EST.chats.filter(x=>x.n).sort((a,b)=>b.atualizado-a.atualizado).slice(0,5);
   if(rs.length){const R=el("div",{class:"recentes"},el("div",{class:"lbl"},"Recent chats"));for(const x of rs){const r=el("button",{class:"rec",onclick:()=>abrir(x.id)});r.append(avatarDe(x),el("div",{class:"n"},el("div",{},x.titulo),el("small",{},[contaNome(x.conta),curta(x.cwd)!=="~"?curta(x.cwd):null,quando(x.atualizado)].filter(Boolean).join(" · "))));R.append(r)}v.append(R)}
   return v}
  const v=el("div",{class:"vazio"}),mg=el("div",{class:"marca-g"});
  if(c.duo&&c.convidado){const g=c.convidado,gn=g.nome||CURTO[g.agente];mg.append(marcaDuo(48,c.agente,g.agente));
   v.append(mg,el("h2",{},`${CURTO[c.agente]} + ${gn}`),el("p",{},`Every message goes to both. ${CURTO[c.agente]} answers first, then ${gn} builds on it.`));return v}
- mg.append(c.agente==="claude"?spark(54,"lento"):logoAg("8px"));
- v.append(mg,el("h2",{},c.agente==="claude"?"How can I help you today?":"Antigravity"),
+ mg.append(c.agente==="claude"?spark(54,"lento"):c.agente==="codex"?orbita(54,"lento"):logoAg("8px"));
+ v.append(mg,el("h2",{},c.agente==="claude"?"How can I help you today?":c.agente==="codex"?"What should we build?":"Antigravity"),
   el("p",{},`${contaNome(c.conta)} · ${curta(c.cwd)} · ${(PERMS[c.agente].find(p=>p[0]===(c.perm||""))||["",c.perm])[1]}`));
  const s=el("div",{class:"sugs"});
  for(const[i,t]of SUGS[c.agente]){const b=el("button",{class:"sug",onclick:()=>{$("#txt").value=t;ajusta();guardaRascunho();$("#txt").focus()}});b.innerHTML=ic(i,18);b.append(el("span",{},t));s.append(b)}
@@ -1564,14 +1697,47 @@ let DESENHADO=null;
 function desenharMsgs(){
  const M=$("#col"),S=$("#msgs"),mesmo=!!CHAT&&DESENHADO===CHAT.id,y=S.scrollTop;M.textContent="";
  if(!CHAT||!CHAT.mensagens.length)M.append(vazio());
- if(CHAT)CHAT.mensagens.forEach((m,i)=>{const b=m.papel==="usuario"?blocoUsuario(m,i):blocoAssist(m,i);b.dataset.i=i;M.append(b)});
+ if(CHAT){
+  const dv=new Map();for(const d of CHAT.divisores||[]){const k=Math.min(d.i,CHAT.mensagens.length);if(!dv.has(k))dv.set(k,[]);dv.get(k).push(d)}
+  const poeDiv=i=>{for(const d of dv.get(i)||[])M.append(divisor(d))};
+  CHAT.mensagens.forEach((m,i)=>{poeDiv(i);const b=m.papel==="usuario"?blocoUsuario(m,i):blocoAssist(m,i);b.dataset.i=i;M.append(b)});
+  poeDiv(CHAT.mensagens.length);
+  /* another chat opened: its last messages glide in */
+  if(!mesmo&&animOk()){const ms=[...M.querySelectorAll(":scope>.m")].slice(-7);ms.forEach((b,k)=>{b.classList.add("entra");b.style.setProperty("--d",k)})}
+ }
  desenharFila();desenharBarra();DESENHADO=CHAT?CHAT.id:null;
  /* the same chat drawn again (a reply ended, a setting changed): you stay where you were reading */
  if(!mesmo||(ROL.preso&&ROL.seguir))rolar("abrir");else{if(!ROL.raf)poeTopo(S,Math.min(y,maxM(S)));botaoBaixo()}
 }
+function divisor(d){
+ const w=el("div",{class:"div-m",title:d.ts?quando(d.ts):null}),s=el("span",{});
+ s.innerHTML=d.tipo==="limpo"?ic("refresh",13)+"Context cleared · a new session starts here":ic("comprime",13)+"Compacted · the session goes on from a summary";
+ w.append(s);return w;
+}
+const fmtIntervalo=s=>{s=+s||0;for(const[n,u]of[[86400,"day"],[3600,"hour"],[60,"minute"]])if(s>=n&&s%n===0)return plural(s/n,u);return plural(s,"second")};
+/* a loop keeps sending its prompt by itself (the AI's own pace, a fixed interval or a cron schedule) */
+function bannerLoop(F,corre){
+ const lp=CHAT.loop;
+ if(!lp){
+  const u=CHAT.ultimo_loop,ult=CHAT.mensagens[CHAT.mensagens.length-1];
+  if(u&&u.fim&&(!ult||(ult.ts||0)<=u.fim+120)&&Date.now()/1000-u.fim<86400){
+   const n=el("div",{class:"loop-fim",title:u.prompt||""});n.innerHTML=ic("loop",13);n.append(`Loop ended after ${plural(u.voltas||0,"run")}${u.motivo?" · "+u.motivo:""}`);F.append(n)}
+  return}
+ const modo=lp.modo==="intervalo"?"every "+fmtIntervalo(lp.intervalo):lp.modo==="cron"?(lp.unica?"once":"schedule "+lp.cron):"at the AI's own pace";
+ const pr=lp.proximo?lp.proximo*1000:0,quandoTxt=corre?"running now":pr&&pr>Date.now()?`next run in ${falta(lp.proximo)} · ${hora(lp.proximo)}`:pr?"starting…":"waiting for the AI to schedule the next run";
+ const w=el("div",{class:"debate-b loop-b",title:lp.prompt||""});
+ w.append(el("span",{class:"lp-roda",html:ic("loop",14)}),el("span",{html:`<b>Loop</b> · run ${lp.voltas||1} · ${esc(modo)} · ${esc(quandoTxt)}`}));
+ const ag=el("button",{class:"btn sm",title:"Send the loop prompt now instead of waiting"},"Run now");ag.disabled=corre;
+ ag.onclick=async()=>{ag.disabled=true;try{await api(`/api/chats/${CHAT.id}/loop`,{agora:true});toast("Running the loop now");setTimeout(()=>CHAT&&abrir(CHAT.id,true),900)}catch(e){toast(cap(e.message));ag.disabled=false}};
+ const st=el("button",{class:"btn sm",title:"End the loop. The chat stays as it is"},"Stop loop");
+ st.onclick=async()=>{st.disabled=true;try{await api(`/api/chats/${CHAT.id}/loop`,{parar:true});CHAT=await api("/api/chats/"+CHAT.id);desenharFila();carregarEstado();toast("Loop stopped")}catch(e){toast(cap(e.message));st.disabled=false}};
+ w.append(ag,st);F.append(w);
+}
+setInterval(()=>{if(CHAT&&CHAT.loop&&document.visibilityState==="visible")desenharFila()},30000);
 function desenharFila(){
  const F=$("#fila");F.textContent="";if(!CHAT)return;
  const corre=!!(CHAT.rodando||VIVO);
+ bannerLoop(F,corre);
  if(CHAT.debate&&CHAT.convidado&&corre){const d=CHAT.debate,w=el("div",{class:"debate-b"});w.innerHTML=ic("chama",14);
   const tot=+d.total||0,n=(d.feitas||0)+1;
   w.append(el("span",{html:`Debate with <b>${esc(CHAT.convidado.nome||CURTO[CHAT.convidado.agente])}</b> · reply ${tot?Math.min(tot,n)+" of "+tot:n+" · no limit"}`}));
@@ -1595,7 +1761,7 @@ function podeVoltar(i){if(!CHAT||CHAT.agente!=="claude")return false;const ms=CH
 if(j<0)return true;const a=ms[j];return!!(a&&a.papel==="assistente"&&a.uuid&&CHAT.sessao)}
 function blocoUsuario(m,i){
  const tx=m.texto||"",cp=el("div",{class:"corpo"},tx);
- const b=el("div",{class:"m u"+(m.para?" para":"")},el("div",{class:"cab-m"},m.auto?el("span",{class:"auto",title:"Sent by Agents after the account switch"},"automatic"):null,el("span",{},m.ts?quando(m.ts):""),el("b",{},"You"),m.para?el("span",{class:"seta"},"to"):null,m.para?el("b",{},m.para):null),cp);
+ const b=el("div",{class:"m u"+(m.para?" para":"")},el("div",{class:"cab-m"},m.loop?el("span",{class:"auto",title:"Sent by the loop of this chat"},"loop · run "+m.loop):m.auto?el("span",{class:"auto",title:"Sent by Agents after the account switch"},"automatic"):null,el("span",{},m.ts?quando(m.ts):""),el("b",{},"You"),m.para?el("span",{class:"seta"},"to"):null,m.para?el("b",{},m.para):null),cp);
  if(tx.split("\n").length>14||tx.length>1400){cp.classList.add("longo");const mb=el("button",{class:"btn ghost sm mais-txt"},"Show more");mb.onclick=()=>{mb.textContent=cp.classList.toggle("longo")?"Show more":"Show less"};b.append(mb)}
  if(m.anexos&&m.anexos.length)b.append(listaAnexos(m.anexos));
  const ac=el("div",{class:"acoes-m"});
@@ -1697,7 +1863,7 @@ function metaMsg(m,texto){
 /* model and effort of a reply, as small badges in its header */
 function rotulosModelo(m){const o=[],n=m.modelo?nomeModelo(m.modelo):"";
  if(n)o.push(el("span",{class:"mb",title:"Model"},n));
- if(m.effort&&!/\(/.test(n))o.push(el("span",{class:"mb",title:"Reasoning effort"},(EFFORT.find(e=>e[0]===m.effort)||["",m.effort])[1]));
+ if(m.effort&&!/\(/.test(n))o.push(el("span",{class:"mb",title:"Reasoning effort"},NIVEL[m.effort]||m.effort));
  return o}
 function cabAssist(ag,extra,nome){const h=el("div",{class:"cab-m"});h.append(avatar(ag),el("b",{},nome||CURTO[ag]));if(extra)h.append(extra);return h}
 const PKTIT={root:"Root permission needed",ferramenta:"Approval needed",pergunta:"Claude has a question",plano:"Plan ready for review"};
@@ -1847,13 +2013,21 @@ function blocoAssist(m,i){
  const g=m.convidado,ag=g?g.agente:CHAT.agente,lado=!!(g||CHAT.convidado),b=el("div",{class:"m a"+(g?" conv":"")+(lado?" lado "+ag:"")});
  const h=cabAssist(ag,el("span",{},(m.ts?quando(m.ts):"")+(m.importada?" · imported from CLI":"")),g&&(g.nome||CURTO[g.agente]));
  if(lado)for(const x of rotulosModelo(m))h.append(x);
+ if(m.local)h.append(el("span",{class:"auto",title:"Output of a command the CLI ran by itself, not a model reply"},"command"));
  if(m.debate)h.append(el("span",{class:"auto",title:"A debate turn, sent by Agents"},"debate"));
  else if(g&&!m.duo&&!m.anfitriao)h.append(el("span",{class:"auto",title:"Called into this chat with Call another AI"},"guest"));
  b.append(h);
  if(m.pensamento){const p=el("details",{class:"pens"});const s=el("summary",{});s.innerHTML=ic("brain",14)+"Thinking";p.append(s,el("div",{class:"ptxt"},m.pensamento));b.append(p)}
  if(m.ferramentas&&m.ferramentas.length){if(m.ferramentas.length>=3)b.append(grupoFerrs(m.ferramentas,false).d);else{const f=el("div",{class:"ferrs"});for(const x of m.ferramentas)f.append(blocoFerr(x));b.append(f)}}
  if(m.pedidos&&m.pedidos.length){const k=el("div",{class:"pks"});for(const x of m.pedidos)k.append(cartaoPk({...x,estado:x.estado==="pendente"?"cancelado":x.estado}));b.append(k)}
- if(m.texto){const c=el("div",{class:"corpo",html:md(m.texto)});b.append(c);enriquecer(c)}
+ if(m.compacto){const k=m.compacto,cc=el("div",{class:"cmp"});cc.innerHTML=ic("comprime",15);
+  cc.append(el("b",{},k.web?"Summary for a fresh session":k.como==="auto"?"Compacted automatically":"Conversation compacted"));
+  if(k.antes)cc.append(el("span",{class:"num",title:"Context before and after"},fmt(k.antes)+(k.depois?" → "+fmt(k.depois):"")+" tokens"));
+  if(k.web)cc.append(el("span",{},"Your next message starts a new session from it"));
+  b.append(cc)}
+ if(m.texto){const c=el("div",{class:"corpo",html:md(m.texto)});
+  if(m.compacto&&m.compacto.web){const d=el("details",{class:"notas resumo"},el("summary",{},"Read the summary"),c);b.append(d)}else b.append(c);
+  enriquecer(c)}
  if(m.negadas&&m.negadas.length)b.append(el("div",{class:"erro"},"Permission denied for: "+m.negadas.join(", ")+". Change the permission mode in the header."));
  if(m.erro)b.append(el("div",{class:"erro"},cap(m.erro)));
  if(m.troca)b.append(el("div",{class:"troca-n",html:ic("user",14)+`<span>${esc(contaNome(m.troca.de))} reached its limit, so the chat moved to <b>${esc(contaNome(m.troca.para))}</b> and went on by itself.</span>`}));
@@ -1873,7 +2047,10 @@ function desenharBarra(ctxVivo){
  add("In / Out",`${fmt(t.entrada)} / ${fmt(t.saida)}`);
  if(t.cache_l||t.cache_e)add("Cache",`${fmt(t.cache_l)} / ${fmt(t.cache_e)}`,"Cache read / cache write");
  if(t.custo)add("API eq.","$"+t.custo.toFixed(3),"What this chat would cost on the pay-as-you-go API (your plan covers it)");
- if(c.usado){const pc=c.janela?Math.min(100,c.usado/c.janela*100):0;B.append(el("span",{class:"st1",html:`<span class="lbl">Context</span><b>${fmt(c.usado)}${c.janela?" / "+fmt(c.janela):""}</b>${c.janela?`<span class="ctxm"><u style="width:${Math.max(1,pc)}%"></u></span><b>${pc.toFixed(1)}%</b>`:""}`}))}
+ if(c.usado){const pc=c.janela?Math.min(100,c.usado/c.janela*100):0;B.append(el("span",{class:"st1",html:`<span class="lbl">Context</span><b>${fmt(c.usado)}${c.janela?" / "+fmt(c.janela):""}</b>${c.janela?`<span class="ctxm"><u style="width:${Math.max(1,pc)}%"></u></span><b>${pc.toFixed(1)}%</b>`:""}`}))
+  /* every message re-reads the whole context: past 150k it pays to compact or clear */
+  if(c.usado>=150000&&!ctxVivo){const a=el("span",{class:"st1 alerta",title:"Every message reads the whole context again. /compact summarizes it into a fresh session, /clear starts over",html:`<span class="lbl">Big context</span><b>/compact</b>`});
+   a.onclick=()=>{const T=$("#txt");if(!T.value.trim()){T.value="/compact";ajusta();guardaRascunho()}T.focus()};B.append(a)}}
  const cc=EST.contas.find(x=>x.id===CHAT.conta);if(cc){const ls=resumoConta(cc).ls;for(const j of (cc.agente==="agy"?[...ls].sort((a,b)=>b.p-a.p):ls).slice(0,2))add(j.n,fmtP(j.p),j.z?"Resets "+diaHora(j.z):"")}
 }
 /* ---------- scrolling: the wheel glides, and a reply is followed only while you sit at the end ----------
@@ -1947,12 +2124,13 @@ function rodando(s){const e=$("#envBtn");e.hidden=false;e.classList.toggle("enfi
 /* ---------- thinking indicator ---------- */
 let SPIN=null;
 const VERBOS={claude:["Thinking","Pondering","Cogitating","Musing","Brewing","Percolating","Noodling","Synthesizing","Ruminating","Mulling"],
- agy:["Thinking","Planning","Reasoning","Exploring","Analyzing","Working"]};
+ agy:["Thinking","Planning","Reasoning","Exploring","Analyzing","Working"],
+ codex:["Thinking","Reasoning","Reading the code","Coding","Checking","Working"]};
 function indicador(ag){
- const w=el("div",{class:"think"}),t0=Date.now(),vs=VERBOS[ag];
- const mk=el("div",{class:"tm"});mk.append(ag==="claude"?spark(26,"vivo"):logoAg("2.1px","rapido"));
+ const w=el("div",{class:"think"}),t0=Date.now(),vs=VERBOS[ag]||VERBOS.agy;
+ const mk=el("div",{class:"tm"});mk.append(ag==="claude"?spark(26,"vivo"):ag==="codex"?orbita(26,"vivo"):logoAg("2.1px","rapido"));
  const v=el("span",{class:"shimmer"},vs[0]+"…"),x=el("small",{},"0s");
- const tx=el("div",{class:"tt1"},el("div",{},v,ag==="agy"?el("span",{class:"pontos",html:'<i style="--n:0;--k:#4285f4"></i><i style="--n:1;--k:#ea4335"></i><i style="--n:2;--k:#fbbc04"></i><i style="--n:3;--k:#34a853"></i>'}):null),x);
+ const tx=el("div",{class:"tt1"},el("div",{},v,ag==="agy"?el("span",{class:"pontos",html:'<i style="--n:0;--k:#4285f4"></i><i style="--n:1;--k:#ea4335"></i><i style="--n:2;--k:#fbbc04"></i><i style="--n:3;--k:#34a853"></i>'}):ag==="codex"?el("span",{class:"pontos",html:'<i style="--n:0;--k:#10a37f"></i><i style="--n:1;--k:#3dd6ab"></i><i style="--n:2;--k:#4cc9f0"></i>'}):null),x);
  w.append(mk,tx);
  const sk=el("div",{class:"skel",html:"<i></i><i></i><i></i>"});
  let k=0,tk=0;
@@ -2014,22 +2192,48 @@ function escutar(desde){
  ES.onerror=()=>{if(ES&&ES.readyState===2){ES=null;setTimeout(()=>CHAT&&CHAT.id===id&&abrir(id,true),1500)}};
 }
 
-/* ---------- saved prompts: type / in an empty message, or the bolt button ---------- */
-let PM=null;
+/* ---------- commands and saved prompts: type / in an empty message, or the bolt button ----------
+   The list comes from the server for the chat's AI and account: what Agents Web runs itself (clear, compact,
+   loop, model, effort), the CLI's own commands and skills, and two page actions (usage, new). */
+let PM=null;const CMDS={};
+const chaveCmds=c=>c.agente+"|"+c.conta;
+function carregaCmds(c){
+ if(!c)return;const k=chaveCmds(c),x=CMDS[k];
+ if(x&&(x.p||Date.now()-x.t<300000))return;
+ CMDS[k]={t:x?x.t:0,lista:x?x.lista:[],p:true};
+ api("/api/comandos?chat="+encodeURIComponent(c.id)).then(l=>{CMDS[k]={t:Date.now(),lista:Array.isArray(l)?l:[]};if(PM)desenhaPM()}).catch(()=>{CMDS[k]={t:Date.now()-240000,lista:x?x.lista:[]};if(PM)desenhaPM()});
+}
+const cmdsJa=()=>CHAT&&CMDS[chaveCmds(CHAT)]?CMDS[chaveCmds(CHAT)].lista:[];
+const cmdsCarregando=()=>!!(CHAT&&CMDS[chaveCmds(CHAT)]&&CMDS[chaveCmds(CHAT)].p);
+function cmdsDe(q){q=nrm(q||"").trim();const l=cmdsJa();if(!q)return l;
+ const a=l.filter(c=>nrm(c.nome).startsWith(q)),b=q.length>1?l.filter(c=>!a.includes(c)&&(nrm(c.nome).includes(q)||nrm(c.desc||"").includes(q))):[];return[...a,...b]}
 function promptsDe(q){q=nrm(q||"").trim();const ps=EST.prompts||[];return q?ps.filter(p=>nrm(p.nome).includes(q)||nrm(p.texto).includes(q)):ps}
+const ICMD={clear:"refresh",compact:"comprime",loop:"loop",model:"cpu",effort:"gauge",usage:"chart",new:"plus",context:"gauge",schedule:"clock",review:"eye","code-review":"eye","security-review":"shield",init:"file",agents:"users",mcp:"wrench"};
+const TAGCMD=f=>f==="web"?"Agents":f==="ui"?"Page":f==="skill"?"Skill":CHAT?CURTO[CHAT.agente]:"CLI";
 function fechaPM(){const m=$("#pmenu");if(m)m.remove();PM=null}
 function desenhaPM(){
  if(!PM)return;
- const barra=PM.modo==="barra",its=promptsDe(barra?$("#txt").value.slice(1):"");PM.itens=its;
- if(barra&&!its.length){fechaPM();return}
+ let m=$("#pmenu");
+ if(PM.modo==="dica"){const c=PM.cmd;if(!m){m=el("div",{id:"pmenu"});$(".caixa").append(m)}m.textContent="";
+  m.append(el("div",{class:"dica-c",html:`<b>/${esc(c.nome)}</b> <span class="ca" style="font-family:var(--mono)">${esc(c.args||"")}</span><br>${esc(c.desc||"")}`}));return}
+ const barra=PM.modo==="barra",q=barra?$("#txt").value.slice(1):"";
+ const cs=CHAT?cmdsDe(q):[],ps=promptsDe(q);
+ const its=[...cs.map(c=>({c})),...ps.map(p=>({p}))];PM.itens=its;
+ if(barra&&!its.length&&!cmdsCarregando()){fechaPM();return}
  if(PM.sel>=its.length)PM.sel=Math.max(0,its.length-1);
- let m=$("#pmenu");if(!m){m=el("div",{id:"pmenu",role:"listbox"});$(".caixa").append(m)}m.textContent="";
- m.append(el("div",{class:"pc"},el("span",{class:"lbl"},"Saved prompts"),barra?el("span",{},"↑ ↓ pick · Enter or Tab insert · Esc close"):null));
- const L=el("div",{class:"pl"});
- its.forEach((p,i)=>{const b=el("button",{class:"pi"+(i===PM.sel?" on":""),type:"button",role:"option"});b.innerHTML=ic("bolt",14);
+ if(!m){m=el("div",{id:"pmenu",role:"listbox"});$(".caixa").append(m)}m.textContent="";
+ const L=el("div",{class:"pl"});let i=0;
+ const cab=(t,dica)=>L.append(el("div",{class:"pc"},el("span",{class:"lbl"},t),dica?el("span",{},dica):null));
+ if(cs.length||cmdsCarregando())cab("Commands",barra?"↑ ↓ pick · Enter runs · Tab completes · Esc closes":null);
+ for(const c of cs){const k=i++,b=el("button",{class:"pi"+(k===PM.sel?" on":""),type:"button",role:"option"});b.innerHTML=ic(ICMD[c.nome]||(c.fonte==="skill"?"sparkles":c.fonte==="web"?"bolt":"terminal"),14);
+  b.append(el("div",{},el("b",{},el("span",{class:"cn"},"/"+c.nome),c.args?el("span",{class:"ca"},c.args):null),el("small",{title:c.desc||""},c.desc||"")),el("span",{class:"tg "+c.fonte},TAGCMD(c.fonte)));
+  b.onmousedown=e=>e.preventDefault();b.onclick=()=>usaCmd(c,false);L.append(b)}
+ if(!cs.length&&cmdsCarregando())L.append(el("div",{class:"pv"},"Loading the commands…"));
+ if(ps.length)cab("Saved prompts",barra&&!cs.length?"↑ ↓ pick · Enter or Tab insert · Esc close":null);
+ for(const p of ps){const k=i++,b=el("button",{class:"pi"+(k===PM.sel?" on":""),type:"button",role:"option"});b.innerHTML=ic("bolt",14);
   b.append(el("div",{},el("b",{},p.nome),el("small",{},p.texto.replace(/\s+/g," ").slice(0,160))));
-  b.onmousedown=e=>e.preventDefault();b.onclick=()=>usaPrompt(p);L.append(b)});
- if(!its.length)L.append(el("div",{class:"pv"},"No saved prompts yet. Write a message you send often, then save it here to reuse it with one click."));
+  b.onmousedown=e=>e.preventDefault();b.onclick=()=>usaPrompt(p);L.append(b)}
+ if(!barra&&!ps.length)L.append(el("div",{class:"pv"},"No saved prompts yet. Write a message you send often, then save it here to reuse it with one click."));
  m.append(L);
  if(!barra){const f=el("div",{class:"pf"});
   if($("#txt").value.trim()){const sv=el("button",{class:"btn sm"});sv.innerHTML=ic("plus",13)+"Save this message";sv.onclick=()=>{fechaPM();editarPrompts({nome:"",texto:$("#txt").value})};f.append(sv)}
@@ -2042,19 +2246,30 @@ function usaPrompt(p){
  else{const a=T.selectionStart??T.value.length,b=T.selectionEnd??a;T.value=T.value.slice(0,a)+p.texto+T.value.slice(b)}
  ajusta();guardaRascunho();T.focus();const n=T.value.length;T.setSelectionRange(n,n);
 }
-$("#promBtn").onclick=e=>{e.stopPropagation();if(PM&&PM.modo==="botao"){fechaPM();return}PM={modo:"botao",sel:-1};desenhaPM()};
+/* Enter runs a command that needs nothing more, Tab (or a command that takes arguments) writes it in the box */
+function usaCmd(c,tab){
+ const T=$("#txt");fechaPM();
+ if(c.fonte==="ui"&&!tab){T.value="";ajusta();guardaRascunho();acaoPagina(c.nome);return}
+ if(tab||(c.args&&c.nome!=="model")){T.value="/"+c.nome+" ";ajusta();guardaRascunho();T.focus();const n=T.value.length;T.setSelectionRange(n,n);if(c.args){PM={modo:"dica",cmd:c};desenhaPM()}return}
+ T.value="/"+c.nome;ajusta();enviar();
+}
+function acaoPagina(n){if(n==="usage")dlgUso("limites");else if(n==="new")novoChat().catch(e=>toast(cap(e.message)))}
+const usaItem=(it,tab)=>it.c?usaCmd(it.c,tab):usaPrompt(it.p);
+$("#promBtn").onclick=e=>{e.stopPropagation();if(PM&&PM.modo==="botao"){fechaPM();return}carregaCmds(CHAT);PM={modo:"botao",sel:-1};desenhaPM()};
 document.addEventListener("pointerdown",e=>{if(PM&&!e.target.closest("#pmenu,#promBtn,#txt"))fechaPM()},true);
 $("#txt").addEventListener("input",()=>{
  const v=$("#txt").value;
- if(/^\/[^\s/]*$/.test(v)&&(EST.prompts||[]).length){if(!PM||PM.modo!=="barra")PM={modo:"barra",sel:0};desenhaPM()}
- else if(PM&&PM.modo==="barra")fechaPM()});
+ if(/^\/[^\s/]*$/.test(v)&&(CHAT||(EST.prompts||[]).length)){carregaCmds(CHAT);if(!PM||PM.modo!=="barra")PM={modo:"barra",sel:0};desenhaPM();return}
+ const m=v.match(/^\/([\w:.-]+)\s/),c=m&&!v.includes("\n")&&cmdsJa().find(x=>x.nome===m[1].toLowerCase()&&x.args);
+ if(c){if(!PM||PM.modo!=="dica"||PM.cmd!==c){PM={modo:"dica",cmd:c};desenhaPM()}return}
+ if(PM&&PM.modo!=="botao")fechaPM()});
 $("#txt").addEventListener("keydown",e=>{
  if(!PM||e.isComposing)return;
  const n=(PM.itens||[]).length;
  if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();fechaPM();return}
  if(PM.modo!=="barra"||!n)return;
  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopImmediatePropagation();PM.sel=(PM.sel+(e.key==="ArrowDown"?1:-1)+n)%n;desenhaPM();return}
- if((e.key==="Enter"&&!e.shiftKey)||e.key==="Tab"){e.preventDefault();e.stopImmediatePropagation();usaPrompt(PM.itens[Math.max(0,PM.sel)])}});
+ if((e.key==="Enter"&&!e.shiftKey)||e.key==="Tab"){e.preventDefault();e.stopImmediatePropagation();usaItem(PM.itens[Math.max(0,PM.sel)],e.key==="Tab")}});
 function editarPrompts(novo){
  abreDlg("Saved prompts");const B=$("#dlgB");
  const lista=(EST.prompts||[]).map(p=>({...p}));if(novo)lista.unshift({id:"",nome:novo.nome||"",texto:novo.texto||""});
@@ -2087,9 +2302,14 @@ async function enviar(fixo){
  const t=proprio?fixo:$("#txt").value;
  if(!proprio&&PEND.some(p=>!p.ok)){toast("Wait for the attachments to finish uploading");return}
  if(!t.trim()&&(proprio||!PEND.length))return;
+ const pg=!proprio&&!PEND.length&&t.trim().match(/^\/(usage|new)$/i);
+ if(pg){$("#txt").value="";LS.set(RASC+CHAT.id,"");ajusta();acaoPagina(pg[1].toLowerCase());return}
  pedirAviso();
  let r;try{r=await api(`/api/chats/${CHAT.id}/enviar`,{texto:t,anexos:proprio?[]:PEND.map(p=>p.id)})}catch(e){toast(cap(e.message));return}
  if(!proprio){$("#txt").value="";LS.set(RASC+CHAT.id,"");PEND=[];desenharPend();ajusta()}
+ /* a command Agents Web ran itself (clear, model, effort, loop stop...): nothing to stream */
+ if(r.abrir==="modelo"){const s=$("#chips select[title=Model]");if(s){s.focus();try{s.showPicker()}catch{}}return}
+ if(r.aviso||r.chat){if(r.aviso)toast(r.aviso);if(!r.rodando){try{CHAT=await api("/api/chats/"+CHAT.id)}catch{}desenharCab();desenharMsgs();carregarEstado();return}}
  if(r.fila){try{CHAT.fila=(await api("/api/chats/"+CHAT.id)).fila}catch{}desenharFila();rolar(true);toast("Queued, it goes out when the current reply ends");carregarEstado();return}
  CHAT=await api("/api/chats/"+CHAT.id);desenharMsgs();
  const u=[...$("#col").querySelectorAll(".m.u")].pop();if(u)u.classList.add("novo");
@@ -2146,7 +2366,8 @@ $("#novoBtn").onclick=()=>{
  for(const ct of EST.contas){
   const s=ct.status;
   const bt=el("button",{class:"btn pri sm",onclick:()=>{dlg.close();novoChat(ct.agente,ct.id,bt)}},"Start");
-  const n=el("div",{class:"n"});n.append(el("div",{class:"t"},avatar(ct.agente),`${NOMEAG[ct.agente]} · ${ct.nome}`),el("small",{},s?(s.logado?(s.email||"Signed in")+(s.plano?" · "+cap(s.plano):""):"Not signed in"):" "));
+  if(s&&s.falta){bt.disabled=true;bt.textContent="Not installed"}
+  const n=el("div",{class:"n"});n.append(el("div",{class:"t"},avatar(ct.agente),NOMEAG[ct.agente]===ct.nome?ct.nome:`${NOMEAG[ct.agente]} · ${ct.nome}`),el("small",{},s?(s.falta?"The codex CLI is not installed on this PC":s.logado?(s.email||"Signed in")+(s.plano?" · "+cap(s.plano):""):"Not signed in"):" "));
   B.append(el("div",{class:"cart"},n,bt));
  }
 };
@@ -2164,15 +2385,16 @@ function dlgChamar(){
  B.append(el("div",{class:"lbl"},"Who"));
  const L=el("div",{class:"conv-ops"});B.append(L);
  const modelo=el("select",{class:"campo"}),esf=el("select",{class:"campo"}),rod=el("select",{class:"campo"});
- for(const[v,n]of EFFORT)esf.append(el("option",{value:v},n));
  for(let n=2;n<=10;n++)rod.append(el("option",{value:n},`${n} rounds · ${n*2} replies`));
  rod.append(el("option",{value:"inf"},"No limit · until you stop it"));
  rod.value=[...rod.options].some(o=>o.value===LS.get("ag.rodadas"))?LS.get("ag.rodadas"):"3";
  const meu=()=>cv&&cv.agente===sel.agente&&cv.conta===sel.id;
  const proprio=()=>sel.agente===CHAT.agente&&sel.id===CHAT.conta&&!meu();   // the chat's own account, not as a guest
- const pintaModelos=()=>{modelo.textContent="";const ms=(MODELOS[sel.agente]||[]).map(m=>[m.id,m.nome||nomeModelo(m.id)]);ms.unshift(["","Default model"]);if(meu()&&cv.modelo&&!ms.some(m=>m[0]===cv.modelo))ms.push([cv.modelo,nomeModelo(cv.modelo)]);for(const[v,n]of ms)modelo.append(el("option",{value:v},n));modelo.value=meu()&&cv.modelo||"";esf.value=meu()&&cv.effort||"";esf.hidden=sel.agente!=="claude"};
+ const pintaEsf=()=>{const es=esforcosDe(sel.agente,modelo.value),v=esf.value;esf.textContent="";for(const[k,n]of es||[])esf.append(el("option",{value:k},n));esf.value=[...esf.options].some(o=>o.value===v)?v:"";esf.hidden=!es};
+ const pintaModelos=()=>{modelo.textContent="";const ms=(MODELOS[sel.agente]||[]).map(m=>[m.id,m.nome||nomeModelo(m.id)]);if(!ms.some(m=>m[0]===""))ms.unshift(["","Default model"]);if(meu()&&cv.modelo&&!ms.some(m=>m[0]===cv.modelo))ms.push([cv.modelo,nomeModelo(cv.modelo)]);for(const[v,n]of ms)modelo.append(el("option",{value:v},n));modelo.value=meu()&&cv.modelo||"";esf.value="";pintaEsf();esf.value=meu()&&cv.effort||""};
+ modelo.onchange=pintaEsf;
  for(const c of cs){const b=el("button",{class:"conv-op"+(c===sel?" on":""),type:"button"});
-  b.append(avatar(c.agente),el("div",{},el("b",{},CURTO[c.agente]),el("small",{},(c.nome===CURTO[c.agente]?(c.agente==="agy"?"Google account":"Claude account"):c.nome)+(c.id===CHAT.conta?" · this chat's account":""))));
+  b.append(avatar(c.agente),el("div",{},el("b",{},CURTO[c.agente]),el("small",{},(c.nome===CURTO[c.agente]?({agy:"Google account",codex:"OpenAI account"}[c.agente]||"Claude account"):c.nome)+(c.id===CHAT.conta?" · this chat's account":""))));
   b.onclick=()=>{sel=c;L.querySelectorAll(".conv-op").forEach(x=>x.classList.toggle("on",x===b));pintaModelos();pinta()};L.append(b)}
  B.append(el("div",{class:"conv-l"},el("div",{class:"lbl"},"Model"),modelo,esf));
  let modo=CHAT.debate?"debate":CHAT.duo?"uma":"junto";
@@ -2183,7 +2405,7 @@ function dlgChamar(){
  const expl=el("p",{class:"nota conv-ex"});B.append(expl);
  const nota=el("small",{}),ok=el("button",{class:"btn pri"}),sai=el("button",{class:"btn"}),so=el("button",{class:"btn"});
  sai.onclick=()=>{dlg.close();sairDuo()};
- so.onclick=async()=>{const n=nomeSel();if(await ficarSo({agente:sel.agente,conta:sel.id,modelo:modelo.value,effort:sel.agente==="claude"?esf.value:""},n))dlg.close()};
+ so.onclick=async()=>{const n=nomeSel();if(await ficarSo({agente:sel.agente,conta:sel.id,modelo:modelo.value,effort:esforcosDe(sel.agente)?esf.value:""},n))dlg.close()};
  B.append(el("div",{class:"conv-f"},nota,el("span",{class:"conv-b"},so,sai,ok)));
  function nomeSel(){return meu()&&cv.nome?cv.nome:CURTO[sel.agente]+(sel.agente===CHAT.agente?` (${sel.nome})`:"")}
  function pinta(){
@@ -2202,7 +2424,7 @@ function dlgChamar(){
   ok.disabled=true;pedirAviso();const antes=temaDe(CHAT);let r;
   try{
    if(modo==="junto"&&CHAT.duo&&meu())r=await api(`/api/chats/${CHAT.id}/convidado`,{modelo:modelo.value,effort:esf.value}).then(()=>({rodando:false}));
-   else r=await api(`/api/chats/${CHAT.id}/convidar`,{agente:sel.agente,conta:sel.id,modelo:modelo.value,effort:sel.agente==="claude"?esf.value:"",modo,
+   else r=await api(`/api/chats/${CHAT.id}/convidar`,{agente:sel.agente,conta:sel.id,modelo:modelo.value,effort:esforcosDe(sel.agente)?esf.value:"",modo,
     rodadas:modo==="debate"&&rod.value!=="inf"?+rod.value:0,sem_limite:modo==="debate"&&rod.value==="inf"})}
   catch(e){ok.disabled=false;toast(cap(e.message));return}
   dlg.close();CHAT=await api("/api/chats/"+CHAT.id);
@@ -2280,20 +2502,40 @@ async function contas(forcar){
   const s=st[c.id]||{};
   const nome=el("input",{type:"text",value:c.nome,style:"width:140px;height:30px"});
   const n=el("div",{class:"n"});
-  n.append(el("div",{class:"t"},avatar(c.agente),c.agente==="claude"?"Claude":"Google (Antigravity)",el("span",{class:"estado "+(s.logado?"ok":"nao")},s.logado?"Signed in":s.logado===false?"Not signed in":"Unknown")),
-   el("small",{},[s.email,s.plano&&cap(s.plano),s.expira&&"session until "+new Date(s.expira).toLocaleDateString("en-GB",{day:"numeric",month:"short"})].filter(Boolean).join(" · ")||" "),
-   el("small",{},c.dir||(c.agente==="claude"?"~/.claude (CLI default)":"~/.gemini (CLI default)")));
+  n.append(el("div",{class:"t"},avatar(c.agente),{claude:"Claude",agy:"Google (Antigravity)",codex:"OpenAI (Codex)"}[c.agente],el("span",{class:"estado "+(s.logado?"ok":"nao")},s.falta?"Not installed":s.logado?"Signed in":s.logado===false?"Not signed in":"Unknown")),
+   el("small",{},s.falta?"Install the codex CLI (Arch: the openai-codex package), then check again":[s.email,s.plano&&cap(s.plano),s.expira&&"session until "+new Date(s.expira).toLocaleDateString("en-GB",{day:"numeric",month:"short"})].filter(Boolean).join(" · ")||" "),
+   el("small",{},c.dir||{claude:"~/.claude (CLI default)",agy:"~/.gemini (CLI default)",codex:"~/.codex (CLI default)"}[c.agente]));
   const acts=[nome,el("button",{class:"btn sm",onclick:async()=>{try{await api("/api/contas/editar",{id:c.id,nome:nome.value});await carregarEstado();toast("Saved")}catch(e){toast(cap(e.message))}}},"Rename")];
-  if(LOCAL){const b=el("button",{class:"btn sm"+(s.logado?"":" pri"),onclick:async()=>{try{await api("/api/contas/login",{id:c.id});toast("Sign-in window opened on the PC")}catch(e){toast(cap(e.message))}}});b.innerHTML=ic("login",14)+(s.logado?"Re-authenticate":"Sign in");acts.push(b)}
-  if(c.id!=="claude1"&&c.id!=="google")acts.push(el("button",{class:"btn sm perigo",onclick:async()=>{if(!confirm(`Remove ${c.nome} from the list? Its sign-in folder stays on disk.`))return;try{await api("/api/contas/editar",{id:c.id,remover:true});await carregarEstado();contas()}catch(e){toast(cap(e.message))}}},"Remove"));
-  B.append(el("div",{class:"cart"},n,...acts));
+  const caixa=el("div",{style:"width:100%",hidden:""});
+  if(c.agente==="codex"&&!s.falta){
+   /* a link and a one-time code: signs in from the phone as well */
+   const b=el("button",{class:"btn sm"+(s.logado?"":" pri"),onclick:()=>{caixa.hidden=false;loginCodigo(c,caixa)}});b.innerHTML=ic("login",14)+(s.logado?"Sign in again":"Sign in with a code");acts.push(b)}
+  if(LOCAL&&!s.falta){const b=el("button",{class:"btn sm"+(s.logado||c.agente==="codex"?"":" pri"),onclick:async()=>{try{await api("/api/contas/login",{id:c.id});toast(c.agente==="codex"?"Sign-in page opened in the PC browser":"Sign-in window opened on the PC")}catch(e){toast(cap(e.message))}}});b.innerHTML=ic(c.agente==="codex"?"globe":"login",14)+(c.agente==="codex"?"Browser on the PC":s.logado?"Re-authenticate":"Sign in");acts.push(b)}
+  if(c.id!=="claude1"&&c.id!=="google"&&c.id!=="openai")acts.push(el("button",{class:"btn sm perigo",onclick:async()=>{if(!confirm(`Remove ${c.nome} from the list? Its sign-in folder stays on disk.`))return;try{await api("/api/contas/editar",{id:c.id,remover:true});await carregarEstado();contas()}catch(e){toast(cap(e.message))}}},"Remove"));
+  B.append(el("div",{class:"cart"},n,...acts,caixa));
  }
- const nn=el("input",{type:"text",placeholder:"New Claude account name",style:"flex:1"});
- const add=el("button",{class:"btn",onclick:async()=>{if(!nn.value.trim())return toast("Type a name first");try{await api("/api/contas/nova",{agente:"claude",nome:nn.value.trim()});await carregarEstado();contas()}catch(e){toast(cap(e.message))}}});add.innerHTML=ic("plus",14)+"Add Claude account";
- B.append(el("div",{class:"cart"},nn,add));
- const nota=el("p",{class:"nota",html:"Each extra Claude account keeps its own sign-in folder (CLAUDE_CONFIG_DIR), so logins never mix. Sign in opens a terminal window on the PC. "});
+ const nn=el("input",{type:"text",placeholder:"New account name",style:"flex:1;min-width:140px"}),qual=el("select",{class:"campo"});
+ for(const[v,t]of[["claude","Claude"],["codex","Codex"]])qual.append(el("option",{value:v},t));
+ const add=el("button",{class:"btn",onclick:async()=>{if(!nn.value.trim())return toast("Type a name first");try{await api("/api/contas/nova",{agente:qual.value,nome:nn.value.trim()});await carregarEstado();contas()}catch(e){toast(cap(e.message))}}});add.innerHTML=ic("plus",14)+"Add account";
+ B.append(el("div",{class:"cart"},qual,nn,add));
+ const nota=el("p",{class:"nota",html:"Each extra account keeps its own sign-in folder (CLAUDE_CONFIG_DIR for Claude, CODEX_HOME for Codex), so logins never mix. Claude sign in opens a terminal window on the PC. Codex can sign in with a one-time code from any device. "});
  nota.append(el("a",{href:"#",onclick:e=>{e.preventDefault();contas(true)}},"Check again"));B.append(nota);
  await carregarEstado();
+}
+/* Codex device sign in: the page shows the link and the code, you approve on the OpenAI page (any device),
+   and the CLI saves the login by itself; this box notices and refreshes the list */
+async function loginCodigo(c,box){
+ box.textContent="";box.append(el("div",{class:"carregando",html:`${orbita(20,"vivo").outerHTML}<span class="shimmer" style="font-size:13px">Asking Codex for a sign in code…</span>`}));
+ let r;try{r=await api("/api/contas/login",{id:c.id,dispositivo:true})}catch(e){box.textContent="";box.append(el("div",{class:"aviso",html:ic("alert",14)+"<span>"+esc(cap(e.message))+"</span>"}));return}
+ box.textContent="";
+ const a=el("a",{class:"btn sm pri",href:r.url,target:"_blank",rel:"noopener"});a.innerHTML=ic("ext",14)+"Open the sign in page";
+ const cp=el("button",{class:"btn sm"});cp.innerHTML=ic("copy",14)+"Copy code";cp.onclick=()=>copiar(r.codigo,cp);
+ const est=el("small",{class:"nota",style:"display:flex;gap:8px;align-items:center"});est.innerHTML=`<i class="anel-g"></i>Waiting for you to approve it. This box notices by itself.`;
+ box.append(el("div",{class:"lbl",style:"margin-top:6px"},"One-time code"),el("div",{class:"pin",style:"margin:4px 0 8px"},r.codigo),el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},a,cp),
+  el("p",{class:"nota"},"Open the page, sign in to your ChatGPT account and type the code. It is valid for 15 minutes."),est);
+ const t0=Date.now(),iv=setInterval(async()=>{
+  if(!box.isConnected||Date.now()-t0>15*60e3){clearInterval(iv);if(box.isConnected)est.textContent="The code expired. Ask for a new one.";return}
+  try{const st=await api("/api/contas/status");if(st[c.id]&&st[c.id].logado){clearInterval(iv);toast("Codex is signed in");carregarUso(c.id);contas()}}catch{}},5000);
 }
 $("#animBtn").onclick=ajustes;
 function ajustes(){
@@ -2303,7 +2545,7 @@ function ajustes(){
  const tog=(on,fn)=>{const k=el("input",{type:"checkbox",class:"tog"});k.checked=on;k.onchange=()=>fn(k.checked);return k};
  const segA=(ops,val,fn)=>{const g=el("div",{class:"seg ajuste"});for(const[v,n]of ops){const b=el("button",{class:v===val?"on":null},n);b.onclick=()=>{g.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));fn(v)};g.append(b)}return g};
  B.append(el("div",{class:"lbl",style:"margin:0 0 8px"},"Appearance"));
- linha("Theme","Void: pitch black, stars and both mascots",segA([["escuro","Dark"],["void","Void"],["claro","Light"],["sistema","System"]],APAR.modo,v=>{APAR.modo=v;LS.set("ag.modo",v);aplicaAparencia(true)}));
+ linha("Theme","Void: true black for OLED screens, faint stars and the chat's mascot",segA([["escuro","Dark"],["void","Void"],["claro","Light"],["sistema","System"]],APAR.modo,v=>{APAR.modo=v;LS.set("ag.modo",v);aplicaAparencia(true)}));
  linha("Chat width","How wide messages and the message box get",segA([["normal","Normal"],["largo","Wide"],["cheio","Full"]],APAR.largura,v=>{APAR.largura=v;LS.set("ag.largura",v);aplicaAparencia(false)}));
  linha("Text size","Messages and the message box",segA([["p","Small"],["m","Default"],["g","Large"],["gg","Larger"]],APAR.fonte,v=>{APAR.fonte=v;LS.set("ag.fonte",v);aplicaAparencia(false);ajusta()}));
  linha("Smooth scrolling","The mouse wheel glides through the chat instead of jumping",tog(ROL.suave,v=>{ROL.suave=v;LS.set("ag.suave",v?"1":"0")}));
@@ -2311,7 +2553,7 @@ function ajustes(){
  if(!movel())linha("Chat list","Show the full list, or keep a slim bar of icons for more room (Ctrl+B)",tog(!recolhido(),v=>recolher(!v)));
  linha("Animations","Mascot, logo and thinking motion",tog(!document.body.classList.contains("sem-anim"),v=>{document.body.classList.toggle("sem-anim",!v);LS.set("semanim",v?"0":"1")}));
  {const b=el("button",{class:"btn sm"});b.innerHTML=ic("teclado",14)+"Show";b.onclick=dlgAtalhos;linha("Keyboard shortcuts","Ctrl+/ or ? shows them at any time",b)}
- {const b=el("button",{class:"btn sm"});b.innerHTML=ic("bolt",14)+"Manage";b.onclick=()=>editarPrompts();linha("Saved prompts",plural((EST.prompts||[]).length,"prompt")+" · type / in an empty message to use one",b)}
+ {const b=el("button",{class:"btn sm"});b.innerHTML=ic("bolt",14)+"Manage";b.onclick=()=>editarPrompts();linha("Saved prompts",plural((EST.prompts||[]).length,"prompt")+" · type / in an empty message to use one, next to the commands",b)}
  sec("When a reply is ready");
  linha("Sound","Short chime when you are not looking at that chat",tog(LS.get("som","1")==="1",v=>{LS.set("som",v?"1":"0");if(v){somAtivo();bip()}}));
  if(navigator.vibrate)linha("Vibrate","On phones",tog(LS.get("vibrar","1")==="1",v=>LS.set("vibrar",v?"1":"0")));
@@ -2331,8 +2573,17 @@ function ajustes(){
  {const b=el("button",{class:"btn sm"});b.innerHTML=ic("sparkles",14)+"Name old chats";
   b.onclick=async()=>{b.disabled=true;try{let r=await api("/api/titulos",{});const iv=setInterval(async()=>{try{r=await api("/api/titulos");b.textContent=r.total?`Naming… ${r.tentados}/${r.total}`:"Naming…";if(!r.rodando){clearInterval(iv);b.textContent=r.total?`Named ${r.feitos} of ${r.total}`:"Nothing to name";carregarEstado()}}catch{clearInterval(iv)}},1500)}catch(e){toast(cap(e.message));b.disabled=false}};
   linha("Old chat titles","Gives a short title to the chats still named after their first message",b)}
- linha("Rich replies","Tell agents they can answer with live HTML previews and show PC files inline (about 250 tokens, cached)",tog(EST.padrao.dica!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{dica:v});toast(v?"Agents will know":"Hint off")}catch(e){toast(cap(e.message))}}));
+ sec("Tokens");
+ {const v=EST.padrao.compactar?String(EST.padrao.compactar):"";
+  linha("Compact Claude chats at","When a chat's context reaches this size, Claude Code summarizes it by itself, so each message reads less. /compact does it now, in any chat",
+   segA([["","CLI default"],["150000","150k"],["200000","200k"],["300000","300k"],["500000","500k"]],v,async x=>{try{EST.padrao=await api("/api/preferencias",{compactar:x?+x:""});toast(x?"Claude chats compact at "+fmt(+x)+" tokens":"Claude Code decides when to compact")}catch(e){toast(cap(e.message))}}))}
+ linha("Rich replies","Tell agents they can answer with live HTML previews and show PC files inline (about 140 tokens, cached)",tog(EST.padrao.dica!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{dica:v});toast(v?"Agents will know":"Hint off")}catch(e){toast(cap(e.message))}}));
  if(EST.root)linha("Root password here","When an agent runs pkexec, ask for your password in this page (https only) instead of the window on the PC screen",tog(EST.padrao.root!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{root:v});toast(v?"Root requests come here":"Root requests go to the PC screen")}catch(e){toast(cap(e.message))}}));
+ if(EST.contas.some(x=>x.agente==="codex")){
+  sec("Codex");
+  linha("New Codex chats","What Codex may do without asking. Codex runs headless here, so it never stops to ask: pick how far it can go",
+   segA(PERMS.codex,EST.padrao.perm_codex||"full",async v=>{try{EST.padrao=await api("/api/preferencias",{perm_codex:v});toast("New Codex chats: "+PERMS.codex.find(p=>p[0]===v)[1])}catch(e){toast(cap(e.message))}}));
+ }
  if(EST.contas.filter(x=>x.agente==="claude").length>1){
   sec("Claude accounts");
   linha("Switch account at the limit","When a reply stops at the usage limit, the chat moves to the Claude account with the most room left and goes on by itself",tog(!!EST.padrao.troca_auto,async v=>{try{EST.padrao=await api("/api/preferencias",{troca_auto:v});toast(v?"Chats switch account at the limit":"You pick the account at the limit")}catch(e){toast(cap(e.message))}}));
@@ -2437,7 +2688,7 @@ function vizinho(d){const i=ORDEM.indexOf(CHAT&&CHAT.id),j=i<0?(d>0?0:ORDEM.leng
 
 /* ---------- keyboard shortcuts ---------- */
 const ATALHOS=[["Chats",[[["Ctrl","K"],"Search chats and messages"],[["Ctrl","Shift","O"],"New chat with the same agent and account"],[["Alt","↑"],"Previous chat in the list"],[["Alt","↓"],"Next chat in the list"],[["Ctrl","B"],"Show or hide the chat list"]]],
- ["Writing",[[["Enter"],"Send"],[["Shift","Enter"],"New line"],[["/"],"Saved prompts, in an empty message"],[["Ctrl","Enter"],"Send an edited message"],[["Esc"],"Close menus, dialogs and the image viewer"]]],
+ ["Writing",[[["Enter"],"Send"],[["Shift","Enter"],"New line"],[["/"],"Commands and saved prompts, in an empty message"],[["Tab"],"Write the picked command in the box"],[["Ctrl","Enter"],"Send an edited message"],[["Esc"],"Close menus, dialogs and the image viewer"]]],
  ["Page",[[["/"],"Jump to the message box"],[["Ctrl",","],"Settings"],[["?"],"Show this list"]]]];
 function dlgAtalhos(){
  abreDlg("Keyboard shortcuts","estreito");const B=$("#dlgB"),g=el("div",{class:"atalhos"});
@@ -2479,6 +2730,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
  await carregarEstado();
  api("/api/modelos?agente=claude").then(m=>{MODELOS.claude=m.map(x=>({id:x.id,nome:x.id?x.nome:"Account default"}));if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/modelos?agente=agy").then(m=>{MODELOS.agy=m;if(CHAT)desenharCab()}).catch(()=>{});
+ api("/api/modelos?agente=codex").then(m=>{MODELOS.codex=m;if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/contas/status").then(()=>carregarEstado()).catch(()=>{});
  carregarUso();
  const h=location.hash.match(/c=([a-f0-9]{12})/);

@@ -1,7 +1,7 @@
 # How Agents Web works
 
 Agents Web is three small programs. None of them talks to a model directly. Every reply comes from the
-official `claude` or `agy` binary, started in print mode for each message.
+official `claude`, `agy` or `codex` binary, started in print mode for each message.
 
 ```
  browser (PC or phone)
@@ -10,9 +10,9 @@ official `claude` or `agy` binary, started in print mode for each message.
  server.py  (Python standard library, one process)
         |  starts one CLI process per reply, reads its JSON stream
         v      (and answers Claude's permission requests on its stdin)
- claude -p --input-format stream-json ...      agy --output-format stream-json -p ...
-        |                                             |
-   ~/.claude (or an extra CLAUDE_CONFIG_DIR)     ~/.gemini/antigravity-cli
+ claude -p --input-format stream-json ...   agy --output-format stream-json -p ...   codex exec --json ... -
+        |                                          |                                    |
+   ~/.claude (or an extra CLAUDE_CONFIG_DIR)  ~/.gemini/antigravity-cli         ~/.codex (or an extra CODEX_HOME)
 
  agents-web-tray  (C, sd-bus)  starts server.py as a child, shows the tray icon, restarts it if it crashes
 ```
@@ -156,6 +156,41 @@ The guest's permission mode follows the chat's own mode (`PERM_PAR` maps between
 match become Plan), and its approvals (`Always allow`) stay with the guest. Editing and forking skip the guest
 part: a branch starts at the last reply of the chat's own AI, and the guest part is passed along again.
 
+### Codex
+
+Each reply is one `codex exec --json --skip-git-repo-check [-m model] [-c ...] [resume <thread id>] -` run, with
+the prompt on stdin (so there is no argv limit) and JSONL events on stdout: `thread.started` gives the thread id
+saved as the chat's session, `item.*` events carry reasoning, commands, file changes and the reply, and
+`turn.completed` the token counts. Effort and sandbox go in as `-c model_reasoning_effort=...` and
+`-c sandbox_mode=...` overrides with `approval_policy="never"`, because print mode cannot ask; Full access is
+`--dangerously-bypass-approvals-and-sandbox`. The model list comes from `codex debug models` (models with
+`visibility: list`, with their effort levels). Extra accounts set `CODEX_HOME`. Sign in with a code runs
+`codex login --device-auth` and shows the link and code it prints; the page polls the account status until the
+CLI has saved the login.
+
+### Commands and loops
+
+`GET /api/comandos?chat=<id>` (or `?agente=`) lists the commands of a chat's AI: the ones Agents Web runs
+itself (`clear`, `compact` for Antigravity and Codex, `loop`, `model`, `effort`, `usage`, `new`), then, for
+Claude, the `slash_commands` and `skills` of the CLI's `init` event (saved per account in
+`comandos.json`, minus the `terminal_slash_commands` and a few terminal only ones), and for Antigravity the
+commands of `agy -p /help --output-format json`. `tratar_comando` runs the Agents Web ones when a message is
+sent; anything else goes to the CLI as typed.
+
+- `/clear` moves the session id to `antigas` and empties it, so the next message starts a new CLI session.
+  `chat["divisores"]` records where, and the page draws a line there.
+- `/compact` on Claude is the CLI's own; the `compact_boundary` event gives the token counts for the card.
+  On Antigravity and Codex the server asks the AI for a summary (`RESUMO_PEDIDO`), then drops the session and
+  keeps the summary in `resumo_ctx`, which goes in front of the next message of the fresh session.
+- Loops live in `chat["loop"]` (`modo` ritmo, intervalo or cron, `prompt`, `proximo`, `voltas`, `expira`,
+  `erros`), so they survive restarts. A watcher thread (`vigia_loops`) sends the prompt when `proximo` is due.
+  Claude's `/loop` is the CLI's: its `ScheduleWakeup` and `CronCreate` tool calls are read from the stream and
+  copied into `chat["loop"]`, since the CLI's timers die with the print mode process. For Antigravity and Codex
+  the server adds a short note to each run, and the AI ends its reply with `<<loop next=M>>` or `<<loop stop>>`
+  (pace mode) or `<<loop stop>>` (fixed interval). A loop ends after `LOOP_DIAS` (7) days or `LOOP_ERROS` (3)
+  failed runs in a row, and `chat["ultimo_loop"]` keeps why for the page.
+- Claude chats get `--settings '{"autoCompactWindow": N}'` from Settings, Tokens (300k by default).
+
 ### Terminal sessions
 
 The sidebar also lists sessions made in a terminal. They are read directly from the CLIs' own files.
@@ -210,6 +245,8 @@ the old `MEMORY.md` is copied to `~/.local/share/agents-web/memory-backups/`. `m
   `https://api.anthropic.com/api/oauth/usage`, the same endpoint the `/usage` command in Claude Code uses.
   It also records the `rate_limit_event` lines that come in the JSON stream.
 - Antigravity: `agy -p /usage --output-format json`, which prints the quota without opening a turn.
+- Codex: `codex app-server` (JSON-RPC over stdio) answers `account/rateLimits/read` and `account/read` with the
+  ChatGPT plan's 5 hour and weekly windows, credits, email and plan. It opens no turn.
 - Token totals per model come from the CLIs' local transcripts.
 
 ### Rich replies
@@ -274,6 +311,8 @@ that chat and opens the most recent one if it was on screen.
 | `chats/<id>/assumir` | POST | keep only the other AI: the guest (or the AI given by `agente`, `conta`, `modelo`, `effort`) becomes the chat's own AI |
 | `chats/<id>/convidado` | POST | change the guest's `modelo` or `effort`, or `sair: true` to end join mode |
 | `chats/<id>/debate` | POST | end the debate after the reply that is running |
+| `chats/<id>/loop` | POST | `agora: true` runs the chat's loop now, `parar: true` stops it |
+| `comandos?chat=<id>`, `comandos?agente=<ai>` | GET | the slash commands offered in the message box |
 | `chats/<id>/duplicar` | POST | copy a chat |
 | `chats/<id>/reenviar` | POST | edit or retry message `indice` (`texto`, or `null` to resend it as it was) |
 | `chats/<id>/bifurcar` | POST | a new chat that continues from reply `indice` |
@@ -290,9 +329,9 @@ that chat and opens the most recent one if it was on screen.
 | `pastas`, `pastas/criar` | GET, POST | browse folders and create one |
 | `modelos` | GET | models and effort levels offered by each CLI |
 | `uso` | GET | limits and token totals per account |
-| `contas/status`, `contas/login`, `contas/nova`, `contas/editar` | GET, POST | accounts |
+| `contas/status`, `contas/login`, `contas/nova`, `contas/editar` | GET, POST | accounts (`contas/login` with `dispositivo: true` returns the Codex sign in `url` and `codigo`) |
 | `cli/sessoes`, `cli/lista`, `cli/renomear`, `cli/apagar`, `cli/importar` | GET, POST | terminal sessions |
-| `preferencias` | POST | default settings, including `troca_auto` (switch account at the limit) and `memoria_unica` (one memory) |
+| `preferencias` | POST | default settings, including `troca_auto` (switch account at the limit), `memoria_unica` (one memory), `compactar` (Claude auto compact window) and `perm_codex` |
 | `prompts` | POST | replace the saved prompts (`prompts`: a list of `{id, nome, texto}`, up to 200) |
 | `pedido` | POST | answer a card: a root request (password or deny), a tool (`aprovar`, `sempre`, `negar` with `motivo`), a question (`responder` with `respostas`) or a plan (`aprovar` with `modo`, or `negar`) |
 | `atualizacao?forcar=1`, `atualizar` | GET, POST | check the latest release, install it |

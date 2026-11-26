@@ -1,6 +1,7 @@
 # Agents Web
 
-A light, local web interface for the **Claude Code CLI** (`claude`) and the **Antigravity CLI** (`agy`).
+A light, local web interface for the **Claude Code CLI** (`claude`), the **Antigravity CLI** (`agy`) and the
+**Codex CLI** (`codex`).
 Chat with your coding agents from the browser on your PC, or from your phone on the same Wi-Fi,
 while they keep running on your own machine with your own logins, files and tools.
 
@@ -8,15 +9,18 @@ It is a single Python file (standard library only), one HTML page and a tiny C t
 It doesn't run a cloud service or telemetry, and it doesn't need an API key: it drives the CLIs
 you already use, so your existing subscriptions, settings and terminal sessions all carry over.
 
-> Unofficial project. Not affiliated with, endorsed by or sponsored by Anthropic or Google.
-> Claude, Claude Code and Antigravity are trademarks of their respective owners.
+> Unofficial project. Not affiliated with, endorsed by or sponsored by Anthropic, Google or OpenAI.
+> Claude, Claude Code, Antigravity, Codex and ChatGPT are trademarks of their respective owners.
 
 ## Features
 
-- **Both agents, one page.** Switch between Claude Code and Antigravity per chat, each with its own theme.
-- **Call another AI.** A button in the chat header brings a second AI into the conversation: Antigravity into a Claude chat, Claude into an Antigravity chat, or another Claude account. It reads the conversation by itself, so there is nothing to explain. It can join the chat as a team (every message goes to both, under a joined theme with both marks), answer once, or debate the chat's AI by itself for a few rounds or until you stop it. **Keep only** goes on with the other AI alone, **Remove** takes it out. Each reply shows who wrote it, with its model, effort and color.
+- **Three agents, one page.** Switch between Claude Code, Antigravity and Codex per chat, each with its own theme. Codex has an animated teal background and signs in with a one-time code from any device.
+- **Slash commands.** Type `/` in the message box for the commands of that AI, as in the terminal: `/clear`, `/compact`, `/loop`, `/model`, `/effort`, the Claude Code commands and skills of your CLI, and the `agy` commands. Arrows pick, Enter runs, Tab completes.
+- **Loops that keep working.** `/loop 30m <task>` runs a task every 30 minutes, `/loop <task>` lets the AI pick its own pace and stop when done. For every AI, it survives the end of the CLI process and a restart of the service, with a bar that shows the next run, **Run now** and **Stop loop**.
+- **Call another AI.** A button in the chat header brings a second AI into the conversation: Antigravity, Codex or Claude into a chat of another AI, or another Claude account. It reads the conversation by itself, so there is nothing to explain. It can join the chat as a team (every message goes to both, under a joined theme with both marks), answer once, or debate the chat's AI by itself for a few rounds or until you stop it. **Keep only** goes on with the other AI alone, **Remove** takes it out. Each reply shows who wrote it, with its model, effort and color.
 - **Several Claude accounts.** Add extra Claude logins and pick the account per chat. Each account has its own model, effort and permission choices. When one account reaches its usage limit, the chat continues the same conversation on another one, with one click or by itself. All accounts share one Claude memory.
-- **Real usage limits.** Shows session and weekly limits as reported by the CLIs themselves, plus tokens per model.
+- **Real usage limits.** Shows session and weekly limits as reported by the CLIs themselves (Claude, Antigravity and the ChatGPT plan behind Codex), plus tokens per model.
+- **Light on tokens.** The page is just a front end for the CLIs, with the same sessions and prompt cache as the terminal. `/clear` and `/compact` work for every AI, Claude chats compact by themselves at a context size you pick, and a chip in the token bar reminds you to compact when the context grows big.
 - **Terminal conversations.** Your existing `claude` and `agy` sessions show up in the sidebar. You can open, continue, rename or delete them, and a Claude chat can move to another working folder.
 - **Rich replies.** Markdown with tables, live previews of `html` and `svg` blocks in a sandboxed frame that follows the page theme, and inline images, videos, audio and PDFs for absolute file paths the agent mentions.
 - **Phone friendly.** Pair a phone with a 6 digit PIN or a QR code. You get https on the same port with a private local CA, voice dictation and notifications when a reply is ready.
@@ -24,9 +28,9 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 - **Edit, retry and fork (Claude).** Change a message you sent and get a new reply, or fork any reply into a new chat. The original conversation stays in Claude Code.
 - **Root approvals in the browser.** When an agent runs `pkexec`, a card shows the command and you approve it with your password (https or the PC only) or deny it.
 - **Smart titles.** New chats get a short title written by Claude Haiku from your first message, shown while the reply is still coming in. One click in Settings names your older chats too. Empty chats you leave behind do not pile up in the sidebar.
-- **Room to read.** Fold the chat list into a thin icon rail (Ctrl+B), pick a Normal, Wide or Full chat width and one of four text sizes, in a dark, light or pitch black **Void** theme (or follow the system). Scrolling glides, and **Auto scroll** can be turned off so the page never moves while you read.
+- **Room to read.** Fold the chat list into a thin icon rail (Ctrl+B), pick a Normal, Wide or Full chat width and one of four text sizes, in a dark, light or true black **Void** theme for OLED screens (or follow the system). Scrolling glides, and **Auto scroll** can be turned off so the page never moves while you read.
 - **Code that reads well.** Syntax highlighting for the common languages without any library, Copy and Wrap buttons on every block, and runs of tool calls folded into one summary line with the lines changed.
-- **Saved prompts.** Keep the prompts you reuse and insert one with "/" at the start of a message or the prompts button. They live on the PC, so the phone has them too.
+- **Saved prompts.** Keep the prompts you reuse and insert one from the same "/" list as the commands, or with the prompts button. They live on the PC, so the phone has them too.
 - **Workflow helpers.** Message queue while the agent works, full text search, pinned chats, recent chats on the start screen, keyboard shortcuts, an image viewer, a draft kept per chat, export as Markdown, working folder picker with "New folder", file uploads, resizable sidebar, a jump to latest button and a stop button.
 - **Linux and Windows.** Packages for Debian and Ubuntu (.deb), Fedora, RHEL and openSUSE (.rpm) and Arch (pacman), an AppImage for any other distribution, a one line install for your user, and an installer for Windows 10 and 11. The page can also be installed as an app.
 - **Updates by themselves.** New releases install at a quiet moment, after a SHA256 check of the download. Settings can switch that to a notice only, or off. Packages, which need your password, show the notice and install with one click.
@@ -41,6 +45,9 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 - At least one of the CLIs installed and signed in:
   - Claude Code: `curl -fsSL https://claude.ai/install.sh | bash` (Windows PowerShell: `irm https://claude.ai/install.ps1 | iex`), then run `claude` once to sign in.
   - Antigravity CLI: `curl -fsSL https://antigravity.google/cli/install.sh | bash`, then run `agy` once to sign in.
+  - Codex CLI: `curl -fsSL https://chatgpt.com/codex/install.sh | sh` or `npm install -g @openai/codex` (Windows PowerShell:
+    `irm https://chatgpt.com/codex/install.ps1 | iex`). Sign in from Accounts in the page, or run `codex` once and pick
+    **Sign in with ChatGPT**.
 - On Linux the installer adds what is missing from: Python 3, curl, polkit, OpenSSL, qrencode, iproute2,
   util-linux and procps. The packages ask for the same ones. The AppImage brings its own Python.
 
@@ -162,10 +169,15 @@ If your firewall blocks the port, open it for your LAN. On firewalld:
 
 ### Accounts
 
-**Accounts** lists the Claude and Antigravity logins. Your normal `~/.claude` login is the default Claude
+**Accounts** lists the Claude, Antigravity and Codex logins. Your normal `~/.claude` login is the default Claude
 account. **Add account** creates an extra Claude login with its own config folder
 (`CLAUDE_CONFIG_DIR`), and **Sign in** opens a terminal for it. Antigravity uses the single Google
 account of the `agy` CLI.
+
+Codex uses your normal `~/.codex` login, and extra Codex accounts get their own `CODEX_HOME`. **Sign in with a
+code** shows a link and a one-time code (from `codex login --device-auth`): open the link on any device, the
+phone included, type the code, and the page notices by itself when the login is saved. **Browser on the PC**
+opens the usual browser sign in on the PC instead.
 
 A Claude chat can change account at any time from the Account chip in its header, history included: the
 CLI session moves to the config folder of the new account and the next message resumes it there. When a
@@ -207,13 +219,15 @@ reads) or **Always allow <tool> here**, which stops the questions for that tool 
 those tools, and clicking the list makes Claude ask again. Questions from Claude (multiple choice or your own
 words) appear the same way, in every mode. You get a notification when the page is in the background.
 
-Antigravity has no prompts in print mode, so its modes (Full access, Accept edits, Auto, Plan) act alone. Only
-run agents in folders you trust.
+Antigravity has no prompts in print mode, so its modes (Full access, Accept edits, Auto, Plan) act alone. Codex
+neither: **Full access** runs without a sandbox, **Edit in the folder** lets it change files only in the working
+folder (`workspace-write`), and **Read only** lets it look but not change anything. Only run agents in folders
+you trust.
 
 ### Call another AI
 
-**Call another AI**, in the chat header, brings a second AI into the chat you are in. Pick who (Antigravity,
-Claude, or another Claude account), the model, the effort (for Claude) and how it takes part. There is nothing
+**Call another AI**, in the chat header, brings a second AI into the chat you are in. Pick who (Claude,
+Antigravity, Codex, or another account), the model, the effort (for Claude and Codex) and how it takes part. There is nothing
 to write: it reads the whole conversation by itself.
 
 - **Join the chat** (the default). The two work as a team: each message you send goes to both, the chat's own
@@ -233,11 +247,37 @@ own AI, catches up on what it missed by itself, and the first one can be called 
 other AI out and the chat's own AI goes on alone.
 
 Every reply shows the AI, the model and the effort that wrote it, and in chats with two AIs each has its own
-color line (orange for Claude, blue to purple for Antigravity).
+color line (orange for Claude, blue to purple for Antigravity, teal for Codex).
 
 Each AI keeps its own CLI session, so calling the same one again only sends what it has not seen yet. It never
 gets more freedom than the chat: its permission mode follows the chat's one (Plan stays Plan, for example).
 Every reply uses the quota of the account that writes it.
+
+### Commands and loops
+
+Type `/` at the start of an empty message and a list of commands opens, the ones of the chat's AI. Arrows pick,
+Enter runs, Tab writes the name so you can add arguments, Esc closes. Your saved prompts are in the same list.
+
+| Command | What it does |
+|---|---|
+| `/clear` | starts a fresh session in the same chat. The AI forgets the conversation so far, and a line in the chat marks the spot. The cheapest way to change subject |
+| `/compact` | summarizes the conversation so far and goes on from the summary. Claude uses its own `/compact` (the card shows the context before and after), Antigravity and Codex write a summary that a fresh session starts from |
+| `/loop [interval] <task>` | keeps working while you are away (see below). `/loop stop` ends it |
+| `/model <model>`, `/effort <level>` | change the model or effort of the chat. Without an argument `/model` opens the model list |
+| `/usage`, `/new` | open the Usage page, start a new chat |
+
+Claude chats also list the Claude Code commands and skills your CLI reports (`/context`, `/init`, `/review`,
+your own skills and so on), and Antigravity chats list the commands of `agy /help`. Commands that only make sense
+in a terminal are left out.
+
+**Loops.** `/loop 30m run the tests and fix what fails` runs the task now and then every 30 minutes (any of
+`s`, `m`, `h` or `d`, at least one minute). `/loop <task>` with no interval lets the AI choose: after each run
+it says when to run again (1 to 60 minutes) or that the task is done. In Claude chats this is the Claude Code
+`/loop` itself; Agents Web catches the wakeups and scheduled jobs it creates and keeps them after the CLI exits.
+For Antigravity and Codex, Agents Web runs the loop. A bar above the message box shows the run number, the mode
+and when the next run starts, with **Run now** and **Stop loop**, and the chat list shows a loop icon. Loops are
+saved in the chat, so they go on after a restart of the service or the PC, and they end with `/loop stop`, after
+7 days, or after 3 failed runs in a row, with a note saying why. Each run uses the quota of the chat's account.
 
 ### Edit, retry and fork
 
@@ -251,9 +291,10 @@ in the page moves to the new branch, and the original conversation stays in Clau
 Settings covers the appearance (Dark, Void, Light or System theme, chat width, text size, smooth scrolling, auto
 scroll, the chat list and animations),
 saved prompts, the alert when a reply is ready (chime, vibration and notification), the dictation language,
-**Rich replies** (a short hint that tells agents about the previews, about 250 tokens),
+**Tokens** (the context size at which Claude chats compact by themselves, 300k by default),
+**Rich replies** (a short hint that tells agents about the previews, about 140 tokens),
 **Root password here** (send `pkexec` prompts to the page instead of the desktop password dialog),
-**Claude accounts** (see Accounts) and **Updates** (see below).
+**Claude accounts** (see Accounts), **Codex** (the permission mode of new Codex chats) and **Updates** (see below).
 
 ### Keyboard
 
@@ -266,7 +307,8 @@ saved prompts, the alert when a reply is ready (chime, vibration and notificatio
 | Ctrl+Shift+O | new chat |
 | Alt+Up, Alt+Down | previous or next chat in the list |
 | Ctrl+, | Settings |
-| / | focus the message box (outside a text field); at the start of a message, open the saved prompts |
+| / | focus the message box (outside a text field); at the start of a message, open the commands and saved prompts |
+| Tab | in the command list, write the command so you can add arguments |
 | ? or Ctrl+/ | list of shortcuts |
 | Escape | clear the search, close a menu or the image viewer, leave selection mode |
 

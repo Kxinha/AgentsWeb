@@ -5,10 +5,10 @@
 # https://github.com/gabrielmf1998/Agents-Web (MIT license)
 import json, os, sys, time, threading, subprocess, signal, secrets, re, ipaddress, errno
 import shutil, uuid, urllib.parse, http.server, socketserver, html, mimetypes, platform
-import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3
+import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64
 from pathlib import Path
 
-VERSAO = "2.3.1"
+VERSAO = "2.4.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -40,6 +40,9 @@ def _cli(nome):
 
 CLAUDE = _cli("claude")
 AGY = _cli("agy")
+CODEX = _cli("codex")
+AGENTES = ("claude", "agy", "codex")
+COM_EFFORT = ("claude", "codex")   # agy model ids carry their effort, so only these two take --effort / -c
 
 for d in (CFG_DIR, CHATS, UPLOADS, CFG_DIR / "contas"):
     d.mkdir(parents=True, exist_ok=True)
@@ -116,8 +119,17 @@ def carregar_config():
     cfg.setdefault("contas", [
         {"id": "claude1", "agente": "claude", "nome": "Claude", "dir": ""},
         {"id": "google", "agente": "agy", "nome": "Antigravity", "dir": ""},
+        {"id": "openai", "agente": "codex", "nome": "Codex", "dir": ""},
     ])
+    if not any(c.get("agente") == "codex" for c in cfg["contas"]):
+        # 2.4.0 added Codex (OpenAI's CLI, the ChatGPT login): copies from before get its default account
+        cfg["contas"].append({"id": "openai", "agente": "codex", "nome": "Codex", "dir": ""})
     cfg.setdefault("padrao", {"cwd": str(HOME), "perm_claude": "bypassPermissions", "perm_agy": "skip"})
+    cfg["padrao"].setdefault("perm_codex", "full")
+    # 2.4.0: Claude compacts a conversation once it reaches this many tokens of context (Claude Code's own
+    # autoCompactWindow, at least 100k). Every message re-reads the whole context, so a smaller window spends
+    # fewer tokens per message in long chats. "" leaves each account's own setting.
+    cfg["padrao"].setdefault("compactar", 300_000)
     if cfg != antes:
         salvar_json(CFG_FILE, cfg)
     return cfg
@@ -147,7 +159,14 @@ def env_conta(conta):
     if conta and conta["agente"] == "claude" and conta.get("dir"):
         Path(conta["dir"]).mkdir(parents=True, exist_ok=True)
         env["CLAUDE_CONFIG_DIR"] = conta["dir"]
+    if conta and conta["agente"] == "codex" and conta.get("dir"):
+        Path(conta["dir"]).mkdir(parents=True, exist_ok=True)
+        env["CODEX_HOME"] = conta["dir"]
     return env
+
+
+def perm_padrao(agente):
+    return CFG["padrao"].get("perm_" + agente) or {"claude": "bypassPermissions", "agy": "skip", "codex": "full"}[agente]
 
 
 def dir_claude(conta):
@@ -627,14 +646,14 @@ def gravar_chat(chat):
 
 
 def novo_chat(dados):
-    agente = dados.get("agente") if dados.get("agente") in ("claude", "agy") else "claude"
+    agente = dados.get("agente") if dados.get("agente") in AGENTES else "claude"
     conta = conta_por_id(dados.get("conta") or "") or next(c for c in CFG["contas"] if c["agente"] == agente)
     if conta["agente"] != agente:
         raise ValueError("this account does not belong to the selected agent")
     chat = {
         "id": secrets.token_hex(6), "titulo": dados.get("titulo") or "New chat",
         "agente": agente, "conta": conta["id"], "modelo": dados.get("modelo", ""),
-        "perm": dados.get("perm") or (CFG["padrao"]["perm_claude"] if agente == "claude" else CFG["padrao"]["perm_agy"]),
+        "perm": dados.get("perm") or perm_padrao(agente),
         "effort": dados.get("effort", ""), "cwd": dados.get("cwd") or CFG["padrao"]["cwd"],
         "sessao": dados.get("sessao", ""), "criado": time.time(), "mensagens": [],
     }
@@ -653,6 +672,7 @@ def resumo_chat(c):
             "cwd": c.get("cwd", ""), "origem": c.get("origem", ""), "antigas": c.get("antigas") or [],
             "sids_conv": c.get("sids_conv") or [],
             "duo": (c.get("convidado") or {}).get("agente", "") if c.get("duo") else "",
+            "loop": (c.get("loop") or {}).get("proximo", 0) if c.get("loop") else -1,
             "rodando": c["id"] in EXECS and not EXECS[c["id"]].acabou}
 
 
@@ -757,16 +777,12 @@ def buscar(q):
 
 # ---------------------------------------------------------------- agent runs
 EXECS = {}
-DICA = ("You are replying in the user's own web chat interface for this PC, not a terminal (it may be open on their "
-        "phone). Markdown is fully rendered, tables included. When a reply has data worth seeing (comparisons, specs, "
-        "numbers, rankings, timelines, progress, flows or architectures), add a visual: one self-contained ```html code "
-        "block, which the interface renders as a live preview in a sandboxed frame (scripts and CDN libraries work; no "
-        "localStorage, cookies or access to this PC). Skip it for short or purely conversational replies, and keep the "
-        "text answer complete on its own. The frame already carries the interface's theme (dark or light) and font: leave the page "
-        "background transparent and style with the CSS variables --ag-text, --ag-muted, --ag-surface, --ag-surface-2, "
-        "--ag-border, --ag-accent, --ag-ok, --ag-warn, --ag-err, --ag-radius and --ag-c1 to --ag-c4 (chart series), so it "
-        "blends in. To show a file from this PC inline (image, video, audio, PDF or an .html page), write its absolute "
-        "path in backticks, for example `/tmp/result.png`.")
+DICA = ("You reply in the user's web chat for this PC (maybe on their phone), not a terminal. Markdown renders. "
+        "Only when a chart or diagram really helps (many numbers, a comparison, a flow), you may add one small "
+        "self-contained ```html block: it renders as a sandboxed live preview with a transparent page; style it with "
+        "--ag-text, --ag-muted, --ag-surface, --ag-surface-2, --ag-border, --ag-accent, --ag-ok, --ag-warn, --ag-err, "
+        "--ag-radius and --ag-c1 to --ag-c4. Skip it otherwise, it costs tokens. An absolute file path in backticks "
+        "(`/tmp/a.png`) shows that image, video, audio, PDF or .html file inline.")
 DICA_PK = ("Commands that need root: run them with plain `pkexec` (never sudo) and give that shell call a 10 minute "
            "timeout, because the user approves each one from this interface, maybe on the phone.")
 
@@ -1139,7 +1155,7 @@ class Execucao:
         if convidado:
             chat = {**chat, "agente": convidado["agente"], "conta": convidado["conta"],
                     "modelo": convidado.get("modelo", ""), "perm": convidado.get("perm", ""),
-                    "effort": convidado.get("effort", "") if convidado["agente"] == "claude" else "",
+                    "effort": convidado.get("effort", "") if convidado["agente"] in COM_EFFORT else "",
                     "sessao": convidado.get("sessao", ""), "permitidos": list(convidado.get("permitidos") or [])}
             chat.pop("fork", None)
         self.chat = chat
@@ -1165,6 +1181,8 @@ class Execucao:
         self.pk = secrets.token_hex(16)
         self.trava_in = threading.Lock()
         self.iniciou = False
+        self.loop_pedido = None   # what a /loop asked for in this reply (ScheduleWakeup, CronCreate, <<loop ...>>)
+        self.agendas = {}         # tool_use id -> input of a ScheduleWakeup / CronCreate / CronDelete call
 
     def emite(self, ev):
         with self.cond:
@@ -1193,14 +1211,35 @@ class Execucao:
                         cmd += ["--resume-session-at", c["fork"]["em"]]
                     cmd += ["--fork-session"]
             mem = memoria_comum(conta_por_id(c.get("conta", "")), c.get("cwd") or str(HOME))
-            if mem:
-                cmd += ["--settings", json.dumps({"autoMemoryDirectory": str(mem)})]
+            ajustes = {"autoMemoryDirectory": str(mem)} if mem else {}
+            if isinstance(CFG["padrao"].get("compactar"), int) and CFG["padrao"]["compactar"] >= 100_000:
+                ajustes["autoCompactWindow"] = CFG["padrao"]["compactar"]
+            if ajustes:
+                cmd += ["--settings", json.dumps(ajustes)]
             extra = [DICA] if CFG["padrao"].get("dica", True) else []
             if pk_ativo():
                 extra.append(DICA_PK)
+            if not self.conv:
+                extra.append(DICA_LOOP)
             if extra:
                 cmd += ["--append-system-prompt", " ".join(extra)]
             return cmd, "json"
+        if c["agente"] == "codex":
+            # codex exec: one turn per run, JSONL events on stdout, the prompt on stdin ("-"), so there is no
+            # argv limit. resume continues the saved thread; sandbox and effort go in as -c overrides, which
+            # both exec and exec resume accept
+            cmd = [CODEX, "exec", "--json", "--skip-git-repo-check"]
+            if c.get("modelo"):
+                cmd += ["-m", c["modelo"]]
+            if c.get("effort"):
+                cmd += ["-c", f'model_reasoning_effort="{c["effort"]}"']
+            if c.get("perm") in ("read-only", "workspace-write"):
+                cmd += ["-c", f'sandbox_mode="{c["perm"]}"', "-c", 'approval_policy="never"']
+            else:
+                cmd += ["--dangerously-bypass-approvals-and-sandbox"]
+            if c.get("sessao"):
+                cmd += ["resume", c["sessao"]]
+            return cmd + ["-"], "stdin"
         cmd = [AGY, "--output-format", "stream-json"]
         if c.get("modelo"):
             cmd += ["--model", c["modelo"]]
@@ -1214,13 +1253,23 @@ class Execucao:
 
     def prompt(self):
         t = self.texto
+        m = CMD_RE.match(t.strip()) if self.chat["agente"] == "claude" and not self.anexos and not self.conv else None
+        if m and e_comando_claude(m.group(1), self.chat.get("conta", "")) and \
+                "<conversation>" not in (nota_anfitriao(self.chat, self.oculta) or "") and \
+                not (self.chat.get("resumo_ctx") and not self.chat.get("sessao")):
+            # a slash command of the CLI: anything in front of it would turn it into text. When the other AI
+            # said something this AI has not seen yet, it goes as a message instead, so nothing is lost
+            return t.strip()
+        if not self.conv and self.chat.get("resumo_ctx") and not self.chat.get("sessao"):
+            t = ("[Summary of this chat so far. The earlier session was compacted into it to save tokens]\n"
+                 + self.chat["resumo_ctx"] + "\n\n[The user's new message]\n" + t)
         if not self.conv:
             nota = nota_anfitriao(self.chat, self.oculta)
             if nota and self.oculta:
                 t = nota + ("\n\n" + t if t else "")
             elif nota:
                 t = nota + "\n\nThe user's new message:\n" + t
-        if self.chat["agente"] == "agy" and not self.chat.get("sessao"):
+        if self.chat["agente"] in ("agy", "codex") and not self.chat.get("sessao"):
             nota = " ".join(([DICA] if CFG["padrao"].get("dica", True) else []) + ([DICA_PK] if pk_ativo() else []))
             if nota:
                 t = f"[Interface note: {nota}]\n\n" + t
@@ -1269,7 +1318,7 @@ class Execucao:
             PK_TOKENS[self.pk] = self
             env.update(PATH=f"{PK_BIN}:{env['PATH']}", AGW_PK=self.pk, AGW_PK_SOCK=str(PK_SOCK))
         self.proc = subprocess.Popen(cmd, cwd=cwd, env=env, start_new_session=True,
-                                     stdin=subprocess.PIPE if modo == "json" else subprocess.DEVNULL,
+                                     stdin=subprocess.PIPE if modo in ("json", "stdin") else subprocess.DEVNULL,
                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.erros = b""
 
@@ -1280,7 +1329,14 @@ class Execucao:
         if modo == "json":
             self.escreve({"type": "user", "message": {"role": "user", "content": texto},
                           "parent_tool_use_id": None, "session_id": ""})
-        parse = self.parse_claude if c["agente"] == "claude" else self.parse_agy
+        elif modo == "stdin":
+            with self.trava_in:
+                try:
+                    self.proc.stdin.write(texto.encode())
+                    self.proc.stdin.close()
+                except (BrokenPipeError, OSError):
+                    pass
+        parse = {"claude": self.parse_claude, "agy": self.parse_agy, "codex": self.parse_codex}[c["agente"]]
         self.vistos = set()
         self.ferr = {}
         for linha in self.proc.stdout:
@@ -1298,7 +1354,8 @@ class Execucao:
         self.fecha_entrada()
         rc = self.proc.wait()
         if rc != 0 and not self.msg["texto"] and not self.msg["erro"] and not self.parado:
-            self.msg["erro"] = f"exited with code {rc}: " + self.erros.decode(errors="replace")[-1500:]
+            self.msg["erro"] = (getattr(self, "erro_codex", "") or
+                                f"exited with code {rc}: " + self.erros.decode(errors="replace")[-1500:])
             self.emite({"t": "erro", "s": self.msg["erro"]})
 
     # ---- Claude Code stream-json
@@ -1322,11 +1379,22 @@ class Execucao:
         elif t == "control_response":
             pass
         elif t == "system" and d.get("subtype") == "init":
+            if not self.iniciou and d.get("slash_commands"):
+                guarda_comandos_claude(self.chat.get("conta", ""), d)
             self.iniciou = True
             self.chat["sessao"] = d.get("session_id", self.chat.get("sessao", ""))
             self.msg["modelo"] = d.get("model", "")
             self.emite({"t": "sistema", "modelo": self.msg["modelo"], "sessao": self.chat["sessao"],
                         "perm": d.get("permissionMode")})
+        elif t == "system" and d.get("subtype") == "status" and d.get("status") == "compacting":
+            self.emite({"t": "sub", "s": "Compacting the conversation"})
+        elif t == "system" and d.get("subtype") == "compact_boundary":
+            md = d.get("compact_metadata") or {}
+            self.msg["compacto"] = {"antes": int(md.get("pre_tokens") or 0), "depois": int(md.get("post_tokens") or 0),
+                                    "como": md.get("trigger") or ""}
+            self.emite({"t": "compacto", **self.msg["compacto"]})
+        elif t == "conversation_reset":
+            self.msg["limpo"] = True
         elif t == "stream_event":
             if d.get("parent_tool_use_id"):
                 return
@@ -1365,6 +1433,8 @@ class Execucao:
                         self.msg["texto"] += "\n\n"
                     self.msg["texto"] += b.get("text", "")
                 elif b.get("type") == "tool_use":
+                    if b.get("name") in ("ScheduleWakeup", "CronCreate", "CronDelete") and not self.conv:
+                        self.agendas[b.get("id")] = (b["name"], b.get("input") or {})
                     f = {"id": b.get("id"), "nome": b.get("name"), "entrada": corta(b.get("input"), 3000),
                          "saida": "", "erro": False, "fim": False}
                     self.ferr[f["id"]] = f
@@ -1374,13 +1444,25 @@ class Execucao:
         elif t == "user":
             if d.get("parent_tool_use_id"):
                 return
-            blocos = [b for b in (d.get("message", {}).get("content") or [])
-                      if isinstance(b, dict) and b.get("type") == "tool_result"]
+            cont = d.get("message", {}).get("content")
+            if isinstance(cont, str) and "<local-command-stdout>" in cont:
+                # the output of a local slash command (/context, /cost...), which never reaches the model
+                saida = re.sub(r"</?local-command-std(out|err)>", "", cont).strip()
+                if saida and saida.lower() not in ("compacted",) and not d.get("isReplay"):
+                    self.msg["local"] = True
+                    if self.msg["texto"] and not self.msg["texto"].endswith("\n"):
+                        self.msg["texto"] += "\n\n"
+                    self.msg["texto"] += saida
+                    self.emite({"t": "texto", "s": saida})
+                return
+            blocos = [b for b in (cont or []) if isinstance(b, dict) and b.get("type") == "tool_result"]
             for b in blocos:
                 cont = b.get("content")
                 if isinstance(cont, list):
                     cont = "\n".join(x.get("text", "[" + x.get("type", "?") + "]") for x in cont if isinstance(x, dict))
                 f = self.ferr.get(b.get("tool_use_id"))
+                if b.get("tool_use_id") in self.agendas and not b.get("is_error"):
+                    self.anota_agenda(*self.agendas.pop(b["tool_use_id"]), str(cont or ""))
                 if f:
                     f.update(saida=corta(cont or "", 6000), erro=bool(b.get("is_error")), fim=True)
                     ev = {"t": "resultado", "id": f["id"], "saida": f["saida"], "erro": f["erro"]}
@@ -1419,6 +1501,24 @@ class Execucao:
             if d.get("session_id"):
                 self.chat["sessao"] = d["session_id"]
             self.fecha_entrada()  # the turn is over: closing stdin lets the CLI exit
+
+    def anota_agenda(self, nome, e, saida):
+        """A /loop of Claude Code scheduled its next run. The CLI's own timer dies when this run ends (the
+        process exits), so Agents Web keeps the schedule in the chat and sends the prompt itself."""
+        if nome == "ScheduleWakeup":
+            if e.get("stop"):
+                self.loop_pedido = {"parar": "Claude ended the loop"}
+            elif e.get("prompt"):
+                atraso = min(3600, max(60, int(float(e.get("delaySeconds") or 60))))
+                self.loop_pedido = {"modo": "ritmo", "prompt": str(e["prompt"])[:4000], "atraso": atraso,
+                                    "motivo": str(e.get("reason") or "")[:200], "fonte": "claude"}
+        elif nome == "CronCreate" and e.get("cron") and e.get("prompt"):
+            m = re.search(r"\bjob\s+([0-9a-f]{6,})", saida)
+            self.loop_pedido = {"modo": "cron", "cron": str(e["cron"])[:100], "prompt": str(e["prompt"])[:4000],
+                                "unica": not e.get("recurring", True), "job": m.group(1) if m else "",
+                                "fonte": "claude"}
+        elif nome == "CronDelete":
+            self.loop_pedido = {"parar": "Claude cancelled the scheduled job", "job": str(e.get("id") or "")}
 
     # ---- stdin of a Claude run
     def escreve(self, d):
@@ -1498,6 +1598,87 @@ class Execucao:
             if r.get("conversation_id"):
                 self.chat["sessao"] = r["conversation_id"]
 
+    # ---- Codex exec --json (codex-rs/exec/src/exec_events.rs)
+    def parse_codex(self, d):
+        t = d.get("type")
+        if t == "thread.started":
+            self.iniciou = True
+            self.chat["sessao"] = d.get("thread_id") or self.chat.get("sessao", "")
+            self.msg["modelo"] = self.chat.get("modelo") or self.msg.get("modelo") or ""
+            self.emite({"t": "sistema", "modelo": self.msg["modelo"], "sessao": self.chat["sessao"],
+                        "perm": self.chat.get("perm", "")})
+        elif t in ("item.started", "item.updated", "item.completed"):
+            it = d.get("item") or {}
+            tipo, iid, fim = it.get("type"), "x" + str(it.get("id", "")), t == "item.completed"
+            if tipo == "agent_message":
+                if fim:
+                    txt = it.get("text") or ""
+                    if self.msg["texto"] and not self.msg["texto"].endswith("\n"):
+                        self.msg["texto"] += "\n\n"
+                        self.emite({"t": "texto", "s": "\n\n"})
+                    self.msg["texto"] += txt
+                    self.emite({"t": "texto", "s": txt})
+            elif tipo == "reasoning":
+                if fim and it.get("text"):
+                    txt = it["text"] + "\n\n"
+                    self.msg["pensamento"] += txt
+                    self.emite({"t": "pensando", "s": txt})
+            elif tipo in ("command_execution", "file_change", "mcp_tool_call", "web_search", "collab_tool_call"):
+                if tipo == "command_execution":
+                    nome, ent = "Bash", {"command": it.get("command", "")}
+                    saida, erro = it.get("aggregated_output") or "", it.get("status") in ("failed", "declined")
+                    if fim and it.get("exit_code") not in (None, 0):
+                        erro = True
+                        saida = (saida + f"\n[exit code {it['exit_code']}]").strip()
+                elif tipo == "file_change":
+                    ch = it.get("changes") or []
+                    nome = "Edit"
+                    ent = {"file_path": ch[0]["path"] if len(ch) == 1 else ", ".join(x.get("path", "") for x in ch)[:500],
+                           "changes": [f'{x.get("kind")} {x.get("path")}' for x in ch][:50]}
+                    saida, erro = "\n".join(f'{x.get("kind")}: {x.get("path")}' for x in ch), it.get("status") == "failed"
+                elif tipo == "mcp_tool_call":
+                    nome, ent = f'mcp__{it.get("server", "")}__{it.get("tool", "")}', it.get("arguments") or {}
+                    r = it.get("result") or {}
+                    saida = "\n".join(x.get("text", "") for x in (r.get("content") or []) if isinstance(x, dict))
+                    erro = bool(it.get("error")) or it.get("status") == "failed"
+                    if it.get("error"):
+                        saida = (it["error"] or {}).get("message", "") or saida
+                elif tipo == "web_search":
+                    nome, ent, saida, erro = "WebSearch", {"query": it.get("query", "")}, "", False
+                else:
+                    nome, ent = "Agent", {"prompt": it.get("prompt") or "", "tool": it.get("tool")}
+                    saida, erro = "", it.get("status") == "failed"
+                if iid not in self.ferr:
+                    f = {"id": iid, "nome": nome, "entrada": corta(ent, 3000), "saida": "", "erro": False, "fim": False}
+                    self.ferr[iid] = f
+                    self.msg["ferramentas"].append(f)
+                    self.emite({"t": "ferramenta", **f})
+                if fim:
+                    f = self.ferr[iid]
+                    f.update(entrada=corta(ent, 3000), saida=corta(saida, 6000), erro=erro, fim=True)
+                    self.emite({"t": "resultado", "id": iid, "saida": f["saida"], "erro": f["erro"]})
+            elif tipo == "todo_list":
+                feitos = sum(1 for x in it.get("items") or [] if x.get("completed"))
+                self.emite({"t": "sub", "s": f"Plan {feitos}/{len(it.get('items') or [])}"})
+            elif tipo == "error" and it.get("message"):
+                self.emite({"t": "aviso", "s": it["message"]})
+        elif t == "turn.completed":
+            u = d.get("usage") or {}
+            cache_l = int(u.get("cached_input_tokens") or 0)
+            entrada = max(0, int(u.get("input_tokens") or 0) - cache_l)   # OpenAI counts cached tokens inside input
+            self.msg["uso"] = {"entrada": entrada, "saida": int(u.get("output_tokens") or 0), "cache_l": cache_l,
+                               "cache_e": int(u.get("cache_write_input_tokens") or 0),
+                               "pensamento": int(u.get("reasoning_output_tokens") or 0)}
+            self.msg["contexto"]["usado"] = int(u.get("input_tokens") or 0) + int(u.get("output_tokens") or 0)
+            self.emite({"t": "ctx", "usado": self.msg["contexto"]["usado"]})
+        elif t == "turn.failed":
+            self.msg["erro"] = ((d.get("error") or {}).get("message") or "the turn failed")[:3000]
+        elif t == "error":
+            m = d.get("message") or ""
+            if m and not self.parado:
+                self.emite({"t": "aviso", "s": m[:500]})
+                self.erro_codex = m
+
     def troca_automatica(self):
         """The reply stopped at the account's usage limit: move the chat to the Claude account with the most
         room left and continue there. Each account is tried once until you send a message yourself."""
@@ -1555,6 +1736,13 @@ class Execucao:
                     PEDIDOS.pop(k, None)
         self.msg["duracao"] = round(time.time() - self.inicio, 1)
         self.msg["texto"] = self.msg["texto"].strip()
+        if not self.conv and self.chat["agente"] != "claude":
+            # a web /loop on agy or Codex: the reply ends with <<loop next=N>> or <<loop stop>>
+            m = LOOP_MARCA.search(self.msg["texto"])
+            if m:
+                self.msg["texto"] = (self.msg["texto"][:m.start()] + self.msg["texto"][m.end():]).strip()
+                self.loop_pedido = ({"parar": "the AI said the task is done"} if m.group(1).lower() == "stop" else
+                                    {"modo": "ritmo", "atraso": min(3600, max(60, int(m.group(2)) * 60)), "fonte": "web"})
         self.msg["effort"] = esforco_resposta(self.chat, self.msg.get("modelo") or self.chat.get("modelo", ""))
         if self.parado:
             self.msg["erro"] = (self.msg["erro"] + " " if self.msg["erro"] else "") + "(stopped)"
@@ -1574,8 +1762,31 @@ class Execucao:
                     atual["sessao"] = self.chat.get("sessao", atual.get("sessao", ""))
                     if self.iniciou:
                         atual.pop("fork", None)  # the branch exists now, under its own session id
+                    # a web /compact is one try: a failed or stopped run must not turn the next reply into the summary
+                    compactar = atual.pop("compactar", False)
                     if not self.msg["erro"] and not self.parado:
                         atual.pop("ponte", None)  # what it missed before Keep only went in with this reply
+                        if compactar and self.msg["texto"]:
+                            # a web /compact (agy, Codex): this reply is the summary; the next message
+                            # opens a fresh session that starts from it
+                            if atual.get("sessao"):
+                                atual["antigas"] = list(dict.fromkeys((atual.get("antigas") or []) + [atual["sessao"]]))[-100:]
+                            atual["sessao"] = ""
+                            atual["resumo_ctx"] = self.msg["texto"][:40_000]
+                            self.msg["compacto"] = {"web": True, "antes": self.msg["contexto"].get("usado", 0)}
+                            atual.setdefault("divisores", []).append({"i": len(atual["mensagens"]) + 1, "tipo": "compacto",
+                                                                      "ts": time.time()})
+                        elif self.iniciou and atual.get("sessao"):
+                            atual.pop("resumo_ctx", None)
+                    if self.msg.get("limpo"):
+                        atual.setdefault("divisores", []).append({"i": len(atual["mensagens"]) + 1, "tipo": "limpo",
+                                                                  "ts": time.time()})
+                    if self.msg.get("compacto") and not self.msg["compacto"].get("web"):
+                        # /compact: the line goes after its card; a compaction by itself happened before this reply
+                        manual = self.msg["compacto"].get("como") == "manual"
+                        atual.setdefault("divisores", []).append({"i": len(atual["mensagens"]) + (1 if manual else 0),
+                                                                  "tipo": "compacto", "ts": time.time()})
+                    loop_aplica(atual, self)
                 atual["mensagens"].append(self.msg)
                 db = atual.get("debate")
                 if db and (self.parado or self.msg["erro"]):
@@ -1783,7 +1994,8 @@ def limpar_vazios(idade=7 * 86400):
             pass
 
 
-def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, debate=False):
+def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, debate=False, prompt_real=None,
+           loop=0):
     with trava:
         if cid in EXECS and not EXECS[cid].acabou and EXECS[cid] is not substitui:
             raise ValueError("this chat is already running")
@@ -1803,7 +2015,9 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
         msg = {"papel": "usuario", "texto": texto, "anexos": anexos, "ts": time.time()}
         if auto:
             msg["auto"] = True
-        elif not oculta:
+        if loop:
+            msg["loop"] = loop
+        if not (auto or loop or oculta):
             chat.pop("tentadas", None)   # a message of yours: accounts at their limit may be tried again
         if not oculta:
             chat["mensagens"].append(msg)
@@ -1816,7 +2030,9 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
                 nomear = len(texto.strip()) >= 15
                 chat["nomear_depois"] = not nomear
         gravar_chat(chat)
-        ex = Execucao(chat, texto, anexos, oculta=oculta, debate=debate)
+        ex = Execucao(chat, texto if prompt_real is None else prompt_real, anexos, oculta=oculta, debate=debate)
+        if loop:
+            ex.msg["loop_rodada"] = loop
         EXECS[cid] = ex
     threading.Thread(target=ex.rodar, daemon=True).start()
     if nomear:
@@ -2189,25 +2405,518 @@ def proxima_fila(cid, atual):
     # called by the run that ends, before the "fim" event, so whoever is watching reopens the
     # chat with the next queued message already running
     with trava:
+        while True:
+            try:
+                c = ler_chat(cid)
+            except (FileNotFoundError, ValueError):
+                return False
+            f = c.get("fila") or []
+            if not f:
+                return False
+            item = f.pop(0)
+            c["fila"] = f
+            gravar_chat(c)
+            if not item.get("real") and not item.get("anexos"):
+                try:
+                    r = tratar_comando(cid, item.get("texto", ""), substitui=atual)
+                except ValueError as e:
+                    # a command that cannot run (a wrong effort level, say) fails the same way every time:
+                    # drop it, keep the reason, and go on with the rest of the queue
+                    print(f"queued command dropped in {cid}: {e}", file=sys.stderr)
+                    continue
+                if r is not None:
+                    if r.get("rodando"):
+                        return True
+                    continue   # it took effect at once (/model, /clear...): next item
+            try:
+                if item.get("real"):   # the first run of a /loop sent while a reply was running
+                    enviar(cid, item.get("texto", ""), [], atual, prompt_real=item["real"], loop=1)
+                else:
+                    enviar(cid, item.get("texto", ""), item.get("anexos"), atual)
+                return True
+            except Exception:
+                c = ler_chat(cid)
+                c.setdefault("fila", []).insert(0, item)
+                gravar_chat(c)
+                return False
+
+
+# ---------------------------------------------------------------- slash commands
+# Typing / in the message box lists the commands of the chat's CLI (Claude Code reports its own list in every
+# run, agy prints it with /help) next to the ones Agents Web runs itself for every AI: /clear, /compact for
+# agy and Codex, /model, /effort and /loop. Commands of the CLI go to it as they are, like in a terminal.
+CMD_RE = re.compile(r"^/([A-Za-z][\w:.-]*)(?:[ \t]+(.*))?$", re.S)
+CMDS_ARQ = DATA / "comandos.json"
+try:
+    CMDS_CLAUDE = json.loads(CMDS_ARQ.read_text())
+except (OSError, ValueError):
+    CMDS_CLAUDE = {}
+DESC_CLAUDE = {
+    "compact": "Summarize the conversation so far to free context (fewer tokens on every message after)",
+    "context": "Show what fills the context window right now", "usage": "Plan usage limits",
+    "init": "Write a CLAUDE.md with notes about this folder's code", "review": "Review a pull request",
+    "security-review": "Security review of the pending changes", "code-review": "Review the current changes for bugs",
+    "simplify": "Clean up the changed code", "loop": "Run a prompt again and again (every 5m, 1h... or at its own pace)",
+    "schedule": "Scheduled agents that run in the cloud", "agents": "Manage subagents", "mcp": "MCP servers",
+    "memory": "Edit memory files", "recap": "Recap of this session", "insights": "Insights about your sessions",
+    "goal": "Set a goal for the session", "rename": "Rename the session", "output-style": "Change the output style",
+    "fast": "Fast mode", "extra-usage": "Extra usage", "usage-credits": "Usage credits", "advisor": "Advisor",
+    "autocompact": "When the conversation compacts by itself", "batch": "Run a task over many items",
+    "debug": "Debug a problem", "verify": "Verify a change", "run": "Launch the app to see a change working",
+    "ultrareview": "Deep multi-agent review in the cloud (billed)", "import": "Import from another tool",
+    "fewer-permission-prompts": "Allow common read-only commands", "update-config": "Change Claude Code settings",
+    "claude-api": "Claude API reference", "dataviz": "Charts and dashboards", "design": "Design work",
+}
+OCULTOS_CLAUDE = {"clear", "model", "effort", "config", "color", "focus", "heapdump", "doctor", "reload-plugins",
+                  "reload-skills", "keybindings-help", "design-consent", "design-revoke", "list-agents", "team-onboarding",
+                  "skill-doctor", "run-skill-generator", "workflow-launch-exec", "auto-mode-setup", "design-sync"}
+_CMDS_AGY = {"t": 0, "v": []}
+
+
+CMDS_CLAUDE_BASE = ("compact", "context", "usage", "init", "review", "security-review", "code-review", "simplify",
+                    "schedule", "agents", "mcp", "recap", "loop")
+
+
+def e_comando_claude(nome, conta_id):
+    """Whether /nome is a command the Claude CLI of that account runs (and not one of Agents Web's own or a
+    terminal only one), so text like "/tmp is full" still goes to Claude as a message."""
+    if nome in OCULTOS_CLAUDE or nome in ("new",):
+        return False
+    v = CMDS_CLAUDE.get(conta_id) or next(iter(CMDS_CLAUDE.values()), None)
+    if not v:
+        return nome in CMDS_CLAUDE_BASE
+    return nome in (v.get("cmds") or []) or nome in (v.get("skills") or []) or nome in ("compact", "loop")
+
+
+def guarda_comandos_claude(conta, d):
+    term = set(d.get("terminal_slash_commands") or [])
+    v = {"cmds": [x for x in d.get("slash_commands") or [] if isinstance(x, str) and x not in term
+                  and not x.startswith("_")][:300],
+         "skills": [x for x in d.get("skills") or [] if isinstance(x, str)][:300], "t": time.time()}
+    if CMDS_CLAUDE.get(conta, {}).get("cmds") == v["cmds"]:
+        return
+    CMDS_CLAUDE[conta] = v
+    try:
+        salvar_json(CMDS_ARQ, CMDS_CLAUDE)
+    except OSError:
+        pass
+
+
+def comandos_agy(conta):
+    if _CMDS_AGY["v"] and time.time() - _CMDS_AGY["t"] < 3600:
+        return _CMDS_AGY["v"]
+    try:
+        r = subprocess.run([AGY, "-p", "/help", "--output-format", "json"], env=env_conta(conta), capture_output=True,
+                           text=True, timeout=30, cwd=str(HOME), stdin=subprocess.DEVNULL)
+        cs = ((json.loads(r.stdout or "{}").get("command") or {}).get("data") or {}).get("commands") or []
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        cs = []
+    v = [{"nome": c["name"], "desc": c.get("description", ""), "fonte": "cli"} for c in cs
+         if c.get("name") and c["name"] not in ("model", "effort", "config", "hooks", "permissions", "plugin")]
+    if v:
+        _CMDS_AGY.update(t=time.time(), v=v)
+    return v
+
+
+def comandos(agente, conta):
+    """Every command the message box offers for one AI, the ones Agents Web runs itself first."""
+    web = [{"nome": "clear", "desc": "Fresh session in this chat: the AI forgets the conversation so far (saves tokens)",
+            "fonte": "web"}]
+    if agente != "claude":
+        web.append({"nome": "compact", "desc": "Summarize the conversation into a fresh session (saves tokens)",
+                    "fonte": "web"})
+    web += [{"nome": "loop", "args": "[5m|1h] <prompt>",
+             "desc": "Keep working by itself: the prompt runs again every 5m, 1h... or at the AI's own pace. "
+                     "/loop stop ends it", "fonte": "web" if agente != "claude" else "cli"},
+            {"nome": "model", "args": "<model>", "desc": "Model of this chat", "fonte": "web"}]
+    if agente in COM_EFFORT:
+        web.append({"nome": "effort", "args": "<level>", "desc": "Thinking effort of this chat", "fonte": "web"})
+    web += [{"nome": "usage", "desc": "Open the Usage page", "fonte": "ui"},
+            {"nome": "new", "desc": "Start a new chat", "fonte": "ui"}]
+    nomes = {c["nome"] for c in web}
+    if agente == "claude":
+        v = CMDS_CLAUDE.get(conta.get("id", "") if conta else "") or next(iter(CMDS_CLAUDE.values()), None) or \
+            {"cmds": [x for x in CMDS_CLAUDE_BASE if x != "loop"], "skills": []}
+        skills = set(v.get("skills") or [])
+        for n in v.get("cmds") or []:
+            if n in nomes or n in OCULTOS_CLAUDE:
+                continue
+            web.append({"nome": n, "desc": DESC_CLAUDE.get(n) or ("Skill" if n in skills else "Claude Code command"),
+                        "fonte": "skill" if n in skills else "cli"})
+    elif agente == "agy" and conta:
+        web += [c for c in comandos_agy(conta) if c["nome"] not in nomes]
+    return web
+
+
+DICA_LOOP = ("Agents Web keeps /loop wakeups (ScheduleWakeup) and CronCreate jobs alive after this CLI process exits "
+             "and sends their prompt at the right time, so they do not die with the session.")
+LOOP_MARCA = re.compile(r"<<\s*loop\s+(stop|next\s*=\s*(\d{1,4}))\s*>>", re.I)
+NOTA_LOOP_RITMO = ("[Agents Web loop, run {n}. Work on the task below. When this run is done, end your reply with "
+                   "<<loop next=M>> to run again in M minutes (1 to 60, longer when nothing is changing), or with "
+                   "<<loop stop>> when the task is finished or needs the user.]\n\n")
+NOTA_LOOP_FIXO = ("[Agents Web loop, run {n}, every {cada}. Work on the task below. If the task is finished or "
+                  "needs the user, end your reply with <<loop stop>>.]\n\n")
+INTERVALO_RE = re.compile(r"^(?:every\s+)?(\d{1,4})\s*(s|sec|secs|seconds?|m|min|mins|minutes?|h|hrs?|hours?|d|days?)\b\s*",
+                          re.I)
+RESUMO_PEDIDO = ("Summarize our whole conversation so far for a fresh session that will start from this summary "
+                 "alone. Keep the goals, decisions, the current state of the work, file paths, commands, open "
+                 "problems and next steps. Be complete but compact. Reply with the summary only.")
+
+
+def _intervalo(txt):
+    m = INTERVALO_RE.match(txt or "")
+    if not m:
+        return 0, txt
+    n, u = int(m.group(1)), m.group(2).lower()[0]
+    return n * {"s": 1, "m": 60, "h": 3600, "d": 86400}[u], txt[m.end():].strip()
+
+
+def _fmt_intervalo(seg):
+    for n, u in ((86400, "day"), (3600, "hour"), (60, "minute")):
+        if seg % n == 0 and seg >= n:
+            k = seg // n
+            return f"{k} {u}" + ("s" if k != 1 else "")
+    return f"{seg} seconds"
+
+
+def tratar_comando(cid, texto, substitui=None):
+    """Runs a command of Agents Web itself. None when the text is not one (it goes to the AI as a message).
+    Otherwise a dict for the page: {"ok", "aviso", "rodando"}."""
+    m = CMD_RE.match((texto or "").strip())
+    if not m:
+        return None
+    nome, arg = m.group(1).lower(), (m.group(2) or "").strip()
+    with trava:
+        c = ler_chat(cid)
+        ag = c["agente"]
+        ex = EXECS.get(cid)
+        ocupado = bool(ex and not ex.acabou and ex is not substitui)
+        if nome == "loop" and arg.lower() in ("stop", "off", "cancel", "end", "parar"):
+            parou = para_loop(cid, "stopped with /loop stop", c)
+            return {"ok": True, "aviso": "Loop stopped" if parou else "No loop is running in this chat"}
+        if nome in ("model", "effort") and re.search(r"\s", arg):
+            return None   # "/model is too slow, ..." is a sentence, not a model id
+        if nome == "clear" and arg:
+            return None
+        if nome == "model":
+            if not arg:
+                return {"ok": True, "abrir": "modelo"}
+            c["modelo"] = arg[:200]
+            c["ajustado"] = True
+            gravar_chat(c)
+            return {"ok": True, "aviso": f"Model set to {arg[:60]}", "chat": True}
+        if nome == "effort" and ag in COM_EFFORT:
+            e = arg.lower()
+            if e in ("", "default", "auto"):
+                c["effort"] = ""
+            elif esforco_ok(ag, e):
+                c["effort"] = e
+            else:
+                raise ValueError("effort levels: " + ", ".join(ESFORCOS if ag == "claude" else ESFORCOS_CODEX))
+            c["ajustado"] = True
+            gravar_chat(c)
+            return {"ok": True, "aviso": f"Effort set to {c['effort'] or 'default'}", "chat": True}
+        if nome == "clear":
+            if ocupado:
+                raise ValueError("stop the current reply first")
+            if c.get("sessao"):
+                c["antigas"] = list(dict.fromkeys((c.get("antigas") or []) + [c["sessao"]]))[-100:]
+            c["sessao"] = ""
+            for k in ("fork", "resumo_ctx", "ponte", "compactar"):
+                c.pop(k, None)
+            if c.get("convidado"):
+                c["convidado"]["sessao"] = ""
+            c.setdefault("divisores", []).append({"i": len(c["mensagens"]), "tipo": "limpo", "ts": time.time()})
+            gravar_chat(c)
+            return {"ok": True, "aviso": "Context cleared. The next message starts a fresh session", "chat": True}
+        if nome == "compact" and ag != "claude":
+            if not c.get("sessao"):
+                return {"ok": True, "aviso": "Nothing to compact yet"}
+            if ocupado:
+                raise ValueError("stop the current reply first")
+            c["compactar"] = True
+            gravar_chat(c)
+            try:
+                enviar(cid, "/compact", [], substitui, prompt_real=RESUMO_PEDIDO)
+            except Exception:
+                c = ler_chat(cid)
+                c.pop("compactar", None)
+                gravar_chat(c)
+                raise
+            return {"ok": True, "rodando": True}
+        if nome == "loop" and ag != "claude":
+            if not arg:
+                raise ValueError("write what to do, e.g. /loop 30m run the tests and fix what fails")
+            seg, tarefa = _intervalo(arg)
+            if not tarefa:
+                raise ValueError("write what to do after the interval, e.g. /loop 30m run the tests")
+            if seg:
+                seg = max(60, seg)
+            agora = time.time()
+            c["loop"] = {"modo": "intervalo" if seg else "ritmo", "prompt": tarefa[:4000], "intervalo": seg,
+                         "proximo": agora + seg if seg else 0, "inicio": agora, "expira": agora + LOOP_DIAS * 86400,
+                         "voltas": 1, "fonte": "web", "erros": 0}
+            gravar_chat(c)
+            LOOPS[cid] = c["loop"]["proximo"]
+            nota = NOTA_LOOP_FIXO.format(n=1, cada=_fmt_intervalo(seg)) if seg else NOTA_LOOP_RITMO.format(n=1)
+            if ocupado:
+                c.setdefault("fila", []).append({"texto": tarefa, "ts": agora, "anexos": [], "real": nota + tarefa})
+                gravar_chat(c)
+                return {"ok": True, "aviso": "Loop set. Its first run waits for the current reply", "chat": True}
+            enviar(cid, texto, [], substitui, prompt_real=nota + tarefa, loop=1)
+            return {"ok": True, "rodando": True}
+    return None
+
+
+# ---------------------------------------------------------------- loops (/loop): working while you are away
+# Claude Code's /loop schedules the next run with ScheduleWakeup (its own pace) or CronCreate (a fixed
+# interval). In print mode the CLI exits when the reply ends and its timers die with it, so Agents Web keeps
+# the schedule in the chat (chat["loop"]) and sends the prompt at that time: it survives restarts, and the page
+# shows the next run with a Stop button. agy and Codex get the same through /loop here, with <<loop next=M>>
+# or <<loop stop>> at the end of a reply.
+LOOP_DIAS = 7          # like the CLI's recurring jobs: a loop ends by itself after a week
+LOOP_ERROS = 3         # runs in a row that failed before the loop stops
+LOOPS = {}             # chat id -> next run (0: waiting for the AI to say when)
+LOOP_TRAVA = threading.Lock()
+
+
+def _campo_cron(txt, menor, maior):
+    vals = set()
+    for parte in txt.split(","):
+        passo = 1
+        if "/" in parte:
+            parte, p = parte.split("/", 1)
+            passo = int(p)
+            if passo < 1:
+                raise ValueError("cron step")
+        if parte in ("*", "?"):
+            a, b = menor, maior
+        elif "-" in parte:
+            a, b = (int(x) for x in parte.split("-", 1))
+        else:
+            a = int(parte)
+            b = maior if passo > 1 else a
+        if a < menor or b > maior or a > b:
+            raise ValueError("cron value out of range")
+        vals.update(range(a, b + 1, passo))
+    return vals
+
+
+def proximo_cron(expr, depois):
+    """The next local time after `depois` (epoch seconds) that a 5 field cron expression matches."""
+    f = expr.split()
+    if len(f) != 5:
+        raise ValueError("cron needs 5 fields")
+    mi, ho, di, me = (_campo_cron(f[0], 0, 59), _campo_cron(f[1], 0, 23), _campo_cron(f[2], 1, 31),
+                      _campo_cron(f[3], 1, 12))
+    ds = {d % 7 for d in _campo_cron(f[4], 0, 7)}
+    dia_livre, sem_livre = f[2] in ("*", "?"), f[4] in ("*", "?")
+    t = datetime.fromtimestamp(int(depois) // 60 * 60 + 60)
+    limite = t + timedelta(days=366 * 5)
+    while t < limite:
+        if t.month not in me:
+            t = (t.replace(day=1, hour=0, minute=0) + timedelta(days=32)).replace(day=1)
+            continue
+        cron_dow = (t.weekday() + 1) % 7
+        # cron: when both day of month and day of week are set, either one matching is enough
+        if dia_livre and sem_livre:
+            ok = True
+        elif dia_livre:
+            ok = cron_dow in ds
+        elif sem_livre:
+            ok = t.day in di
+        else:
+            ok = t.day in di or cron_dow in ds
+        if not ok:
+            t = (t + timedelta(days=1)).replace(hour=0, minute=0)
+            continue
+        if t.hour not in ho:
+            t = (t + timedelta(hours=1)).replace(minute=0)
+            continue
+        if t.minute not in mi:
+            t += timedelta(minutes=1)
+            continue
+        return t.timestamp()
+    raise ValueError("this cron expression never matches")
+
+
+def para_loop(cid, motivo, c=None):
+    with trava:
+        c = c or ler_chat(cid)
+        lp = c.pop("loop", None)
+        LOOPS.pop(cid, None)
+        if not lp:
+            return False
+        c["ultimo_loop"] = {"voltas": lp.get("voltas", 0), "fim": time.time(), "motivo": motivo,
+                            "prompt": lp.get("prompt", "")[:300]}
+        c["fila"] = [x for x in c.get("fila") or [] if not x.get("real")]
+        gravar_chat(c)
+        return True
+
+
+def loop_aplica(atual, ex):
+    """At the end of a reply of the chat's own AI (inside trava, atual is about to be saved): what the reply
+    asked for its loop, the errors in a row, and whether a loop at its own pace goes on."""
+    cid = atual["id"]
+    lp, ped = atual.get("loop"), ex.loop_pedido
+    agora = time.time()
+    if ped and ped.get("parar"):
+        if lp and (not ped.get("job") or not lp.get("job") or ped["job"] == lp.get("job")):
+            atual.pop("loop", None)
+            LOOPS.pop(cid, None)
+            atual["ultimo_loop"] = {"voltas": lp.get("voltas", 0), "fim": agora, "motivo": ped["parar"],
+                                    "prompt": lp.get("prompt", "")[:300]}
+        return
+    if ped:
+        novo = dict(lp or {})
+        if not lp or lp.get("modo") != ped["modo"] or (ped.get("prompt") and ped.get("prompt") != lp.get("prompt")):
+            novo = {"inicio": agora, "expira": agora + LOOP_DIAS * 86400, "voltas": (lp or {}).get("voltas", 1)}
+        novo.update({k: v for k, v in ped.items() if k != "atraso"})
+        novo.setdefault("prompt", (lp or {}).get("prompt", ""))
+        novo["erros"] = 0
+        if ped["modo"] == "ritmo":
+            novo["proximo"] = agora + ped["atraso"]
+        else:
+            try:
+                novo["proximo"] = proximo_cron(ped["cron"], agora)
+            except (ValueError, OverflowError) as e:
+                ex.msg["erro_loop"] = f"could not read the schedule {ped['cron']!r}: {e}"
+                return
+        if not novo.get("prompt"):
+            return
+        atual["loop"] = novo
+        LOOPS[cid] = novo["proximo"]
+        return
+    if not lp:
+        return
+    falhou = bool(ex.msg.get("erro") or ex.parado)
+    if falhou and not ex.parado:
+        lp["erros"] = int(lp.get("erros") or 0) + 1
+        if lp["erros"] >= LOOP_ERROS:
+            atual.pop("loop", None)
+            LOOPS.pop(cid, None)
+            atual["ultimo_loop"] = {"voltas": lp.get("voltas", 0), "fim": agora, "prompt": lp.get("prompt", "")[:300],
+                                    "motivo": f"{LOOP_ERROS} runs in a row failed: {ex.msg['erro'][:200]}"}
+            return
+        if lp.get("modo") == "ritmo" and not lp.get("proximo"):
+            lp["proximo"] = agora + 600   # try again in 10 minutes
+            LOOPS[cid] = lp["proximo"]
+        return
+    if not falhou:
+        lp["erros"] = 0
+    if lp.get("modo") == "ritmo" and not lp.get("proximo") and ex.msg.get("loop_rodada"):
+        # a run at its own pace that did not schedule the next one: the AI ended the loop. A run you
+        # stopped ends it too, nothing would ever say when to run again
+        atual.pop("loop", None)
+        LOOPS.pop(cid, None)
+        atual["ultimo_loop"] = {"voltas": lp.get("voltas", 0), "fim": agora, "prompt": lp.get("prompt", "")[:300],
+                                "motivo": "you stopped a run" if ex.parado else "the AI did not schedule another run"}
+
+
+def disparar_loop(cid):
+    with trava:
         try:
             c = ler_chat(cid)
         except (FileNotFoundError, ValueError):
-            return False
-        f = c.get("fila") or []
-        if not f:
-            return False
-        item = f.pop(0)
-        c["fila"] = f
-        gravar_chat(c)
-        try:
-            enviar(cid, item.get("texto", ""), item.get("anexos"), atual)
-            return True
-        except Exception:
-            c = ler_chat(cid)
-            c.setdefault("fila", []).insert(0, item)
+            LOOPS.pop(cid, None)
+            return
+        lp = c.get("loop")
+        agora = time.time()
+        if not lp:
+            LOOPS.pop(cid, None)
+            return
+        if not lp.get("proximo") or lp["proximo"] > agora:
+            LOOPS[cid] = lp.get("proximo") or 0
+            return
+        ex = EXECS.get(cid)
+        if ex and not ex.acabou:
+            return   # it runs after the reply that is on now
+        if agora > float(lp.get("expira") or agora + 1):
+            para_loop(cid, f"the loop ended after {LOOP_DIAS} days", c)
+            return
+        conta = conta_por_id(c.get("conta", ""))
+        if not conta:
+            para_loop(cid, "the chat's account was removed", c)
+            return
+        if c["agente"] == "claude" and c.get("sessao") and c["sessao"] in ativas_claude(conta):
+            lp["proximo"] = agora + 300   # open in a terminal right now: try again in 5 minutes
+            LOOPS[cid] = lp["proximo"]
             gravar_chat(c)
-            return False
+            return
+        lp["voltas"] = int(lp.get("voltas") or 0) + 1
+        n = lp["voltas"]
+        if lp["modo"] == "intervalo":
+            lp["proximo"] = agora + max(60, int(lp.get("intervalo") or 600))
+        elif lp["modo"] == "cron" and not lp.get("unica"):
+            try:
+                lp["proximo"] = proximo_cron(lp["cron"], agora)
+            except ValueError:
+                lp["proximo"] = 0
+        else:
+            lp["proximo"] = 0   # at its own pace (or a one time job): the reply says when, or it ends
+            if lp["modo"] == "cron":
+                c.pop("loop", None)
+                c["ultimo_loop"] = {"voltas": n, "fim": agora, "motivo": "the scheduled job ran",
+                                    "prompt": lp.get("prompt", "")[:300]}
+        LOOPS[cid] = lp.get("proximo", 0) if c.get("loop") else None
+        if LOOPS[cid] is None:
+            LOOPS.pop(cid, None)
+        gravar_chat(c)
+        tarefa = lp.get("prompt", "")
+        real = tarefa
+        if lp.get("fonte") == "web":
+            real = (NOTA_LOOP_FIXO.format(n=n, cada=_fmt_intervalo(int(lp.get("intervalo") or 600)))
+                    if lp["modo"] == "intervalo" else NOTA_LOOP_RITMO.format(n=n)) + tarefa
+        try:
+            enviar(cid, tarefa, [], auto=True, prompt_real=real, loop=n)
+        except Exception as e:
+            print(f"chat {cid}: loop run failed to start: {e!r}", flush=True)
+            loop_nao_comecou(cid, n, str(e))
 
+
+def loop_nao_comecou(cid, n, erro):
+    """A run that could not even start counts as a failed run: try again in 5 minutes, end after LOOP_ERROS."""
+    with trava:
+        try:
+            c = ler_chat(cid)
+        except (FileNotFoundError, ValueError):
+            return
+        agora = time.time()
+        lp = c.get("loop")
+        if not lp:
+            ul = c.get("ultimo_loop") or {}
+            if ul.get("voltas") == n and ul.get("motivo") == "the scheduled job ran":
+                ul["motivo"] = f"the scheduled job could not start: {erro[:200]}"
+                gravar_chat(c)
+            return
+        lp["voltas"] = max(0, n - 1)
+        lp["erros"] = int(lp.get("erros") or 0) + 1
+        if lp["erros"] >= LOOP_ERROS:
+            para_loop(cid, f"{LOOP_ERROS} runs in a row could not start: {erro[:200]}", c)
+            return
+        if not lp.get("proximo"):
+            lp["proximo"] = agora + 300
+        LOOPS[cid] = lp["proximo"]
+        gravar_chat(c)
+
+
+def vigia_loops():
+    for p in CHATS.glob("*.json"):
+        try:
+            c = json.loads(p.read_text())
+            if c.get("loop"):
+                LOOPS[c["id"]] = c["loop"].get("proximo") or 0
+        except Exception:
+            pass
+    while True:
+        time.sleep(15)
+        agora = time.time()
+        for cid, quando in list(LOOPS.items()):
+            if quando and quando <= agora:
+                try:
+                    disparar_loop(cid)
+                except Exception as e:
+                    print(f"chat {cid}: loop check failed: {e!r}", flush=True)
 
 
 # ---------------------------------------------------------------- Call another AI
@@ -2216,11 +2925,17 @@ def proxima_fila(cid, atual):
 # message. A debate goes back and forth by itself, for a set number of replies or until you stop it, and
 # each AI only gets the other's reply (no instructions about debating). Keep only swaps the two: the guest
 # becomes the chat's own AI and gets, once, the part of the chat its session never saw.
-NOME_AG = {"claude": "Claude", "agy": "Antigravity"}
+NOME_AG = {"claude": "Claude", "agy": "Antigravity", "codex": "Codex"}
 CONV_MAX = 60_000     # characters of conversation passed along in one go (the newest part wins)
 CONV_MSG = 8_000      # characters of one message
 DEBATE_MAX = 10       # rounds (one reply from each AI)
 ESFORCOS = ("low", "medium", "high", "xhigh", "max")
+ESFORCOS_CODEX = ("minimal", "low", "medium", "high", "xhigh", "max", "ultra")
+
+
+def esforco_ok(agente, e):
+    """e when that CLI takes it as an effort level, else "" (agy model ids carry their own)."""
+    return e if isinstance(e, str) and e in {"claude": ESFORCOS, "codex": ESFORCOS_CODEX}.get(agente, ()) else ""
 
 
 def mesmo_convidado(a, b):
@@ -2383,6 +3098,11 @@ PERM_PAR = {   # the chat's permission mode -> the same strictness on the other 
     ("claude", "agy"): {"bypassPermissions": "skip", "acceptEdits": "accept-edits", "auto": "auto", "plan": "plan"},
     ("agy", "claude"): {"skip": "bypassPermissions", "accept-edits": "acceptEdits", "auto": "auto", "plan": "plan",
                         "": "manual"},
+    ("claude", "codex"): {"bypassPermissions": "full", "acceptEdits": "workspace-write", "auto": "workspace-write",
+                          "plan": "read-only"},
+    ("agy", "codex"): {"skip": "full", "accept-edits": "workspace-write", "auto": "workspace-write", "plan": "read-only"},
+    ("codex", "claude"): {"full": "bypassPermissions", "workspace-write": "acceptEdits", "read-only": "plan"},
+    ("codex", "agy"): {"full": "skip", "workspace-write": "accept-edits", "read-only": "plan"},
 }
 
 
@@ -2390,7 +3110,7 @@ def perm_convidado(c, agente):
     if agente == c["agente"]:
         return c.get("perm", "")
     # modes without a match on the other CLI (ask before each action, don't ask) become plan only
-    return PERM_PAR[(c["agente"], agente)].get(c.get("perm", ""), "plan")
+    return PERM_PAR[(c["agente"], agente)].get(c.get("perm", ""), "read-only" if agente == "codex" else "plan")
 
 
 def convidar(cid, d):
@@ -2430,7 +3150,7 @@ def convidar(cid, d):
             if modo != "junto":
                 c["duo"] = False   # the duo partner was replaced by a one-off guest
         conv["modelo"] = str(d.get("modelo") or "")[:200]
-        conv["effort"] = d.get("effort") if agente == "claude" and d.get("effort") in ESFORCOS else ""
+        conv["effort"] = esforco_ok(agente, d.get("effort"))
         perm = perm_convidado(c, agente)
         if conv.get("perm") != perm:
             conv["permitidos"] = []
@@ -2462,6 +3182,8 @@ def esforco_resposta(chat, modelo):
             if m:
                 return m.group(1)
         return ""
+    if chat.get("agente") == "codex":
+        return esforco_ok("codex", chat.get("effort")) or (modelos_codex_padrao(modelo) if modelo else "")
     if chat.get("effort") in ESFORCOS:
         return chat["effort"]
     conta = conta_por_id(chat.get("conta", ""))
@@ -2510,7 +3232,7 @@ def config_convidado(cid, d):
             conv["modelo"] = str(d.get("modelo") or "")[:200]
             conv["nome"] = nomes_ias(c, conv)[1]
         if "effort" in d:
-            conv["effort"] = d["effort"] if conv["agente"] == "claude" and d["effort"] in ESFORCOS else ""
+            conv["effort"] = esforco_ok(conv["agente"], d["effort"])
         gravar_chat(c)
         return c
 
@@ -2543,7 +3265,7 @@ def assumir(cid, d):
             if "modelo" in d:
                 conv["modelo"] = str(d.get("modelo") or "")[:200]
             if "effort" in d:
-                conv["effort"] = d["effort"] if agente == "claude" and d.get("effort") in ESFORCOS else ""
+                conv["effort"] = esforco_ok(agente, d.get("effort"))
             c["convidado"] = conv
         conv = c.get("convidado")
         if not conv:
@@ -2677,6 +3399,8 @@ def status_conta(conta, forcar=False):
             j = json.loads(r.stdout or "{}")
             s = {"logado": bool(j.get("loggedIn")), "email": j.get("email", ""), "plano": j.get("subscriptionType", ""),
                  "expira": j.get("loginExpiresAt", "")}
+        elif conta["agente"] == "codex":
+            s = status_codex(conta)
         else:
             r = subprocess.run([AGY, "models"], env=env_conta(conta), capture_output=True, text=True, timeout=30,
                                cwd=str(HOME), stdin=subprocess.DEVNULL)
@@ -2691,7 +3415,7 @@ def status_conta(conta, forcar=False):
 
 def abrir_login(conta):
     env = env_conta(conta)
-    alvo = [CLAUDE, "auth", "login"] if conta["agente"] == "claude" else [AGY]
+    alvo = {"claude": [CLAUDE, "auth", "login"], "codex": [CODEX, "login"]}.get(conta["agente"], [AGY])
     if WIN:
         # a console window of its own that stays open when the sign in ends. One string: cmd.exe /s /k drops
         # the outer quotes and keeps the inner ones, which the \" of a list would break (a path with a space)
@@ -2707,6 +3431,214 @@ def abrir_login(conta):
             return
     extra = f"CLAUDE_CONFIG_DIR={shlex.quote(conta['dir'])} " if conta["agente"] == "claude" and conta.get("dir") else ""
     raise ValueError(f"no terminal emulator found, run this in a terminal: {extra}{shlex.join(alvo)}")
+
+
+# ---------------------------------------------------------------- Codex (OpenAI's CLI)
+# Codex keeps its login, sessions and settings in CODEX_HOME (~/.codex). Extra accounts get a CODEX_HOME of
+# their own, like the CLAUDE_CONFIG_DIR of extra Claude accounts.
+def codex_home(conta):
+    return Path(conta["dir"]) if conta and conta.get("dir") else Path(os.environ.get("CODEX_HOME") or HOME / ".codex")
+
+
+def _jwt(tok):
+    """The claims of a JWT, read without checking the signature: only to show the email and plan of the
+    login that Codex itself saved."""
+    try:
+        meio = tok.split(".")[1]
+        return json.loads(base64.urlsafe_b64decode(meio + "=" * (-len(meio) % 4)))
+    except Exception:
+        return {}
+
+
+def status_codex(conta):
+    if not shutil.which(CODEX) and not os.path.exists(CODEX):
+        return {"logado": False, "falta": True, "email": "", "plano": "",
+                "erro": "Codex is not installed. Install it with your package manager (Arch: openai-codex) "
+                        "or npm install -g @openai/codex"}
+    r = subprocess.run([CODEX, "login", "status"], env=env_conta(conta), capture_output=True, text=True,
+                       timeout=20, cwd=str(HOME), stdin=subprocess.DEVNULL)
+    saida = (r.stdout + r.stderr).strip()
+    s = {"logado": r.returncode == 0 and "logged in" in saida.lower() and "not logged" not in saida.lower(),
+         "email": "", "plano": "", "modo": saida.splitlines()[-1][:80] if saida else ""}
+    try:
+        a = json.loads((codex_home(conta) / "auth.json").read_text())
+        c = _jwt(((a.get("tokens") or {}).get("id_token")) or "")
+        s["email"] = c.get("email", "")
+        s["plano"] = (c.get("https://api.openai.com/auth") or {}).get("chatgpt_plan_type", "") or \
+            ("API key" if a.get("OPENAI_API_KEY") else "")
+    except (OSError, ValueError, AttributeError):
+        pass
+    return s
+
+
+_MODELOS_CODEX = {"t": 0, "v": []}
+
+
+def modelos_codex(conta=None, forcar=False):
+    """Codex's own model catalog (codex debug models, read offline): the listed models in its order, with the
+    effort levels each one takes and its default."""
+    m = _MODELOS_CODEX
+    if m["v"] and not forcar and time.time() - m["t"] < 3600:
+        return m["v"]
+    try:
+        r = subprocess.run([CODEX, "debug", "models"], env=env_conta(conta), capture_output=True, text=True,
+                           timeout=30, cwd=str(HOME), stdin=subprocess.DEVNULL)
+        ms = json.loads(r.stdout or "{}").get("models") or []
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return m["v"]
+    lista = []
+    for x in sorted(ms, key=lambda x: x.get("priority") or 999):
+        if x.get("visibility") != "list" or not x.get("slug"):
+            continue
+        lista.append({"id": x["slug"], "nome": x.get("display_name") or x["slug"],
+                      "esforcos": [e.get("effort") for e in x.get("supported_reasoning_levels") or [] if e.get("effort")],
+                      "padrao": x.get("default_reasoning_level") or ""})
+    if lista:
+        m.update(t=time.time(), v=lista)
+    return m["v"]
+
+
+def modelos_codex_padrao(modelo):
+    return next((x["padrao"] for x in _MODELOS_CODEX["v"] if x["id"] == modelo), "")
+
+
+def modelo_codex_config(conta):
+    """The model Codex uses when the chat picks none: config.toml's model, else the first listed one."""
+    try:
+        for l in (codex_home(conta) / "config.toml").read_text().splitlines():
+            m = re.match(r'\s*model\s*=\s*"([^"]+)"', l)
+            if m:
+                return m.group(1)
+            if l.strip().startswith("["):
+                break
+    except OSError:
+        pass
+    v = _MODELOS_CODEX["v"]
+    return v[0]["id"] if v else ""
+
+
+def app_server_codex(conta, metodos, timeout=25):
+    """Asks `codex app-server` (JSON-RPC over stdio, the same channel the Codex TUI uses) a few read-only
+    questions, e.g. the ChatGPT plan's usage limits. Opens no turn and spends nothing."""
+    p = subprocess.Popen([CODEX, "app-server"], env=env_conta(conta), cwd=str(HOME), stdin=subprocess.PIPE,
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+    res = {}
+    fim = time.time() + timeout
+    temporizador = threading.Timer(timeout, lambda: mata_arvore(p, forte=True))
+    temporizador.daemon = True
+    temporizador.start()
+    try:
+        def envia(o):
+            p.stdin.write((json.dumps(o) + "\n").encode())
+            p.stdin.flush()
+        envia({"id": 0, "method": "initialize",
+               "params": {"clientInfo": {"name": "agents_web", "title": "Agents Web", "version": VERSAO}}})
+        for linha in p.stdout:
+            try:
+                d = json.loads(linha)
+            except ValueError:
+                continue
+            if not isinstance(d, dict) or "method" in d:
+                continue   # a notification or a request of the server, not an answer to ours
+            if d.get("id") == 0:
+                envia({"method": "initialized"})
+                for i, (met, par) in enumerate(metodos, 1):
+                    envia({"id": i, "method": met, **({"params": par} if par is not None else {})})
+            elif isinstance(d.get("id"), int) and 1 <= d["id"] <= len(metodos):
+                res[metodos[d["id"] - 1][0]] = d.get("result") if "result" in d else {"erro": (d.get("error") or {}).get("message", "")}
+                if len(res) == len(metodos):
+                    break
+            if time.time() > fim:
+                break
+    except (OSError, ValueError):
+        pass
+    finally:
+        temporizador.cancel()
+        mata_arvore(p, forte=True)
+        try:
+            p.wait(5)
+        except subprocess.TimeoutExpired:
+            pass
+        for f in (p.stdin, p.stdout):
+            try:
+                f.close()
+            except OSError:
+                pass
+    return res
+
+
+def limites_codex(conta):
+    st = status_codex(conta)
+    if not st.get("logado"):
+        return {"erro": "not signed in" if not st.get("falta") else st.get("erro", ""), "logado": False}
+    r = app_server_codex(conta, [("account/rateLimits/read", {}), ("account/read", {})])
+    rl = r.get("account/rateLimits/read") or {}
+    if rl.get("erro") or not rl:
+        return {"erro": rl.get("erro") or "Codex did not answer", "email": st.get("email"), "plano": st.get("plano")}
+    snaps = dict(rl.get("rateLimitsByLimitId") or {}) or {"codex": rl.get("rateLimits") or {}}
+    janelas = []
+    for lid, sn in snaps.items():
+        nome = sn.get("limitName") or ("" if lid == "codex" else lid)
+        for qual in ("primary", "secondary"):
+            w = sn.get(qual)
+            if not w:
+                continue
+            mins = w.get("windowDurationMins") or 0
+            jan = ("5 hours" if mins == 300 else "Weekly" if mins == 10080 else
+                   f"{mins // 60} h" if mins and mins % 60 == 0 else f"{mins} min" if mins else qual)
+            janelas.append({"nome": (nome + " · " if nome else "") + jan, "usado": w.get("usedPercent"),
+                            "reinicia": w.get("resetsAt"), "minutos": mins})
+    ac = (r.get("account/read") or {}).get("account") or {}
+    return {"janelas": janelas, "permitido": rl.get("ordinaryUsageAllowed"),
+            "plano": (rl.get("rateLimits") or {}).get("planType") or ac.get("planType") or st.get("plano"),
+            "email": ac.get("email") or st.get("email"), "creditos": (rl.get("rateLimits") or {}).get("credits")}
+
+
+LOGIN_DISP = {}   # account id -> the running `codex login --device-auth`, with the link and code it printed
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def login_dispositivo(conta):
+    """Sign in to Codex from any device: `codex login --device-auth` prints a link and a one-time code; the page
+    shows them, you approve on the OpenAI site, and the CLI saves the login by itself."""
+    velho = LOGIN_DISP.pop(conta["id"], None)
+    if velho and velho["proc"].poll() is None:
+        mata_arvore(velho["proc"], forte=True)
+    p = subprocess.Popen([CODEX, "login", "--device-auth"], env=env_conta(conta), cwd=str(HOME),
+                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         start_new_session=True)
+    info = {"proc": p, "url": "", "codigo": "", "saida": "", "t": time.time()}
+    pronto = threading.Event()
+
+    def le():
+        for b in p.stdout:
+            l = ANSI_RE.sub("", b.decode(errors="replace"))
+            info["saida"] = (info["saida"] + l)[-4000:]
+            m = re.search(r"https://\S+", l)
+            if m and not info["url"]:
+                info["url"] = m.group(0).rstrip(".,)")
+            m = re.search(r"\b([A-Z0-9]{4}-[A-Z0-9]{4,6})\b", l)
+            if m and not info["codigo"]:
+                info["codigo"] = m.group(1)
+            if info["url"] and info["codigo"]:
+                pronto.set()
+        pronto.set()
+        try:
+            p.wait(60)   # reap it, or every finished sign in leaves a zombie behind
+        except subprocess.TimeoutExpired:
+            pass
+        _status_contas.pop(conta["id"], None)
+    threading.Thread(target=le, daemon=True).start()
+    t = threading.Timer(15 * 60, lambda: p.poll() is None and mata_arvore(p, forte=True))
+    t.daemon = True
+    t.start()
+    pronto.wait(20)
+    LOGIN_DISP[conta["id"]] = info
+    if not info["codigo"]:
+        if p.poll() is None:
+            mata_arvore(p, forte=True)
+        raise ValueError("Codex did not show a sign in code: " + (info["saida"].strip()[-400:] or "no output"))
+    return {"url": info["url"], "codigo": info["codigo"]}
 
 
 # terminal emulators tried for sign in, in order ($TERMINAL first): flags that run a command, and
@@ -2943,7 +3875,8 @@ def tokens_web(conta):
             itens.append((m.get("modelo") or c.get("modelo") or "default", dia, u.get("entrada") or 0,
                           (u.get("saida") or 0) + (u.get("pensamento") or 0), u.get("cache_l") or 0, u.get("cache_e") or 0))
     out = _agrega(itens)
-    out["fonte"] = "Chats run from this interface (agy keeps no readable token log)"
+    out["fonte"] = ("Chats run from this interface" if conta["agente"] == "codex" else
+                    "Chats run from this interface (agy keeps no readable token log)")
     return out
 
 
@@ -2955,6 +3888,8 @@ def uso_geral(forcar=""):
             for c in CFG["contas"]:
                 if c["agente"] == "claude":
                     tarefas[c["id"]] = ex.submit(_em_cache, "lim:" + c["id"], 90, forcar in ("1", c["id"]), lambda c=c: limites_claude(c))
+                elif c["agente"] == "codex":
+                    tarefas[c["id"]] = ex.submit(_em_cache, "cdx:" + c["id"], 120, forcar in ("1", c["id"]), lambda c=c: limites_codex(c))
                 else:
                     tarefas[c["id"]] = ex.submit(_em_cache, "agy:" + c["id"], 120, forcar in ("1", c["id"]), lambda c=c: cota_agy(c))
             tok = {}
@@ -4312,6 +5247,12 @@ class H(http.server.BaseHTTPRequestHandler):
                 if d.get("atualizar") in ("auto", "avisar", "nao"):
                     CFG["padrao"]["atualizar"] = d["atualizar"]
                     ATUALIZA["erro"] = ""
+                if "compactar" in d:
+                    v = d["compactar"]
+                    CFG["padrao"]["compactar"] = int(v) if str(v).isdigit() and 100_000 <= int(v) <= 1_000_000 else ""
+                for k in ("perm_claude", "perm_agy", "perm_codex"):
+                    if isinstance(d.get(k), str) and len(d[k]) < 40:
+                        CFG["padrao"][k] = d[k]
                 salvar_json(CFG_FILE, CFG)
             if d.get("memoria_unica"):
                 threading.Thread(target=unir_memorias, daemon=True).start()
@@ -4353,6 +5294,10 @@ class H(http.server.BaseHTTPRequestHandler):
                 d = self.corpo_json()
                 if not (d.get("texto") or "").strip() and not d.get("anexos"):
                     raise ValueError("empty message")
+                if not d.get("anexos"):
+                    r = tratar_comando(cid, d.get("texto", ""))
+                    if r is not None:
+                        return self.resp(200, r)
                 with trava:
                     ex = EXECS.get(cid)
                     if ex and not ex.acabou:
@@ -4363,6 +5308,21 @@ class H(http.server.BaseHTTPRequestHandler):
                         return self.resp(200, {"ok": True, "fila": len(c["fila"])})
                 enviar(cid, d.get("texto", ""), d.get("anexos"))
                 return self.resp(200, {"ok": True})
+            if acao == "loop":
+                d = self.corpo_json()
+                if d.get("parar"):
+                    return self.resp(200, {"ok": para_loop(cid, "stopped from the page")})
+                if d.get("agora"):
+                    with trava:
+                        c = ler_chat(cid)
+                        if not c.get("loop"):
+                            raise ValueError("no loop is running in this chat")
+                        c["loop"]["proximo"] = time.time()
+                        gravar_chat(c)
+                        LOOPS[cid] = c["loop"]["proximo"]
+                    threading.Thread(target=disparar_loop, args=(cid,), daemon=True).start()
+                    return self.resp(200, {"ok": True})
+                raise ValueError("nothing to do")
             if acao == "convidar":
                 ex = convidar(cid, self.corpo_json())
                 return self.resp(200, {"ok": True, "rodando": bool(ex)})
@@ -4404,11 +5364,11 @@ class H(http.server.BaseHTTPRequestHandler):
                 with trava:
                     c = ler_chat(cid)
                     ag = d.get("agente")
-                    if ag in ("claude", "agy") and ag != c["agente"] and not c.get("sessao") and not c["mensagens"]:
+                    if ag in AGENTES and ag != c["agente"] and not c.get("sessao") and not c["mensagens"]:
                         c["agente"] = ag
                         c["conta"] = next(x["id"] for x in CFG["contas"] if x["agente"] == ag)
                         c["modelo"], c["effort"] = "", ""
-                        c["perm"] = CFG["padrao"]["perm_claude"] if ag == "claude" else CFG["padrao"]["perm_agy"]
+                        c["perm"] = perm_padrao(ag)
                     for k in ("titulo", "modelo", "perm", "effort"):
                         if k in d:
                             c[k] = str(d[k])[:200]
@@ -4491,23 +5451,28 @@ class H(http.server.BaseHTTPRequestHandler):
                 t.join(40)
             return self.resp(200, res)
         if partes == ["contas", "login"] and metodo == "POST":
-            if not self.local:
-                raise ValueError("sign in opens a window on the PC, do it from the PC")
-            c = conta_por_id(self.corpo_json().get("id"))
+            d = self.corpo_json()
+            c = conta_por_id(d.get("id"))
             if not c:
                 raise ValueError("account not found")
+            if c["agente"] == "codex" and d.get("dispositivo"):
+                # a link and a code shown in the page: works from the phone too
+                _status_contas.pop(c["id"], None)
+                return self.resp(200, login_dispositivo(c))
+            if not self.local:
+                raise ValueError("sign in opens a window on the PC, do it from the PC")
             _status_contas.pop(c["id"], None)
             abrir_login(c)
             return self.resp(200, {"ok": True})
         if partes == ["contas", "nova"] and metodo == "POST":
             d = self.corpo_json()
-            if d.get("agente") != "claude":
-                raise ValueError("only Claude accounts can be added (agy uses a single Google account)")
+            if d.get("agente") not in ("claude", "codex"):
+                raise ValueError("only Claude and Codex accounts can be added (agy uses a single Google account)")
             cid = re.sub(r"[^a-z0-9]", "", (d.get("nome") or "").lower())[:20] or secrets.token_hex(3)
             if conta_por_id(cid):
                 cid += secrets.token_hex(2)
             with trava:
-                CFG["contas"].append({"id": cid, "agente": "claude", "nome": d.get("nome") or cid,
+                CFG["contas"].append({"id": cid, "agente": d["agente"], "nome": d.get("nome") or cid,
                                       "dir": str(CFG_DIR / "contas" / cid)})
                 salvar_json(CFG_FILE, CFG)
             return self.resp(200, {"ok": True, "id": cid})
@@ -4518,7 +5483,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 raise ValueError("account not found")
             with trava:
                 if d.get("remover"):
-                    if c["id"] in ("claude1", "google"):
+                    if c["id"] in ("claude1", "google", "openai"):
                         raise ValueError("this is the CLI default account and cannot be removed")
                     CFG["contas"].remove(c)
                 elif d.get("nome"):
@@ -4556,10 +5521,20 @@ class H(http.server.BaseHTTPRequestHandler):
             if not c:
                 raise ValueError("account not found")
             return self.resp(200, importar_cli(c, d.get("id", "")))
+        if partes == ["comandos"]:
+            c = ler_chat(self.q.get("chat", [""])[0]) if self.q.get("chat", [""])[0] else None
+            ag = c["agente"] if c else self.q.get("agente", ["claude"])[0]
+            if ag not in AGENTES:
+                raise ValueError("unknown AI")
+            conta = conta_por_id(c["conta"]) if c else next((x for x in CFG["contas"] if x["agente"] == ag), None)
+            return self.resp(200, comandos(ag, conta))
         if partes == ["modelos"]:
             if self.q.get("agente", [""])[0] == "agy":
                 c = next(c for c in CFG["contas"] if c["agente"] == "agy")
                 return self.resp(200, status_conta(c).get("modelos", []))
+            if self.q.get("agente", [""])[0] == "codex":
+                c = next(c for c in CFG["contas"] if c["agente"] == "codex")
+                return self.resp(200, modelos_codex(c))
             return self.resp(200, [{"id": "", "nome": "Account default"}, {"id": "opus", "nome": "Opus (alias)"},
                                    {"id": "sonnet", "nome": "Sonnet (alias)"}, {"id": "haiku", "nome": "Haiku (alias)"},
                                    {"id": "claude-fable-5-2", "nome": "Fable 5.2"}, {"id": "claude-opus-5-5", "nome": "Opus 5.5"},
@@ -4627,6 +5602,7 @@ if __name__ == "__main__":
     threading.Thread(target=limpar_vazios, daemon=True).start()
     threading.Thread(target=unir_memorias, daemon=True).start()
     threading.Thread(target=vigia_atualizacoes, daemon=True).start()
+    threading.Thread(target=vigia_loops, daemon=True).start()
     srv = Servidor(("0.0.0.0", PORTA), H)
     print(f"Agents Web {VERSAO} on http://127.0.0.1:{PORTA}", flush=True)
     srv.serve_forever()
