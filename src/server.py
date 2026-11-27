@@ -5,7 +5,7 @@
 # https://github.com/gabrielmf1998/Agents-Web (MIT license)
 import json, os, sys, time, threading, subprocess, signal, secrets, re, ipaddress, errno
 import shutil, uuid, urllib.parse, http.server, socketserver, html, mimetypes, platform
-import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64
+import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip
 from pathlib import Path
 
 VERSAO = "2.4.0"
@@ -459,6 +459,7 @@ PREV = DATA / "previews"
 PREV.mkdir(exist_ok=True)
 PREV_REAL = Path(os.path.realpath(PREV))
 HOME_REAL = Path(os.path.realpath(HOME))
+IMG_CODEX = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 EXT_MIDIA = {".png": "img", ".jpg": "img", ".jpeg": "img", ".gif": "img", ".webp": "img", ".avif": "img",
              ".bmp": "img", ".svg": "img", ".ico": "img", ".mp4": "video", ".webm": "video", ".mkv": "video",
              ".mov": "video", ".m4v": "video", ".ogv": "video", ".mp3": "audio", ".ogg": "audio", ".oga": "audio",
@@ -1237,8 +1238,14 @@ class Execucao:
                 cmd += ["-c", f'sandbox_mode="{c["perm"]}"', "-c", 'approval_policy="never"']
             else:
                 cmd += ["--dangerously-bypass-approvals-and-sandbox"]
+            # pictures go in as real images (--image=, the = form so the list does not swallow the "-" prompt
+            # argument). The prompt still names their paths, like any other attachment
+            imgs = [f"--image={a['caminho']}" for a in self.anexos or []
+                    if a.get("tipo") in IMG_CODEX and a.get("tam", 0) <= 20 << 20 and os.path.isfile(a["caminho"])]
             if c.get("sessao"):
-                cmd += ["resume", c["sessao"]]
+                cmd += ["resume", *imgs, c["sessao"]]
+            else:
+                cmd += imgs
             return cmd + ["-"], "stdin"
         cmd = [AGY, "--output-format", "stream-json"]
         if c.get("modelo"):
@@ -4918,11 +4925,19 @@ class H(http.server.BaseHTTPRequestHandler):
     # -- helpers
     def resp(self, codigo, corpo, tipo="application/json; charset=utf-8", extra=None):
         if isinstance(corpo, (dict, list)):
-            corpo = json.dumps(corpo, ensure_ascii=False).encode()
+            corpo = json.dumps(corpo, ensure_ascii=False, separators=(",", ":")).encode()
         elif isinstance(corpo, str):
             corpo = corpo.encode()
+        comprime = len(corpo) > 2048 and tipo.startswith(("application/json", "text/html")) and \
+            "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        if comprime:
+            # a big chat is mostly tool output: about 3.5 times smaller on the wire, which a phone feels
+            corpo = gzip.compress(corpo, 5)
         self.send_response(codigo)
         self.send_header("Content-Type", tipo)
+        if comprime:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(corpo)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Frame-Options", "DENY")
@@ -5282,7 +5297,11 @@ class H(http.server.BaseHTTPRequestHandler):
                 c["rodando"] = bool(ex and not ex.acabou)
                 c["vivo"] = ex.msg.get("convidado") if c["rodando"] else None
                 c["totais"] = totais(c)
-                return self.resp(200, c)
+                return self.resp(200, chat_leve(c) if self.q.get("leve", [""])[0] == "1" else c)
+            if acao == "ferramenta" and metodo == "GET":
+                i = self.q.get("m", ["-1"])[0]
+                return self.resp(200, ferramenta_inteira(ler_chat(cid), int(i) if i.lstrip("-").isdigit() else -1,
+                                                         self.q.get("id", [""])[0]))
             if acao == "eventos":
                 ex = EXECS.get(cid)
                 if not ex:
@@ -5555,6 +5574,13 @@ class H(http.server.BaseHTTPRequestHandler):
                     raise ValueError("device not found")
                 salvar_json(CFG_FILE, CFG)
             return self.resp(200, {"ok": True})
+        if partes == ["arquivos"]:
+            # GET /api/arquivos?chat=<id>&q=<text>: files of the chat's working folder for @ mentions
+            cid = self.q.get("chat", [""])[0]
+            base = (ler_chat(cid).get("cwd") if cid else CFG["padrao"].get("cwd")) or str(HOME)
+            if not os.path.isdir(base):
+                return self.resp(200, {"base": base, "itens": []})
+            return self.resp(200, {"base": base, "itens": busca_arquivos(base, self.q.get("q", [""])[0][:200])})
         if partes == ["pastas"]:
             base = Path(os.path.expanduser(self.q.get("de", [str(HOME)])[0]))
             if not base.is_dir():
@@ -5562,6 +5588,122 @@ class H(http.server.BaseHTTPRequestHandler):
             subs = sorted([x.name for x in base.iterdir() if x.is_dir() and not x.name.startswith(".")])[:300]
             return self.resp(200, {"base": str(base), "pai": str(base.parent), "subs": subs})
         return self.resp(404, {"erro": "route not found"})
+
+
+# ---------------------------------------------------------------- light chats for the page
+# Tool inputs and outputs are most of a long chat (95% of the biggest one here), yet the page shows them only
+# when a tool card is opened. ?leve=1 cuts each long one; the card asks for the whole call when opened.
+LEVE_SAIDA, LEVE_ENTRADA = 600, 1200
+
+
+def _corta_entrada(v):
+    try:
+        j = json.loads(v)
+    except ValueError:
+        return v[:LEVE_ENTRADA]
+    if not isinstance(j, dict):
+        return v[:LEVE_ENTRADA]
+    # keep it valid JSON, so the card still finds the command or path to show in its summary line
+    j = {k: (x[:LEVE_ENTRADA // 3] + " …" if isinstance(x, str) and len(x) > LEVE_ENTRADA // 3 else x)
+         for k, x in j.items()}
+    r = json.dumps(j, ensure_ascii=False)
+    return r if len(r) < len(v) and len(r) <= LEVE_ENTRADA * 3 else v[:LEVE_ENTRADA]
+
+
+def chat_leve(c):
+    for m in c.get("mensagens") or []:
+        fs = m.get("ferramentas")
+        if not fs:
+            continue
+        novos = []
+        for f in fs:
+            g = f
+            if isinstance(f.get("saida"), str) and len(f["saida"]) > LEVE_SAIDA:
+                g = {**g, "saida": f["saida"][:LEVE_SAIDA], "cortado": True}
+            if isinstance(f.get("entrada"), str) and len(f["entrada"]) > LEVE_ENTRADA:
+                g = {**g, "entrada": _corta_entrada(f["entrada"]), "cortado": True}
+            novos.append(g)
+        m["ferramentas"] = novos
+    return c
+
+
+def ferramenta_inteira(c, i, fid):
+    """One tool call in full: by message index and id, or by id alone when the index moved"""
+    ms = c.get("mensagens") or []
+    cands = ([ms[i]] if 0 <= i < len(ms) else []) + ms
+    for m in cands:
+        for f in m.get("ferramentas") or []:
+            if f.get("id") == fid:
+                return {"id": fid, "entrada": f.get("entrada") or "", "saida": f.get("saida") or ""}
+    raise KeyError("tool call not found")
+
+
+# ---------------------------------------------------------------- @ file mentions
+# Typing @ in the message box lists files of the chat's working folder, like the CLIs do. In a git repo the
+# list is `git ls-files` (tracked and untracked, .gitignore respected); elsewhere a capped walk that skips
+# hidden folders and the usual heavy ones. Cached a few seconds per folder.
+PULA_DIRS = {"node_modules", "__pycache__", "venv", ".venv", "target", "build", "dist", "out", ".git",
+             "site-packages", "vendor", ".cache", "Steam", "steamapps", "snap", ".local", ".var"}
+_ARQS = {}
+
+
+def arquivos_da_pasta(base, limite=20000):
+    agora = time.time()
+    c = _ARQS.get(base)
+    if c and agora - c[0] < 15:
+        return c[1]
+    lista = []
+    try:
+        r = subprocess.run(["git", "-C", base, "ls-files", "-co", "--exclude-standard", "-z"], capture_output=True,
+                           timeout=4, stdin=subprocess.DEVNULL)
+        if r.returncode == 0 and r.stdout:
+            lista = [x for x in r.stdout.decode(errors="replace").split("\0") if x][:limite]
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    if not lista:
+        fundo = 4 if Path(base) == HOME else 8
+        raiz = base.rstrip(os.sep) + os.sep
+        fim = agora + 2.5
+        for d, subs, nomes in os.walk(base):
+            nivel = d[len(raiz):].count(os.sep) + 1 if d != base else 0
+            subs[:] = sorted(s for s in subs if not s.startswith(".") and s not in PULA_DIRS)[:200] \
+                if nivel < fundo else []
+            rel = d[len(raiz):] if d != base else ""
+            lista += [os.path.join(rel, n) for n in sorted(nomes) if not n.startswith(".")][:500]
+            if len(lista) >= limite or time.time() > fim:
+                break
+        lista = lista[:limite]
+    _ARQS[base] = (agora, lista)
+    if len(_ARQS) > 20:
+        _ARQS.pop(next(iter(_ARQS)))
+    return lista
+
+
+def busca_arquivos(base, q, n=40):
+    """Best matches first: the file name starts with the query, then contains it, then the path contains it,
+    then the letters in order (src/sv matches src/server.py). Short paths win ties."""
+    lista = arquivos_da_pasta(base)
+    q = q.strip().lower()
+    if not q:
+        return sorted(lista, key=lambda p: (p.count("/"), len(p)))[:n]
+    padrao = re.compile(".*?".join(map(re.escape, q)))
+    pontos = []
+    for p in lista:
+        pl = p.lower()
+        nome = pl.rsplit("/", 1)[-1]
+        if nome.startswith(q):
+            s = 0
+        elif q in nome:
+            s = 1
+        elif q in pl:
+            s = 2
+        elif padrao.search(pl):
+            s = 3
+        else:
+            continue
+        pontos.append((s, p.count("/"), len(p), p))
+    pontos.sort()
+    return [x[3] for x in pontos[:n]]
 
 
 def encerrar(*_):

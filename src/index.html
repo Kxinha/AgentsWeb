@@ -731,7 +731,8 @@ details.gf.solo>.ferrs details.tool{background:var(--p1)}
 #pmenu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:15;background:var(--p2);border:1px solid var(--bd2);border-radius:14px;box-shadow:0 18px 50px var(--sh);padding:5px;animation:surge .16s ease-out;display:flex;flex-direction:column;max-height:min(360px,52vh)}
 #pmenu .pl{overflow:auto;display:flex;flex-direction:column;gap:1px}
 #pmenu .pc{display:flex;align-items:center;gap:8px;padding:6px 9px 7px;color:var(--mu);font-size:11.5px}
-#pmenu .pc .lbl{flex:1}
+#pmenu .pc .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pmenu .pasta-arq{text-transform:none;letter-spacing:0;font-family:var(--mono);font-weight:400;margin-left:4px;opacity:.85}
 #pmenu .pi{display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border-radius:9px;cursor:pointer;min-width:0;text-align:left;border:0;background:none;color:var(--tx);font:inherit;width:100%}
 #pmenu .pi svg{margin-top:2px;color:var(--acs)}
 #pmenu .pi>div{min-width:0;flex:1}
@@ -915,6 +916,8 @@ const LS={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,
  addEventListener("resize",()=>{atual=poe(+LS.get("ag.lado",PAD)||PAD)});
 })();
 function toast(s,ms=2800){document.querySelectorAll(".toast").forEach(t=>t.remove());const t=el("div",{class:"toast"},s);document.body.append(t);setTimeout(()=>t.remove(),ms)}
+/* the page asks for a light chat (long tool inputs and outputs cut) and gets one whole tool call when its card opens */
+const pegaChat=id=>api("/api/chats/"+id+"?leve=1");
 async function api(cam,corpo){const o={headers:{"X-Token":TOKEN}};if(corpo!==undefined){o.method="POST";o.headers["Content-Type"]="application/json";o.body=JSON.stringify(corpo)}const r=await fetch(cam,o);const j=await r.json().catch(()=>({erro:"Invalid response"}));if(!r.ok){if(j.sumiu)setTimeout(()=>chatSumiu(j.sumiu));throw new Error(j.erro||r.status)}return j}
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 const plural=(n,s)=>`${n} ${s}${n===1?"":"s"}`;
@@ -1589,7 +1592,7 @@ async function chatSumiu(id){
  if(naTela&&!CHAT){const o=EST.chats.find(c=>c.id!==id);if(o)abrir(o.id);else desenharMsgs()}
 }
 async function abrir(id,manterLado,origem){
- let novo;try{novo=await api("/api/chats/"+id)}catch(e){toast(cap(e.message));return}
+ let novo;try{novo=await pegaChat(id)}catch(e){toast(cap(e.message));return}
  const antes=CHAT&&CHAT.id;   // the chat being left, once the new one is surely there
  if(antes&&antes!==id&&vazioDescartavel(CHAT))descartaVazio(CHAT);
  if(ES){ES.close();ES=null}pararSpin();VIVO=null;
@@ -1644,7 +1647,7 @@ function desenharCab(){
   so.innerHTML=ic("troca",14)+"Keep only";so.onclick=()=>ficarSo({},gn);C.append(so);
   const sai=el("button",{class:"chip-sel btnc",title:`Take ${gn} out of this chat, ${CURTO[c.agente]} goes on alone`});sai.innerHTML=ic("x",14)+"Remove";sai.onclick=()=>sairDuo();C.append(sai)}
  C.scrollLeft=0;requestAnimationFrame(bordasChips);
- $("#dica").textContent=(c.sessao?`Session ${c.sessao.slice(0,8)} · `:"New session · ")+"/ for commands · Enter to send, Shift+Enter for a new line, drop or paste files";
+ $("#dica").textContent=(c.sessao?`Session ${c.sessao.slice(0,8)} · `:"New session · ")+"/ for commands · @ for files · ↑ for past messages · Enter to send, Shift+Enter for a new line, drop or paste files";
  $("#txt").placeholder=g?`Message ${CURTO[c.agente]} and ${g.nome||CURTO[g.agente]}…`:c.agente==="claude"?"Message Claude…":c.agente==="codex"?"Ask Codex…":"Ask Antigravity…";
  carregaCmds(c);
  if(g)$("#dica").textContent=`Both answer: ${CURTO[c.agente]} first, then ${g.nome||CURTO[g.agente]} builds on it · `+$("#dica").textContent;
@@ -1730,7 +1733,7 @@ function bannerLoop(F,corre){
  const ag=el("button",{class:"btn sm",title:"Send the loop prompt now instead of waiting"},"Run now");ag.disabled=corre;
  ag.onclick=async()=>{ag.disabled=true;try{await api(`/api/chats/${CHAT.id}/loop`,{agora:true});toast("Running the loop now");setTimeout(()=>CHAT&&abrir(CHAT.id,true),900)}catch(e){toast(cap(e.message));ag.disabled=false}};
  const st=el("button",{class:"btn sm",title:"End the loop. The chat stays as it is"},"Stop loop");
- st.onclick=async()=>{st.disabled=true;try{await api(`/api/chats/${CHAT.id}/loop`,{parar:true});CHAT=await api("/api/chats/"+CHAT.id);desenharFila();carregarEstado();toast("Loop stopped")}catch(e){toast(cap(e.message));st.disabled=false}};
+ st.onclick=async()=>{st.disabled=true;try{await api(`/api/chats/${CHAT.id}/loop`,{parar:true});CHAT=await pegaChat(CHAT.id);desenharFila();carregarEstado();toast("Loop stopped")}catch(e){toast(cap(e.message));st.disabled=false}};
  w.append(ag,st);F.append(w);
 }
 setInterval(()=>{if(CHAT&&CHAT.loop&&document.visibilityState==="visible")desenharFila()},30000);
@@ -1779,7 +1782,7 @@ async function reenviarMsg(i,texto){
  const depois=CHAT.mensagens.length-i-1;
  if(depois>1&&!confirm(`This replaces the ${depois} messages after it in this chat. The original conversation stays in Claude Code. Continue?`))return;
  try{await api(`/api/chats/${CHAT.id}/reenviar`,{indice:i,texto})}catch(e){toast(cap(e.message));return}
- CHAT=await api("/api/chats/"+CHAT.id);desenharMsgs();rodando(true);escutar(0);rolar(true);carregarEstado();
+ CHAT=await pegaChat(CHAT.id);desenharMsgs();rodando(true);escutar(0);rolar(true);carregarEstado();
 }
 function editarMsg(b,m,i){
  if(ocupado()){toast("Stop the current reply first");return}
@@ -1826,7 +1829,9 @@ function grupoFerrs(fs,aberto,vivo){
   s.innerHTML=h+`<span class="gfe"></span><svg class="i chev" viewBox="0 0 24 24"><path d="${P.chev}"/></svg>`;
   d.classList.toggle("solo",!!vivo&&g.fs.length<3)}};
  s.addEventListener("click",()=>{g.mexeu=true});
- for(const f of fs)L.append(blocoFerr(f));
+ /* a closed group of past calls fills its list the first time it opens */
+ if(aberto||vivo)for(const f of fs)L.append(blocoFerr(f));
+ else d.addEventListener("toggle",()=>{if(d.open&&!L.childElementCount)for(const f of g.fs)L.append(blocoFerr(f))});
  g.pinta();return g;
 }
 function zoom(src,nome){
@@ -1844,9 +1849,18 @@ function blocoFerr(f,novo){
  const d=el("details",{class:"tool"+(novo?" novo":"")});d.dataset.id=f.id;
  const resumo=(()=>{try{const j=JSON.parse(f.entrada);if(j.questions&&j.questions[0])return j.questions[0].question;if(typeof j.plan==="string")return(j.plan.match(/^#+\s*(.+)$/m)||[,"Plan"])[1];return j.command||j.CommandLine||j.file_path||j.Path||j.path||j.url||j.Url||j.pattern||j.query||j.description||j.prompt||f.entrada}catch{return f.entrada}})();
  const s=el("summary",{});s.innerHTML=`<span class="tic">${ic(iconeFerr(f.nome),14)}</span><span class="tnome">${esc(f.nome)}</span><span class="tres">${esc(String(resumo).replace(/\s+/g," ").slice(0,160))}</span><span class="pst">${pill(f)}</span>`;
- const corpo=el("div",{class:"tbody"},el("div",{class:"lbl"},"Input"),el("pre",{},f.entrada),el("div",{class:"lbl"},"Output"),el("pre",{class:"saida"},f.saida||(f.fim?"(no output)":"Waiting for output…")));
- if(f.patch){corpo.prepend(blocoPatch(f.patch));s.querySelector(".tres").insertAdjacentHTML("afterend",statPatch(f.patch))}
- d.append(s,corpo);return d;
+ if(f.patch)s.querySelector(".tres").insertAdjacentHTML("afterend",statPatch(f.patch));
+ const corpo=()=>{const c=el("div",{class:"tbody"},el("div",{class:"lbl"},"Input"),el("pre",{},f.entrada),el("div",{class:"lbl"},"Output"),el("pre",{class:"saida"},f.saida||(f.fim?"(no output)":"Waiting for output…")));
+  if(f.patch)c.prepend(blocoPatch(f.patch));return c};
+ /* a past tool call builds its input and output only when opened: a long chat has thousands of them */
+ if(novo)d.append(s,corpo());
+ else{d.append(s);d.addEventListener("toggle",()=>{if(!d.open||d.querySelector(".tbody"))return;const c=corpo();d.append(c);
+  if(!f.cortado||!CHAT)return;const nota=el("div",{class:"lbl"},"Loading the whole call…");c.append(nota);
+  const cid=CHAT.id,mi=f._m??-1;
+  api(`/api/chats/${cid}/ferramenta?m=${mi}&id=${encodeURIComponent(f.id||"")}`).then(r=>{f.entrada=r.entrada;f.saida=r.saida;delete f.cortado;
+   const ps=c.querySelectorAll(":scope>pre");if(ps[0])ps[0].textContent=r.entrada;if(ps[1])ps[1].textContent=r.saida||"(no output)";nota.remove()})
+  .catch(()=>{nota.textContent="Only the start is shown, the whole call could not be loaded"})})}
+ return d;
 }
 function metaMsg(m,texto){
  const u=m.uso||{},c=m.contexto||{},d=el("div",{class:"meta"});
@@ -2018,7 +2032,7 @@ function blocoAssist(m,i){
  else if(g&&!m.duo&&!m.anfitriao)h.append(el("span",{class:"auto",title:"Called into this chat with Call another AI"},"guest"));
  b.append(h);
  if(m.pensamento){const p=el("details",{class:"pens"});const s=el("summary",{});s.innerHTML=ic("brain",14)+"Thinking";p.append(s,el("div",{class:"ptxt"},m.pensamento));b.append(p)}
- if(m.ferramentas&&m.ferramentas.length){if(m.ferramentas.length>=3)b.append(grupoFerrs(m.ferramentas,false).d);else{const f=el("div",{class:"ferrs"});for(const x of m.ferramentas)f.append(blocoFerr(x));b.append(f)}}
+ if(m.ferramentas&&m.ferramentas.length){for(const x of m.ferramentas)x._m=i;if(m.ferramentas.length>=3)b.append(grupoFerrs(m.ferramentas,false).d);else{const f=el("div",{class:"ferrs"});for(const x of m.ferramentas)f.append(blocoFerr(x));b.append(f)}}
  if(m.pedidos&&m.pedidos.length){const k=el("div",{class:"pks"});for(const x of m.pedidos)k.append(cartaoPk({...x,estado:x.estado==="pendente"?"cancelado":x.estado}));b.append(k)}
  if(m.compacto){const k=m.compacto,cc=el("div",{class:"cmp"});cc.innerHTML=ic("comprime",15);
   cc.append(el("b",{},k.web?"Summary for a fresh session":k.como==="auto"?"Compacted automatically":"Conversation compacted"));
@@ -2214,6 +2228,7 @@ function fechaPM(){const m=$("#pmenu");if(m)m.remove();PM=null}
 function desenhaPM(){
  if(!PM)return;
  let m=$("#pmenu");
+ if(PM.modo==="arq"){desenhaArq(m);return}
  if(PM.modo==="dica"){const c=PM.cmd;if(!m){m=el("div",{id:"pmenu"});$(".caixa").append(m)}m.textContent="";
   m.append(el("div",{class:"dica-c",html:`<b>/${esc(c.nome)}</b> <span class="ca" style="font-family:var(--mono)">${esc(c.args||"")}</span><br>${esc(c.desc||"")}`}));return}
  const barra=PM.modo==="barra",q=barra?$("#txt").value.slice(1):"";
@@ -2255,6 +2270,33 @@ function usaCmd(c,tab){
 }
 function acaoPagina(n){if(n==="usage")dlgUso("limites");else if(n==="new")novoChat().catch(e=>toast(cap(e.message)))}
 const usaItem=(it,tab)=>it.c?usaCmd(it.c,tab):usaPrompt(it.p);
+/* @ file mentions, like in the CLIs: typing @ lists files of the chat's folder (git ls-files in a repo) and
+   the pick goes in the message as @path, so the AI knows exactly which file you mean and reads it itself */
+const ARQ={t:0,n:0,fechado:-1};
+function tokenArq(){const T=$("#txt"),p=T.selectionStart??T.value.length;if(T.selectionEnd!==p)return null;
+ const a=T.value.slice(0,p).match(/(^|\s)@([^\s@"]*)$/);return a?{ini:p-a[2].length-1,fim:p,q:a[2]}:null}
+function buscaArq(q){
+ clearTimeout(ARQ.t);const n=++ARQ.n;
+ ARQ.t=setTimeout(()=>api("/api/arquivos?chat="+encodeURIComponent(CHAT?CHAT.id:"")+"&q="+encodeURIComponent(q))
+  .then(r=>{if(n===ARQ.n&&PM&&PM.modo==="arq"){PM.lista=r.itens||[];PM.base=r.base||"";PM.pronto=true;desenhaPM()}})
+  .catch(()=>{if(n===ARQ.n&&PM&&PM.modo==="arq"){PM.lista=[];PM.pronto=true;desenhaPM()}}),PM&&PM.lista?110:0)}
+const pastaCurta=p=>(p||"").replace(/^\/home\/[^/]+/,"~").replace(/^[A-Z]:\\Users\\[^\\]+/i,"~")||"~";
+function desenhaArq(m){
+ const its=(PM.lista||[]).map(f=>({f}));PM.itens=its;
+ if(PM.sel>=its.length)PM.sel=Math.max(0,its.length-1);
+ if(!m){m=el("div",{id:"pmenu",role:"listbox"});$(".caixa").append(m)}m.textContent="";
+ const L=el("div",{class:"pl"});
+ L.append(el("div",{class:"pc"},el("span",{class:"lbl"},"Files ",el("span",{class:"pasta-arq"},pastaCurta(PM.base||(CHAT&&CHAT.cwd)))),el("span",{},"↑ ↓ pick · Enter or Tab insert · Esc closes")));
+ its.forEach((it,k)=>{const f=it.f,i=f.lastIndexOf("/"),b=el("button",{class:"pi"+(k===PM.sel?" on":""),type:"button",role:"option",title:f});b.innerHTML=ic("file",14);
+  b.append(el("div",{},el("b",{},f.slice(i+1)),i>0?el("small",{},f.slice(0,i)):null));b.onmousedown=e=>e.preventDefault();b.onclick=()=>usaArq(f);L.append(b)});
+ if(!its.length)L.append(el("div",{class:"pv"},!PM.pronto?"Looking for files…":PM.q?"No file matches "+PM.q:"No files in this folder"));
+ m.append(L);const on=L.querySelector(".pi.on");if(on)on.scrollIntoView({block:"nearest"});
+}
+function usaArq(f){
+ const T=$("#txt"),tk=tokenArq();fechaPM();if(!tk)return;
+ const ins="@"+(/\s/.test(f)?'"'+f+'"':f)+" ";T.value=T.value.slice(0,tk.ini)+ins+T.value.slice(tk.fim);
+ const n=tk.ini+ins.length;ajusta();guardaRascunho();T.focus();T.setSelectionRange(n,n);
+}
 $("#promBtn").onclick=e=>{e.stopPropagation();if(PM&&PM.modo==="botao"){fechaPM();return}carregaCmds(CHAT);PM={modo:"botao",sel:-1};desenhaPM()};
 document.addEventListener("pointerdown",e=>{if(PM&&!e.target.closest("#pmenu,#promBtn,#txt"))fechaPM()},true);
 $("#txt").addEventListener("input",()=>{
@@ -2262,14 +2304,17 @@ $("#txt").addEventListener("input",()=>{
  if(/^\/[^\s/]*$/.test(v)&&(CHAT||(EST.prompts||[]).length)){carregaCmds(CHAT);if(!PM||PM.modo!=="barra")PM={modo:"barra",sel:0};desenhaPM();return}
  const m=v.match(/^\/([\w:.-]+)\s/),c=m&&!v.includes("\n")&&cmdsJa().find(x=>x.nome===m[1].toLowerCase()&&x.args);
  if(c){if(!PM||PM.modo!=="dica"||PM.cmd!==c){PM={modo:"dica",cmd:c};desenhaPM()}return}
+ const tk=tokenArq();
+ if(tk&&tk.ini!==ARQ.fechado){if(!PM||PM.modo!=="arq")PM={modo:"arq",sel:0,q:null};if(PM.q!==tk.q){PM.q=tk.q;PM.sel=0;buscaArq(tk.q)}desenhaPM();return}
+ if(!tk)ARQ.fechado=-1;
  if(PM&&PM.modo!=="botao")fechaPM()});
 $("#txt").addEventListener("keydown",e=>{
  if(!PM||e.isComposing)return;
  const n=(PM.itens||[]).length;
- if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();fechaPM();return}
- if(PM.modo!=="barra"||!n)return;
+ if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();if(PM.modo==="arq"){const tk=tokenArq();if(tk)ARQ.fechado=tk.ini}fechaPM();return}
+ if((PM.modo!=="barra"&&PM.modo!=="arq")||!n)return;
  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopImmediatePropagation();PM.sel=(PM.sel+(e.key==="ArrowDown"?1:-1)+n)%n;desenhaPM();return}
- if((e.key==="Enter"&&!e.shiftKey)||e.key==="Tab"){e.preventDefault();e.stopImmediatePropagation();usaItem(PM.itens[Math.max(0,PM.sel)],e.key==="Tab")}});
+ if((e.key==="Enter"&&!e.shiftKey)||(e.key==="Tab"&&!e.shiftKey)){e.preventDefault();e.stopImmediatePropagation();const it=PM.itens[Math.max(0,PM.sel)];if(PM.modo==="arq")usaArq(it.f);else usaItem(it,e.key==="Tab")}});
 function editarPrompts(novo){
  abreDlg("Saved prompts");const B=$("#dlgB");
  const lista=(EST.prompts||[]).map(p=>({...p}));if(novo)lista.unshift({id:"",nome:novo.nome||"",texto:novo.texto||""});
@@ -2306,12 +2351,12 @@ async function enviar(fixo){
  if(pg){$("#txt").value="";LS.set(RASC+CHAT.id,"");ajusta();acaoPagina(pg[1].toLowerCase());return}
  pedirAviso();
  let r;try{r=await api(`/api/chats/${CHAT.id}/enviar`,{texto:t,anexos:proprio?[]:PEND.map(p=>p.id)})}catch(e){toast(cap(e.message));return}
- if(!proprio){$("#txt").value="";LS.set(RASC+CHAT.id,"");PEND=[];desenharPend();ajusta()}
+ if(!proprio){$("#txt").value="";LS.set(RASC+CHAT.id,"");PEND=[];desenharPend();ajusta();guardaHist(t);HIST=null}
  /* a command Agents Web ran itself (clear, model, effort, loop stop...): nothing to stream */
  if(r.abrir==="modelo"){const s=$("#chips select[title=Model]");if(s){s.focus();try{s.showPicker()}catch{}}return}
- if(r.aviso||r.chat){if(r.aviso)toast(r.aviso);if(!r.rodando){try{CHAT=await api("/api/chats/"+CHAT.id)}catch{}desenharCab();desenharMsgs();carregarEstado();return}}
- if(r.fila){try{CHAT.fila=(await api("/api/chats/"+CHAT.id)).fila}catch{}desenharFila();rolar(true);toast("Queued, it goes out when the current reply ends");carregarEstado();return}
- CHAT=await api("/api/chats/"+CHAT.id);desenharMsgs();
+ if(r.aviso||r.chat){if(r.aviso)toast(r.aviso);if(!r.rodando){try{CHAT=await pegaChat(CHAT.id)}catch{}desenharCab();desenharMsgs();carregarEstado();return}}
+ if(r.fila){try{CHAT.fila=(await pegaChat(CHAT.id)).fila}catch{}desenharFila();rolar(true);toast("Queued, it goes out when the current reply ends");carregarEstado();return}
+ CHAT=await pegaChat(CHAT.id);desenharMsgs();
  const u=[...$("#col").querySelectorAll(".m.u")].pop();if(u)u.classList.add("novo");
  rodando(true);escutar(0);rolar(true);carregarEstado();
 }
@@ -2320,6 +2365,46 @@ $("#parBtn").onclick=()=>CHAT&&api(`/api/chats/${CHAT.id}/parar`,{}).then(()=>to
 const ajusta=()=>{const t=$("#txt");t.style.height="auto";t.style.height=Math.min(t.scrollHeight,innerHeight*.4)+"px"};
 $("#txt").addEventListener("input",()=>{ajusta();guardaRascunho()});
 $("#txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!matchMedia("(pointer:coarse)").matches){e.preventDefault();enviar()}});
+
+/* ---------- terminal habits in the message box ----------
+   ↑ and ↓ walk through what you sent before (this chat first, then any chat), Shift+Tab switches the permission
+   mode and Esc twice stops the reply, the same keys as in the CLIs */
+let HIST=null,ESC1=0;
+function listaHist(){
+ const l=[],vis=new Set(),add=t=>{t=(t||"").trim();if(t&&!vis.has(t)){vis.add(t);l.push(t)}};
+ if(CHAT)for(let i=CHAT.mensagens.length-1;i>=0;i--){const m=CHAT.mensagens[i];if(m.papel==="usuario"&&!m.auto&&!m.loop)add(m.texto)}
+ let g=[];try{g=JSON.parse(LS.get("ag.hist","[]"))}catch{}
+ for(const t of Array.isArray(g)?g:[])add(t);return l.slice(0,300)}
+function guardaHist(t){t=(t||"").trim();if(!t||t.length>8000)return;let g=[];try{g=JSON.parse(LS.get("ag.hist","[]"))}catch{}
+ if(!Array.isArray(g))g=[];LS.set("ag.hist",JSON.stringify([t,...g.filter(x=>x!==t)].slice(0,100)))}
+const CICLO={claude:["bypassPermissions","acceptEdits","plan","manual"],agy:["skip","accept-edits","plan"],codex:["full","workspace-write","read-only"]};
+async function ciclaPerm(){
+ if(!CHAT)return;const l=CICLO[CHAT.agente];if(!l)return;
+ const v=l[(l.indexOf(CHAT.perm)+1)%l.length];await salvarCfg("perm",v);
+ if(CHAT.perm===v)toast(((PERMS[CHAT.agente].find(p=>p[0]===v)||[])[1]||v)+(VIVO?" · from the next message":""))}
+$("#txt").addEventListener("keydown",e=>{
+ if(e.isComposing||e.defaultPrevented||PM||e.altKey||e.ctrlKey||e.metaKey)return;
+ const T=$("#txt");
+ if(e.key==="Tab"&&e.shiftKey){if(!CHAT)return;e.preventDefault();ciclaPerm();return}
+ if(e.shiftKey||(e.key!=="ArrowUp"&&e.key!=="ArrowDown"))return;
+ const v=T.value,p=T.selectionStart;if(p!==T.selectionEnd)return;
+ const emHist=!!(HIST&&HIST.i>=0&&v===HIST.l[HIST.i]);
+ if(e.key==="ArrowUp"){
+  if(v.slice(0,p).includes("\n")||!(!v||emHist||p===0))return;
+  if(!emHist)HIST={l:listaHist(),i:-1,rasc:v};
+  if(HIST.i+1>=HIST.l.length)return;
+  e.preventDefault();HIST.i++;T.value=HIST.l[HIST.i];T.setSelectionRange(0,0)}
+ else{
+  if(!emHist||v.slice(p).includes("\n"))return;
+  e.preventDefault();HIST.i--;T.value=HIST.i>=0?HIST.l[HIST.i]:HIST.rasc;if(HIST.i<0)HIST=null;const n=T.value.length;T.setSelectionRange(n,n)}
+ ajusta();guardaRascunho()});
+document.addEventListener("keydown",e=>{
+ if(e.key!=="Escape"||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+ if(PM||dlg.open||document.getElementById("zoom")||$("#parBtn").hidden||$("#menuCtx")||$("#lado").classList.contains("aberto"))return;
+ const campo=e.target&&e.target.closest&&e.target.closest("input,textarea,select,[contenteditable=true]");
+ if(campo&&campo.id!=="txt")return;
+ if(Date.now()-ESC1<1500){ESC1=0;$("#parBtn").click();return}
+ ESC1=Date.now();toast("Press Esc again to stop the reply")},true);
 
 /* ---------- voice dictation ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let REC=null;
@@ -2427,7 +2512,7 @@ function dlgChamar(){
    else r=await api(`/api/chats/${CHAT.id}/convidar`,{agente:sel.agente,conta:sel.id,modelo:modelo.value,effort:esforcosDe(sel.agente)?esf.value:"",modo,
     rodadas:modo==="debate"&&rod.value!=="inf"?+rod.value:0,sem_limite:modo==="debate"&&rod.value==="inf"})}
   catch(e){ok.disabled=false;toast(cap(e.message));return}
-  dlg.close();CHAT=await api("/api/chats/"+CHAT.id);
+  dlg.close();CHAT=await pegaChat(CHAT.id);
   if(temaDe(CHAT)!==antes)setTema(temaDe(CHAT),$("#chamaBtn"));
   desenharCab();desenharMsgs();carregarEstado();
   if(r.rodando){rodando(true);escutar(0);rolar(true)}
@@ -2688,7 +2773,7 @@ function vizinho(d){const i=ORDEM.indexOf(CHAT&&CHAT.id),j=i<0?(d>0?0:ORDEM.leng
 
 /* ---------- keyboard shortcuts ---------- */
 const ATALHOS=[["Chats",[[["Ctrl","K"],"Search chats and messages"],[["Ctrl","Shift","O"],"New chat with the same agent and account"],[["Alt","↑"],"Previous chat in the list"],[["Alt","↓"],"Next chat in the list"],[["Ctrl","B"],"Show or hide the chat list"]]],
- ["Writing",[[["Enter"],"Send"],[["Shift","Enter"],"New line"],[["/"],"Commands and saved prompts, in an empty message"],[["Tab"],"Write the picked command in the box"],[["Ctrl","Enter"],"Send an edited message"],[["Esc"],"Close menus, dialogs and the image viewer"]]],
+ ["Writing",[[["Enter"],"Send"],[["Shift","Enter"],"New line"],[["/"],"Commands and saved prompts, in an empty message"],[["Tab"],"Write the picked command in the box"],[["@"],"Pick a file of the chat folder"],[["↑"],"Bring back a message you sent, ↓ goes forward"],[["Shift","Tab"],"Switch the permission mode"],[["Esc"],"Twice, stops the reply that is running"],[["Ctrl","Enter"],"Send an edited message"],[["Esc"],"Close menus, dialogs and the image viewer"]]],
  ["Page",[[["/"],"Jump to the message box"],[["Ctrl",","],"Settings"],[["?"],"Show this list"]]]];
 function dlgAtalhos(){
  abreDlg("Keyboard shortcuts","estreito");const B=$("#dlgB"),g=el("div",{class:"atalhos"});
@@ -2724,7 +2809,7 @@ document.addEventListener("click",e=>{const l=$("#lado");if(l.classList.contains
 setInterval(()=>{if(document.visibilityState==="visible"||EST.chats.some(c=>c.rodando))carregarEstado()},10000);
 setInterval(()=>{if(document.visibilityState==="visible")carregarUso()},120000);
 setInterval(()=>{if(document.visibilityState==="visible"&&USO)desenharUso()},30000);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(CHAT&&NOVOS.delete(CHAT.id)){salvaNovos();desenharLista()}carregarEstado();if(CHAT&&!ES)api("/api/chats/"+CHAT.id).then(c=>{if(c.rodando||c.mensagens.length!==CHAT.mensagens.length)abrir(c.id,true)}).catch(()=>{})}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(CHAT&&NOVOS.delete(CHAT.id)){salvaNovos();desenharLista()}carregarEstado();if(CHAT&&!ES)pegaChat(CHAT.id).then(c=>{if(c.rodando||c.mensagens.length!==CHAT.mensagens.length)abrir(c.id,true)}).catch(()=>{})}});
 (async()=>{
  salvaNovos();
  await carregarEstado();

@@ -6,6 +6,7 @@ that speaks the stream-json protocol. Nothing touches your real chats, logins or
 
     python3 -m unittest discover -s tests -v
 """
+import gzip
 import http.client
 import json
 import os
@@ -1826,6 +1827,103 @@ class TestServidor(unittest.TestCase):
         self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "cron delete"})
         chat = self.s.espera_parado(c["id"])
         self.assertNotIn("loop", chat)
+
+
+    # ---------------------------------------------------------------- 2.5.0
+    def test_gzip_quando_o_navegador_aceita(self):
+        st, z, h = self.s.pedir("GET", "/", None, {"Accept-Encoding": "gzip, deflate, br"})
+        self.assertEqual((st, h.get("Content-Encoding"), h.get("Vary")), (200, "gzip", "Accept-Encoding"))
+        st, cru, h2 = self.s.pedir("GET", "/")
+        self.assertNotIn("Content-Encoding", h2)
+        self.assertEqual(gzip.decompress(z), cru)
+        self.assertEqual(int(h["Content-Length"]), len(z))
+        self.assertLess(len(z), len(cru) // 2)
+        # JSON from the API too; a tiny answer is not worth it
+        c = self.s.api("/api/chats", {"agente": "claude", "titulo": "x"})
+        arq = self.s.home / ".local/share/agents-web/chats" / f"{c['id']}.json"
+        d = json.loads(arq.read_text())
+        d["mensagens"] = [{"papel": "usuario", "texto": "a long message " * 400, "anexos": [], "ts": 1}]
+        arq.write_text(json.dumps(d))
+        st, z, h = self.s.pedir("GET", f"/api/chats/{c['id']}", None, {"X-Token": self.s.token, "Accept-Encoding": "gzip"})
+        st, cru, _ = self.s.pedir("GET", f"/api/chats/{c['id']}", None, {"X-Token": self.s.token})
+        self.assertGreater(len(cru), 2048)
+        self.assertEqual(h.get("Content-Encoding"), "gzip")
+        self.assertEqual(json.loads(gzip.decompress(z))["id"], c["id"])
+        st, b, h = self.s.pedir("GET", "/api/nada", None, {"X-Token": self.s.token, "Accept-Encoding": "gzip"})
+        self.assertNotIn("Content-Encoding", h)
+
+    def test_arquivos_para_mencao_com_arroba(self):
+        proj = self.s.home / "proj-mencao"
+        for p in ("src/server.py", "src/web/index.html", "README.md", "docs notes.txt", "node_modules/x/i.js",
+                  ".hidden/s.txt", "venv/lib/a.py"):
+            (proj / p).parent.mkdir(parents=True, exist_ok=True)
+            (proj / p).write_text("x")
+        c = self.s.api("/api/chats", {"agente": "claude", "cwd": str(proj)})
+        r = self.s.api(f"/api/arquivos?chat={c['id']}&q=")
+        self.assertEqual(r["base"], str(proj))
+        self.assertEqual(sorted(r["itens"]), ["README.md", "docs notes.txt", "src/server.py", "src/web/index.html"])
+        self.assertEqual(self.s.api(f"/api/arquivos?chat={c['id']}&q=index")["itens"], ["src/web/index.html"])
+        self.assertEqual(self.s.api(f"/api/arquivos?chat={c['id']}&q=srv")["itens"][0], "src/server.py")
+        self.assertEqual(self.s.api(f"/api/arquivos?chat={c['id']}&q=zzz")["itens"], [])
+        # in a git repository the list is git's, so .gitignore counts
+        if shutil.which("git"):
+            repo = self.s.home / "proj-git"
+            for p in ("a.py", "build.log", "lib/b.py"):
+                (repo / p).parent.mkdir(parents=True, exist_ok=True)
+                (repo / p).write_text("x")
+            (repo / ".gitignore").write_text("*.log\n")
+            subprocess.run(["git", "init", "-q", str(repo)], check=True, env={**os.environ, "HOME": str(self.s.home)})
+            c2 = self.s.api("/api/chats", {"agente": "codex", "cwd": str(repo)})
+            self.assertEqual(sorted(self.s.api(f"/api/arquivos?chat={c2['id']}&q=")["itens"]), [".gitignore", "a.py", "lib/b.py"])
+        # a chat whose folder is gone lists nothing, an unknown chat is a 404
+        shutil.rmtree(proj)
+        self.assertEqual(self.s.api(f"/api/arquivos?chat={c['id']}&q=")["itens"], [])
+        self.s.api("/api/arquivos?chat=0123456789ab&q=", esperado=404)
+
+    def test_chat_leve_e_chamada_inteira(self):
+        c = self.s.api("/api/chats", {"agente": "claude"})
+        arq = self.s.home / ".local/share/agents-web/chats" / f"{c['id']}.json"
+        d = json.loads(arq.read_text())
+        grande = "line\n" * 2000
+        entrada = json.dumps({"command": "cat big.txt", "content": "y" * 5000})
+        d["mensagens"] = [{"papel": "usuario", "texto": "go", "anexos": [], "ts": 1},
+                          {"papel": "assistente", "texto": "done", "ts": 2, "ferramentas": [
+                              {"id": "t1", "nome": "Bash", "entrada": entrada, "saida": grande, "fim": True},
+                              {"id": "t2", "nome": "Read", "entrada": '{"file_path": "/a"}', "saida": "short", "fim": True}]}]
+        arq.write_text(json.dumps(d))
+        self.assertEqual(self.s.api(f"/api/chats/{c['id']}")["mensagens"][1]["ferramentas"][0]["saida"], grande)
+        f1, f2 = self.s.api(f"/api/chats/{c['id']}?leve=1")["mensagens"][1]["ferramentas"]
+        self.assertTrue(f1["cortado"])
+        self.assertLess(len(f1["saida"]) + len(f1["entrada"]), 2000)
+        self.assertEqual(json.loads(f1["entrada"])["command"], "cat big.txt")   # still JSON, for the summary line
+        self.assertNotIn("cortado", f2)
+        self.assertEqual(f2["saida"], "short")
+        r = self.s.api(f"/api/chats/{c['id']}/ferramenta?m=1&id=t1")
+        self.assertEqual((r["entrada"], r["saida"]), (entrada, grande))
+        self.assertEqual(self.s.api(f"/api/chats/{c['id']}/ferramenta?m=0&id=t1")["saida"], grande)   # index moved
+        self.s.api(f"/api/chats/{c['id']}/ferramenta?m=1&id=nope", esperado=400)
+        # the light copy is only for the answer: the chat on disk keeps everything
+        self.assertEqual(json.loads(arq.read_text())["mensagens"][1]["ferramentas"][0]["saida"], grande)
+
+    def test_codex_recebe_imagens_de_verdade(self):
+        def sobe(nome, dados):
+            st, b, _ = self.s.pedir("POST", "/api/upload?nome=" + nome, dados,
+                                    {"X-Token": self.s.token, "Content-Type": "application/octet-stream"})
+            self.assertEqual(st, 200)
+            return json.loads(b)
+        img = sobe("shot.png", b"\x89PNG\r\n\x1a\n" + os.urandom(64))
+        txt = sobe("notes.txt", b"hello")
+        c = self.chat_codex()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "what is in the picture", "anexos": [img["id"], txt["id"]]})
+        self.s.espera_parado(c["id"])
+        a = self.execs_codex()[-1]
+        self.assertEqual([x for x in a if x.startswith("--image")], [f"--image={img['caminho']}"])
+        self.assertEqual(a[-1], "-")
+        self.assertIn(txt["caminho"], self.prompts_codex()[-1])   # other files still go by path
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "and this one", "anexos": [img["id"]]})
+        self.s.espera_parado(c["id"])
+        self.assertEqual(self.execs_codex()[-1][-4:],
+                         ["resume", f"--image={img['caminho']}", "019a0000-0000-7000-8000-00000000c0de", "-"])
 
 
 class TestCron(unittest.TestCase):
