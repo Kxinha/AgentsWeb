@@ -16,6 +16,7 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 
 - **Three agents, one page.** Switch between Claude Code, Antigravity and Codex per chat, each with its own theme. Codex has an animated teal background and signs in with a one-time code from any device.
 - **Slash commands.** Type `/` in the message box for the commands of that AI, as in the terminal: `/clear`, `/compact`, `/loop`, `/model`, `/effort`, the Claude Code commands and skills of your CLI, and the `agy` commands. Arrows pick, Enter runs, Tab completes.
+- **Terminal habits.** Up and Down bring back what you sent, Shift+Tab switches the permission mode, Esc twice stops the reply, `@` picks a file of the chat's folder and `!command` runs a shell command there, with the output shown in the chat and passed to the AI with your next message.
 - **Loops that keep working.** `/loop 30m <task>` runs a task every 30 minutes, `/loop <task>` lets the AI pick its own pace and stop when done. For every AI, it survives the end of the CLI process and a restart of the service, with a bar that shows the next run, **Run now** and **Stop loop**.
 - **Call another AI.** A button in the chat header brings a second AI into the conversation: Antigravity, Codex or Claude into a chat of another AI, or another Claude account. It reads the conversation by itself, so there is nothing to explain. It can join the chat as a team (every message goes to both, under a joined theme with both marks), answer once, or debate the chat's AI by itself for a few rounds or until you stop it. **Keep only** goes on with the other AI alone, **Remove** takes it out. Each reply shows who wrote it, with its model, effort and color.
 - **Several Claude accounts.** Add extra Claude logins and pick the account per chat. Each account has its own model, effort and permission choices. When one account reaches its usage limit, the chat continues the same conversation on another one, with one click or by itself. All accounts share one Claude memory.
@@ -270,6 +271,15 @@ Claude chats also list the Claude Code commands and skills your CLI reports (`/c
 your own skills and so on), and Antigravity chats list the commands of `agy /help`. Commands that only make sense
 in a terminal are left out.
 
+**Files.** Type `@` anywhere in a message and the files of the chat's folder show up, filtered as you type (in a
+git repository the list is `git ls-files`, so ignored files stay out). Enter or Tab writes `@path`, and the AI
+reads the file itself.
+
+**Shell.** A message that starts with `!` runs as a shell command in the chat's folder (bash on Linux,
+PowerShell on Windows) instead of going to the AI: `!git status`, `!npm test`. The output shows in a terminal
+card with the exit code, and the AI gets the command and its output in front of your next message, so you can
+ask about it. A command stops after 2 minutes, and `!!` at the start sends the message as it is.
+
 **Loops.** `/loop 30m run the tests and fix what fails` runs the task now and then every 30 minutes (any of
 `s`, `m`, `h` or `d`, at least one minute). `/loop <task>` with no interval lets the AI choose: after each run
 it says when to run again (1 to 60 minutes) or that the task is done. In Claude chats this is the Claude Code
@@ -309,6 +319,11 @@ saved prompts, the alert when a reply is ready (chime, vibration and notificatio
 | Ctrl+, | Settings |
 | / | focus the message box (outside a text field); at the start of a message, open the commands and saved prompts |
 | Tab | in the command list, write the command so you can add arguments |
+| Up, Down | in the message box, bring back messages you sent before |
+| Shift+Tab | in the message box, switch the permission mode of the chat |
+| Escape twice | stop the reply that is running |
+| @ | in a message, pick a file of the chat's folder |
+| ! | at the start of a message, run it as a shell command |
 | ? or Ctrl+/ | list of shortcuts |
 | Escape | clear the search, close a menu or the image viewer, leave selection mode |
 

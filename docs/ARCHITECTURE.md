@@ -158,7 +158,8 @@ part: a branch starts at the last reply of the chat's own AI, and the guest part
 
 ### Codex
 
-Each reply is one `codex exec --json --skip-git-repo-check [-m model] [-c ...] [resume <thread id>] -` run, with
+Each reply is one `codex exec --json --skip-git-repo-check [-m model] [-c ...] [resume] [--image=<file>...] [<thread id>] -`
+run (pictures attached in the page go in as `--image=`, the `=` form so the list does not swallow the `-`), with
 the prompt on stdin (so there is no argv limit) and JSONL events on stdout: `thread.started` gives the thread id
 saved as the chat's session, `item.*` events carry reasoning, commands, file changes and the reply, and
 `turn.completed` the token counts. Effort and sandbox go in as `-c model_reasoning_effort=...` and
@@ -301,8 +302,10 @@ that chat and opens the most recent one if it was on screen.
 |---|---|---|
 | `estado` | GET | accounts (and the main Claude account, `principal`), chats, limits, defaults, network info, pending root requests, pinned chats, saved prompts |
 | `chats` | POST | create a chat |
-| `chats/<id>` | GET | a chat with all its messages |
-| `chats/<id>/enviar` | POST | send a message (queued when a reply is running) |
+| `chats/<id>` | GET | a chat with all its messages. `?leve=1` (what the page asks for) cuts tool inputs over 1200 and outputs over 600 characters and marks those calls `cortado`; tool inputs stay valid JSON |
+| `chats/<id>/ferramenta?m=<index>&id=<tool id>` | GET | one tool call in full (`entrada`, `saida`), for a card of a light chat |
+| `arquivos?chat=<id>&q=<text>` | GET | up to 40 files of the chat's folder for `@` mentions (`git ls-files -co --exclude-standard` in a repository, otherwise a capped walk without hidden and build folders), best match first |
+| `chats/<id>/enviar` | POST | send a message (queued when a reply is running). A text that starts with `!` (not `!!`) runs as a shell command in the chat's folder instead: it is refused while a reply runs, and the result is saved as a message with `shell` and in `shell_pend`, which the next reply that goes through takes to the AI |
 | `chats/<id>/eventos?desde=<n>` | GET | Server Sent Events of the running reply, from event `n` |
 | `chats/<id>/parar` | POST | stop the running reply |
 | `chats/<id>/config` | POST | rename, change model, effort, permission mode, account or folder |
@@ -337,6 +340,8 @@ that chat and opens the most recent one if it was on screen.
 | `atualizacao?forcar=1`, `atualizar` | GET, POST | check the latest release, install it |
 | `celular/pin`, `celular/passe`, `celular/dispositivos`, `celular/revogar` | GET, POST | phone pairing |
 | `assinar` | POST | turn absolute file paths from a reply into signed `/f/` links |
+
+Answers over 2 KB (JSON and the page) are gzipped when the request has `Accept-Encoding: gzip`.
 
 Other routes are `/` (the page), `/sw.js` (service worker for notifications), `/manifest.webmanifest` and the
 icons (`/icon.svg`, `/icon-192.png`, `/icon-512.png`), `/ca.crt` (the local CA),

@@ -1,5 +1,34 @@
 # Changelog
 
+## 2.5.0 (2026-11-27)
+
+New
+
+- **Terminal keys in the message box.** Up and Down bring back messages you sent before (this chat first, then
+  any chat), Shift+Tab switches the permission mode of the chat (for Claude Full access, Accept edits, Plan and
+  Ask, and the matching modes of Antigravity and Codex), and Esc twice stops the reply that is running. These
+  are the same keys as in the CLIs.
+- **@ file mentions.** Type `@` and a list of the files in the chat's folder opens, filtered as you type (from
+  `git ls-files` in a repository, so ignored files stay out). Enter or Tab writes `@path` in the message, so the
+  AI knows exactly which file you mean.
+- **`!` runs a shell command.** A message that starts with `!` runs in the chat's folder instead of going to
+  the AI, like `!` in Claude Code and Codex. The command and its output show in the chat as a terminal card with
+  the exit code, and the AI gets them with your next message (the other AI of a joined chat too). Commands stop
+  after 2 minutes, a long output keeps its start and its end, and a program left running in the background
+  does not hold the page.
+- **Codex sees pictures.** Images you attach in a Codex chat go to Codex as real images (`codex exec --image`),
+  not only as file paths.
+
+Faster
+
+- **Compressed transfers.** The page and the API answers go out gzipped when the browser accepts it. The page
+  is about 83 KB instead of 262 KB, and a long chat less than a third of its size. It matters most on the
+  phone.
+- **Light chats.** Long tool inputs and outputs are cut in the chat download, and a tool card loads its whole
+  call when you open it. The biggest chat here went from 1.1 MB to 0.44 MB over the wire.
+- **Tool cards built when opened.** Past tool calls build their input and output only when you open them. The
+  biggest chat here dropped from about 53,600 page elements to about 3,100 and opens in 63 ms instead of 157 ms.
+
 ## 2.4.0 (2026-11-26)
 
 New
