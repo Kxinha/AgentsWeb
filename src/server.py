@@ -4944,7 +4944,7 @@ class H(http.server.BaseHTTPRequestHandler):
     # -- helpers
     def resp(self, codigo, corpo, tipo="application/json; charset=utf-8", extra=None):
         if isinstance(corpo, (dict, list)):
-            corpo = json.dumps(corpo, ensure_ascii=False, separators=(",", ":")).encode()
+            corpo = json.dumps(corpo, ensure_ascii=False).encode()
         elif isinstance(corpo, str):
             corpo = corpo.encode()
         comprime = len(corpo) > 2048 and tipo.startswith(("application/json", "text/html")) and \
