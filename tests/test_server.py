@@ -1926,6 +1926,87 @@ class TestServidor(unittest.TestCase):
                          ["resume", f"--image={img['caminho']}", "019a0000-0000-7000-8000-00000000c0de", "-"])
 
 
+    def ultimo_prompt_claude(self):
+        for d in reversed(self.s.stdin_claude()):
+            if d.get("type") == "user":
+                c = d["message"]["content"]
+                return c if isinstance(c, str) else "\n".join(b.get("text", "") for b in c)
+        return ""
+
+    def test_shell_com_exclamacao(self):
+        pasta = self.s.home / "proj-shell"
+        pasta.mkdir()
+        (pasta / "a.txt").write_text("x")
+        c = self.s.api("/api/chats", {"agente": "claude", "cwd": str(pasta)})
+        n_args = len(self.s.args_claude())
+        self.assertEqual(self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "!ls"}), {"ok": True, "chat": True})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "! echo out; echo err >&2; exit 3"})
+        chat = self.s.api(f"/api/chats/{c['id']}")
+        m1, m2 = chat["mensagens"]
+        self.assertEqual((m1["texto"], m1["shell"]["codigo"], m1["shell"]["cwd"]), ("!ls", 0, str(pasta)))
+        self.assertIn("a.txt", m1["shell"]["saida"])
+        self.assertEqual(m2["shell"]["codigo"], 3)
+        self.assertEqual(m2["shell"]["saida"].split(), ["out", "err"])
+        self.assertEqual(chat["titulo"], "$ ls")
+        self.assertEqual(len(self.s.args_claude()), n_args)   # no AI ran
+        # the next message takes both results to the AI, once
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "what failed?"})
+        self.s.espera_parado(c["id"])
+        p = self.ultimo_prompt_claude()
+        self.assertIn("$ ls\na.txt\n(exit code 0)", p)
+        self.assertIn("(exit code 3)", p)
+        self.assertTrue(p.endswith("[The user's new message]\nwhat failed?"))
+        self.assertNotIn("shell_pend", self.s.api(f"/api/chats/{c['id']}"))
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "and now?"})
+        self.s.espera_parado(c["id"])
+        self.assertEqual(self.ultimo_prompt_claude(), "and now?")
+        # !! and ! alone are messages, and a raw CLI command leaves the results for the message after it
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "!! not a command"})
+        self.s.espera_parado(c["id"])
+        self.assertEqual(self.ultimo_prompt_claude(), "!! not a command")
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "!pwd"})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/fakeskill"})
+        self.s.espera_parado(c["id"])
+        self.assertEqual(self.ultimo_prompt_claude(), "/fakeskill")
+        self.assertTrue(self.s.api(f"/api/chats/{c['id']}").get("shell_pend"))
+        # not while the AI is answering
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "slow one"})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "!ls"}, esperado=400)
+        self.s.espera_parado(c["id"])
+        self.assertIn(f"$ pwd\n{pasta}\n(exit code 0)", self.ultimo_prompt_claude())
+
+
+class TestShell(unittest.TestCase):
+    """roda_shell straight from the server module: time out and long output."""
+
+    def test_tempo_e_saida_longa(self):
+        tmp = Path(tempfile.mkdtemp(prefix="agents-web-shell-"))
+        try:
+            codigo = textwrap.dedent("""
+                import sys, json, time
+                sys.path.insert(0, sys.argv[1])
+                import server
+                t = time.time()
+                a = server.roda_shell("echo start; sleep 30; echo never", sys.argv[2], tempo=1)
+                a["levou"] = time.time() - t
+                b = server.roda_shell("head -c 3000000 /dev/zero | tr '\\\\0' x; echo; echo END", sys.argv[2])
+                print(json.dumps({"a": a, "b_len": len(b["saida"]), "b_fim": b["saida"][-4:], "b_cod": b["codigo"],
+                                  "b_meio": "bytes left out" in b["saida"]}))
+            """)
+            env = {"HOME": str(tmp), "PATH": "/usr/bin:/bin", "TZ": "UTC"}
+            r = subprocess.run([sys.executable, "-c", codigo, str(SERVIDOR.parent), str(tmp)], env=env,
+                               capture_output=True, text=True, timeout=60)
+            out = json.loads(r.stdout.strip().splitlines()[-1])
+            self.assertIsNone(out["a"]["codigo"])
+            self.assertEqual(out["a"]["tempo_max"], 1)
+            self.assertEqual(out["a"]["saida"].strip(), "start")
+            self.assertLess(out["a"]["levou"], 10)
+            self.assertEqual((out["b_cod"], out["b_fim"], out["b_meio"]), (0, "END\n", True))
+            self.assertLess(out["b_len"], 40000)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class TestCron(unittest.TestCase):
     """proximo_cron, read straight from the server module (imported in a throwaway HOME)."""
 

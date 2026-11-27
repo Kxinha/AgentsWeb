@@ -1149,6 +1149,7 @@ class Execucao:
         self.chat_id = chat["id"]
         # a guest run (Call another AI) sees the chat through its own agent, account, model and session
         self.conv = convidado
+        self.shell = None         # results of ! commands to put in front of the message
         self.oculta = oculta      # a debate turn of the chat's own AI: no message of yours before it
         self.debate = debate
         # a reply of the chat's own AI to a message of yours: in a duo chat the other AI answers right after
@@ -1267,6 +1268,8 @@ class Execucao:
             # a slash command of the CLI: anything in front of it would turn it into text. When the other AI
             # said something this AI has not seen yet, it goes as a message instead, so nothing is lost
             return t.strip()
+        if self.shell and not self.conv:
+            t = bloco_shell(self.shell) + "\n\n[The user's new message]\n" + t
         if not self.conv and self.chat.get("resumo_ctx") and not self.chat.get("sessao"):
             t = ("[Summary of this chat so far. The earlier session was compacted into it to save tokens]\n"
                  + self.chat["resumo_ctx"] + "\n\n[The user's new message]\n" + t)
@@ -2036,8 +2039,13 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
                 # "hi" or a bare attachment says little: wait for the reply to know the topic
                 nomear = len(texto.strip()) >= 15
                 chat["nomear_depois"] = not nomear
+        # commands you ran with ! go to the AI with this message (not with a raw CLI command, which must go alone)
+        shell = None
+        if chat.get("shell_pend") and not (chat["agente"] == "claude" and not anexos and CMD_RE.match(texto.strip())):
+            shell = chat.pop("shell_pend")
         gravar_chat(chat)
         ex = Execucao(chat, texto if prompt_real is None else prompt_real, anexos, oculta=oculta, debate=debate)
+        ex.shell = shell
         if loop:
             ex.msg["loop_rodada"] = loop
         EXECS[cid] = ex
@@ -5313,6 +5321,9 @@ class H(http.server.BaseHTTPRequestHandler):
                 d = self.corpo_json()
                 if not (d.get("texto") or "").strip() and not d.get("anexos"):
                     raise ValueError("empty message")
+                cmd = None if d.get("anexos") else comando_shell(d.get("texto"))
+                if cmd:
+                    return self.resp(200, rodar_shell(cid, cmd))
                 if not d.get("anexos"):
                     r = tratar_comando(cid, d.get("texto", ""))
                     if r is not None:
@@ -5588,6 +5599,103 @@ class H(http.server.BaseHTTPRequestHandler):
             subs = sorted([x.name for x in base.iterdir() if x.is_dir() and not x.name.startswith(".")])[:300]
             return self.resp(200, {"base": str(base), "pai": str(base.parent), "subs": subs})
         return self.resp(404, {"erro": "route not found"})
+
+
+# ---------------------------------------------------------------- ! shell commands
+# Like in the CLIs, a message that starts with ! runs in the chat's folder instead of going to the AI. The
+# command and its output show in the chat and go to the AI in front of your next message, so it knows.
+SHELL_TEMPO = 120
+SHELL_CABECA, SHELL_CAUDA = 8 << 10, 24 << 10     # what is kept of a long output: its start and its end
+SHELL_CTX = 6000                                  # chars of each output the AI gets
+SHELL_RE = re.compile(r"^!(?!!)\s*(\S[\s\S]*)$")
+
+
+def comando_shell(texto):
+    m = SHELL_RE.match((texto or "").strip())
+    return m.group(1).strip() if m else None
+
+
+def roda_shell(cmd, cwd, tempo=SHELL_TEMPO):
+    """Runs one command line; output (stdout and stderr together) capped, the process group killed on time out."""
+    if WIN:
+        args = ["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd] if shutil.which("powershell") \
+            else ["cmd", "/c", cmd]
+    else:
+        args = [shutil.which("bash") or "/bin/sh", "-c", cmd]
+    env = {**os.environ, "TERM": "dumb", "NO_COLOR": "1", "PAGER": "cat", "GIT_PAGER": "cat"}
+    t0 = time.time()
+    p = subprocess.Popen(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         env=env, start_new_session=not WIN)
+    estourou = []
+    tm = threading.Timer(tempo, lambda: (estourou.append(1), mata_arvore(p, True)))
+    tm.daemon = True
+    tm.start()
+    cab, cauda, total = bytearray(), bytearray(), 0
+    try:
+        while True:
+            b = p.stdout.read1(65536)
+            if not b:
+                break
+            total += len(b)
+            if len(cab) < SHELL_CABECA:
+                n = SHELL_CABECA - len(cab)
+                cab += b[:n]
+                b = b[n:]
+            cauda += b
+            if len(cauda) > SHELL_CAUDA * 2:
+                del cauda[:-SHELL_CAUDA]
+    finally:
+        p.stdout.close()
+        try:
+            p.wait(10)
+        except subprocess.TimeoutExpired:
+            mata_arvore(p, True)
+        tm.cancel()
+    cortou = len(cauda) > SHELL_CAUDA
+    if cortou:
+        del cauda[:-SHELL_CAUDA]
+    saida = cab.decode(errors="replace") + (f"\n… {total - len(cab) - len(cauda)} bytes left out …\n" if cortou else "") \
+        + cauda.decode(errors="replace")
+    saida = ANSI_RE.sub("", saida).replace("\r\n", "\n")
+    return {"saida": saida, "codigo": None if estourou else p.returncode, "duracao": round(time.time() - t0, 1),
+            "tempo_max": tempo if estourou else None}
+
+
+def rodar_shell(cid, cmd):
+    with trava:
+        c = ler_chat(cid)
+        ex = EXECS.get(cid)
+        if ex and not ex.acabou:
+            raise ValueError("wait for the reply to end, then run the command")
+        cwd = c.get("cwd") or str(HOME)
+    if not os.path.isdir(cwd):
+        raise ValueError("the chat folder is gone. Pick another one in the header")
+    ts = time.time()
+    r = roda_shell(cmd, cwd)
+    with trava:
+        c = ler_chat(cid)
+        c["mensagens"].append({"papel": "usuario", "texto": "!" + cmd, "anexos": [], "ts": ts,
+                               "shell": {**r, "cwd": cwd}})
+        pend = (c.get("shell_pend") or []) + [{"cmd": cmd, "saida": r["saida"], "codigo": r["codigo"]}]
+        c["shell_pend"] = pend[-5:]
+        if c["titulo"] in ("New chat", "Novo chat"):
+            c["titulo"] = ("$ " + cmd.splitlines()[0])[:60]
+            c["titulo_auto"] = True
+        gravar_chat(c)
+    return {"ok": True, "chat": True}
+
+
+def bloco_shell(pend):
+    """What the AI gets about the commands you ran yourself since its last reply."""
+    out = ["[Shell commands the user ran from the web interface since your last reply, in the chat folder. "
+           "You did not run them, just take the result into account]"]
+    for x in pend:
+        s = x.get("saida") or ""
+        if len(s) > SHELL_CTX:
+            s = s[:SHELL_CTX // 3] + "\n… (cut) …\n" + s[-SHELL_CTX * 2 // 3:]
+        fim = "timed out" if x.get("codigo") is None else f"exit code {x['codigo']}"
+        out.append(f"$ {x['cmd']}\n{s.rstrip()}\n({fim})")
+    return "\n\n".join(out)
 
 
 # ---------------------------------------------------------------- light chats for the page

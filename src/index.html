@@ -462,6 +462,11 @@ body[data-tema=claude] .m.a .corpo{font-size:calc(15.5px*var(--fs));line-height:
 .m.u:hover .acoes-m,.m.u:focus-within .acoes-m{opacity:1}
 @media (hover:none){.acoes-m{opacity:.75}}
 .acoes-m .btn,.meta .btn.txt{height:24px;width:auto;padding:0 8px;font-size:11.5px;gap:5px;color:var(--mu)}
+.m.u .corpo.sh{font-family:var(--mono);font-size:calc(13px*var(--fs))}.m.u .corpo.sh .sh-p{color:var(--ac);user-select:none}
+.sh-out{width:min(760px,100%);margin-top:6px;border:1px solid var(--bd);border-radius:var(--raio);background:var(--code2);overflow:hidden}
+.sh-cab{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:11.5px;color:var(--mu);border-bottom:1px solid var(--bd)}
+.sh-cab .pasta{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono)}
+.sh-out pre{margin:0;padding:8px 10px;font:11.5px/1.5 var(--mono);white-space:pre-wrap;word-break:break-all;max-height:340px;overflow:auto;color:var(--tx)}
 .m.u .editor{width:min(620px,100%);display:flex;flex-direction:column;gap:8px}
 .m.u .editor textarea{width:100%;min-height:90px;resize:vertical;background:var(--p2);color:var(--tx);border:1px solid var(--acs);border-radius:var(--raio);padding:10px 14px;font:inherit;font-size:14px}
 .m.u .editor .f{display:flex;gap:8px;justify-content:flex-end;align-items:center}.m.u .editor small{color:var(--mu);font-size:11.5px;flex:1}
@@ -1373,6 +1378,7 @@ function mdChat(c){
  const ag=CURTO[c.agente]||c.agente,cn=contaNome(c.conta),L=[`# ${c.titulo}`,"",[ag,cn!==ag?cn:null,c.modelo?nomeModelo(c.modelo):null,c.cwd].filter(Boolean).join(" · "),`Exported from Agents on ${new Date().toLocaleString()}`,""];
  for(const m of c.mensagens){
   const q=m.ts?" · "+new Date(m.ts*1000).toLocaleString():"";
+  if(m.papel==="usuario"&&m.shell){L.push(`## You ran${q}`,"","````console","$ "+(m.texto||"").replace(/^!\s*/,""),m.shell.saida||"","````","");continue}
   if(m.papel==="usuario"){L.push(`## You${m.para?" to "+m.para:""}${q}`,"",m.texto||"");for(const a of m.anexos||[])L.push(`- Attached ${a.nome} (${a.caminho})`);L.push("");continue}
   L.push(`## ${m.convidado?(m.convidado.nome||CURTO[m.convidado.agente]):ag}${q}`,"");
   for(const f of m.ferramentas||[]){let r=f.entrada;try{r=resumoEntrada(JSON.parse(f.entrada))||f.entrada}catch{}L.push(`> **${f.nome}** \`${String(r).replace(/\s+/g," ").replace(/`/g,"'").slice(0,200)}\`${f.erro?" (failed)":""}`)}
@@ -1647,7 +1653,7 @@ function desenharCab(){
   so.innerHTML=ic("troca",14)+"Keep only";so.onclick=()=>ficarSo({},gn);C.append(so);
   const sai=el("button",{class:"chip-sel btnc",title:`Take ${gn} out of this chat, ${CURTO[c.agente]} goes on alone`});sai.innerHTML=ic("x",14)+"Remove";sai.onclick=()=>sairDuo();C.append(sai)}
  C.scrollLeft=0;requestAnimationFrame(bordasChips);
- $("#dica").textContent=(c.sessao?`Session ${c.sessao.slice(0,8)} · `:"New session · ")+"/ for commands · @ for files · ↑ for past messages · Enter to send, Shift+Enter for a new line, drop or paste files";
+ $("#dica").textContent=(c.sessao?`Session ${c.sessao.slice(0,8)} · `:"New session · ")+"/ commands · @ files · ! shell · ↑ past messages · Enter sends, Shift+Enter new line · drop or paste files";
  $("#txt").placeholder=g?`Message ${CURTO[c.agente]} and ${g.nome||CURTO[g.agente]}…`:c.agente==="claude"?"Message Claude…":c.agente==="codex"?"Ask Codex…":"Ask Antigravity…";
  carregaCmds(c);
  if(g)$("#dica").textContent=`Both answer: ${CURTO[c.agente]} first, then ${g.nome||CURTO[g.agente]} builds on it · `+$("#dica").textContent;
@@ -1766,10 +1772,14 @@ function blocoUsuario(m,i){
  const tx=m.texto||"",cp=el("div",{class:"corpo"},tx);
  const b=el("div",{class:"m u"+(m.para?" para":"")},el("div",{class:"cab-m"},m.loop?el("span",{class:"auto",title:"Sent by the loop of this chat"},"loop · run "+m.loop):m.auto?el("span",{class:"auto",title:"Sent by Agents after the account switch"},"automatic"):null,el("span",{},m.ts?quando(m.ts):""),el("b",{},"You"),m.para?el("span",{class:"seta"},"to"):null,m.para?el("b",{},m.para):null),cp);
  if(tx.split("\n").length>14||tx.length>1400){cp.classList.add("longo");const mb=el("button",{class:"btn ghost sm mais-txt"},"Show more");mb.onclick=()=>{mb.textContent=cp.classList.toggle("longo")?"Show more":"Show less"};b.append(mb)}
+ if(m.shell){const s=m.shell;cp.classList.add("sh");cp.textContent="";cp.append(el("span",{class:"sh-p"},"$ "),tx.replace(/^!\s*/,""));
+  const pl=el("span",{class:"pill "+(s.codigo===0?"ok":"err")});pl.innerHTML=s.codigo===0?ic("check",12)+"exit 0":ic("x",12)+(s.codigo==null?"timed out after "+s.tempo_max+"s":"exit "+s.codigo);
+  b.append(el("div",{class:"sh-out",title:"You ran this. The AI gets the command and its output with your next message"},
+   el("div",{class:"sh-cab"},el("span",{html:ic("terminal",13)}),el("span",{class:"pasta"},pastaCurta(s.cwd)),el("span",{},s.duracao+"s"),pl),el("pre",{},s.saida||"(no output)")))}
  if(m.anexos&&m.anexos.length)b.append(listaAnexos(m.anexos));
  const ac=el("div",{class:"acoes-m"});
- if(tx){const bc=el("button",{class:"btn ghost",title:"Copy message"});bc.innerHTML=ic("copy",13)+"Copy";bc.onclick=()=>copiar(tx,bc);ac.append(bc)}
- if(i!=null&&podeVoltar(i)){
+ if(tx){const bc=el("button",{class:"btn ghost",title:m.shell?"Copy the command and its output":"Copy message"});bc.innerHTML=ic("copy",13)+"Copy";bc.onclick=()=>copiar(m.shell?"$ "+tx.replace(/^!\s*/,"")+"\n"+(m.shell.saida||""):tx,bc);ac.append(bc)}
+ if(i!=null&&!m.shell&&podeVoltar(i)){
   const be=el("button",{class:"btn ghost",title:"Edit and send again. The original conversation stays in Claude Code"}),br=el("button",{class:"btn ghost",title:"Send again for a new reply. The original stays in Claude Code"});
   be.innerHTML=ic("pencil",13)+"Edit";br.innerHTML=ic("refresh",13)+"Retry";be.onclick=()=>editarMsg(b,m,i);br.onclick=()=>reenviarMsg(i,null);
   ac.append(be,br)}
@@ -2349,8 +2359,10 @@ async function enviar(fixo){
  if(!t.trim()&&(proprio||!PEND.length))return;
  const pg=!proprio&&!PEND.length&&t.trim().match(/^\/(usage|new)$/i);
  if(pg){$("#txt").value="";LS.set(RASC+CHAT.id,"");ajusta();acaoPagina(pg[1].toLowerCase());return}
- pedirAviso();
+ const sh=!proprio&&!PEND.length&&/^!(?!!)\s*\S/.test(t.trim());
+ if(sh){if(SHELL)return;SHELL=true;$("#envBtn").disabled=true;toast("Running the command…")}else pedirAviso();
  let r;try{r=await api(`/api/chats/${CHAT.id}/enviar`,{texto:t,anexos:proprio?[]:PEND.map(p=>p.id)})}catch(e){toast(cap(e.message));return}
+ finally{if(sh){SHELL=false;$("#envBtn").disabled=false}}
  if(!proprio){$("#txt").value="";LS.set(RASC+CHAT.id,"");PEND=[];desenharPend();ajusta();guardaHist(t);HIST=null}
  /* a command Agents Web ran itself (clear, model, effort, loop stop...): nothing to stream */
  if(r.abrir==="modelo"){const s=$("#chips select[title=Model]");if(s){s.focus();try{s.showPicker()}catch{}}return}
@@ -2369,7 +2381,7 @@ $("#txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isC
 /* ---------- terminal habits in the message box ----------
    ↑ and ↓ walk through what you sent before (this chat first, then any chat), Shift+Tab switches the permission
    mode and Esc twice stops the reply, the same keys as in the CLIs */
-let HIST=null,ESC1=0;
+let HIST=null,ESC1=0,SHELL=false;
 function listaHist(){
  const l=[],vis=new Set(),add=t=>{t=(t||"").trim();if(t&&!vis.has(t)){vis.add(t);l.push(t)}};
  if(CHAT)for(let i=CHAT.mensagens.length-1;i>=0;i--){const m=CHAT.mensagens[i];if(m.papel==="usuario"&&!m.auto&&!m.loop)add(m.texto)}
@@ -2773,7 +2785,7 @@ function vizinho(d){const i=ORDEM.indexOf(CHAT&&CHAT.id),j=i<0?(d>0?0:ORDEM.leng
 
 /* ---------- keyboard shortcuts ---------- */
 const ATALHOS=[["Chats",[[["Ctrl","K"],"Search chats and messages"],[["Ctrl","Shift","O"],"New chat with the same agent and account"],[["Alt","↑"],"Previous chat in the list"],[["Alt","↓"],"Next chat in the list"],[["Ctrl","B"],"Show or hide the chat list"]]],
- ["Writing",[[["Enter"],"Send"],[["Shift","Enter"],"New line"],[["/"],"Commands and saved prompts, in an empty message"],[["Tab"],"Write the picked command in the box"],[["@"],"Pick a file of the chat folder"],[["↑"],"Bring back a message you sent, ↓ goes forward"],[["Shift","Tab"],"Switch the permission mode"],[["Esc"],"Twice, stops the reply that is running"],[["Ctrl","Enter"],"Send an edited message"],[["Esc"],"Close menus, dialogs and the image viewer"]]],
+ ["Writing",[[["Enter"],"Send"],[["Shift","Enter"],"New line"],[["/"],"Commands and saved prompts, in an empty message"],[["Tab"],"Write the picked command in the box"],[["@"],"Pick a file of the chat folder"],[["!"],"At the start, runs a shell command in the chat folder"],[["↑"],"Bring back a message you sent, ↓ goes forward"],[["Shift","Tab"],"Switch the permission mode"],[["Esc"],"Twice, stops the reply that is running"],[["Ctrl","Enter"],"Send an edited message"],[["Esc"],"Close menus, dialogs and the image viewer"]]],
  ["Page",[[["/"],"Jump to the message box"],[["Ctrl",","],"Settings"],[["?"],"Show this list"]]]];
 function dlgAtalhos(){
  abreDlg("Keyboard shortcuts","estreito");const B=$("#dlgB"),g=el("div",{class:"atalhos"});
