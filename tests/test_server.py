@@ -1886,13 +1886,18 @@ class TestServidor(unittest.TestCase):
         d = json.loads(arq.read_text())
         grande = "line\n" * 2000
         entrada = json.dumps({"command": "cat big.txt", "content": "y" * 5000})
+        todos = json.dumps({"todos": [{"content": "step %d " % i * 20, "status": "pending"} for i in range(40)]})
         d["mensagens"] = [{"papel": "usuario", "texto": "go", "anexos": [], "ts": 1},
                           {"papel": "assistente", "texto": "done", "ts": 2, "ferramentas": [
                               {"id": "t1", "nome": "Bash", "entrada": entrada, "saida": grande, "fim": True},
-                              {"id": "t2", "nome": "Read", "entrada": '{"file_path": "/a"}', "saida": "short", "fim": True}]}]
+                              {"id": "t2", "nome": "Read", "entrada": '{"file_path": "/a"}', "saida": "short", "fim": True},
+                              {"id": "t3", "nome": "TodoWrite", "entrada": todos, "saida": "ok", "fim": True}]}]
         arq.write_text(json.dumps(d))
         self.assertEqual(self.s.api(f"/api/chats/{c['id']}")["mensagens"][1]["ferramentas"][0]["saida"], grande)
-        f1, f2 = self.s.api(f"/api/chats/{c['id']}?leve=1")["mensagens"][1]["ferramentas"]
+        f1, f2, f3 = self.s.api(f"/api/chats/{c['id']}?leve=1")["mensagens"][1]["ferramentas"]
+        self.assertTrue(f3["cortado"])
+        self.assertLess(len(f3["entrada"]), len(todos))
+        self.assertEqual(len(json.loads(f3["entrada"])["todos"]), 9)   # a list keeps valid JSON too
         self.assertTrue(f1["cortado"])
         self.assertLess(len(f1["saida"]) + len(f1["entrada"]), 2000)
         self.assertEqual(json.loads(f1["entrada"])["command"], "cat big.txt")   # still JSON, for the summary line
@@ -1947,7 +1952,7 @@ class TestServidor(unittest.TestCase):
         self.assertIn("a.txt", m1["shell"]["saida"])
         self.assertEqual(m2["shell"]["codigo"], 3)
         self.assertEqual(m2["shell"]["saida"].split(), ["out", "err"])
-        self.assertEqual(chat["titulo"], "$ ls")
+        self.assertEqual(chat["titulo"], "New chat")   # the first real message still names the chat
         self.assertEqual(len(self.s.args_claude()), n_args)   # no AI ran
         # the next message takes both results to the AI, once
         self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "what failed?"})
@@ -1974,6 +1979,31 @@ class TestServidor(unittest.TestCase):
         self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "!ls"}, esperado=400)
         self.s.espera_parado(c["id"])
         self.assertIn(f"$ pwd\n{pasta}\n(exit code 0)", self.ultimo_prompt_claude())
+        # a stopped reply keeps the results for the next message
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "!echo kept"})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "slow two"})
+        time.sleep(0.4)
+        self.s.api(f"/api/chats/{c['id']}/parar", {})
+        chat = self.s.espera_parado(c["id"], 15)
+        self.assertEqual([x["cmd"] for x in chat.get("shell_pend") or []], ["echo kept"])
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "after the stop"})
+        self.s.espera_parado(c["id"])
+        self.assertIn("$ echo kept\nkept\n(exit code 0)", self.ultimo_prompt_claude())
+        self.assertNotIn("shell_pend", self.s.api(f"/api/chats/{c['id']}"))
+
+    def test_editar_depois_de_um_comando_shell(self):
+        c = self.novo_chat()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "first"})
+        chat = self.s.espera_parado(c["id"])
+        u1 = chat["mensagens"][1]["uuid"]
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "!true"})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "second"})
+        self.s.espera_parado(c["id"])
+        self.s.api(f"/api/chats/{c['id']}/reenviar", {"indice": 3, "texto": "second, edited"})
+        chat = self.s.espera_parado(c["id"])
+        args = self.s.args_claude()[-1]
+        self.assertEqual(args[args.index("--resume-session-at") + 1], u1)
+        self.assertEqual([m["texto"] for m in chat["mensagens"]][-2:], ["second, edited", "echo: second, edited"])
 
 
 class TestShell(unittest.TestCase):
@@ -1990,8 +2020,11 @@ class TestShell(unittest.TestCase):
                 a = server.roda_shell("echo start; sleep 30; echo never", sys.argv[2], tempo=1)
                 a["levou"] = time.time() - t
                 b = server.roda_shell("head -c 3000000 /dev/zero | tr '\\\\0' x; echo; echo END", sys.argv[2])
+                t = time.time()
+                c = server.roda_shell("echo hi; sleep 4 &", sys.argv[2], tempo=20)
+                c["levou"] = time.time() - t
                 print(json.dumps({"a": a, "b_len": len(b["saida"]), "b_fim": b["saida"][-4:], "b_cod": b["codigo"],
-                                  "b_meio": "bytes left out" in b["saida"]}))
+                                  "b_meio": "bytes left out" in b["saida"], "c": c}))
             """)
             env = {"HOME": str(tmp), "PATH": "/usr/bin:/bin", "TZ": "UTC"}
             r = subprocess.run([sys.executable, "-c", codigo, str(SERVIDOR.parent), str(tmp)], env=env,
@@ -2003,6 +2036,9 @@ class TestShell(unittest.TestCase):
             self.assertLess(out["a"]["levou"], 10)
             self.assertEqual((out["b_cod"], out["b_fim"], out["b_meio"]), (0, "END\n", True))
             self.assertLess(out["b_len"], 40000)
+            # a program left in the background with the pipe open does not hold the answer
+            self.assertEqual((out["c"]["codigo"], out["c"]["saida"].strip()), (0, "hi"))
+            self.assertLess(out["c"]["levou"], 5)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

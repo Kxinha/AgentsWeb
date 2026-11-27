@@ -5,7 +5,7 @@
 # https://github.com/gabrielmf1998/Agents-Web (MIT license)
 import json, os, sys, time, threading, subprocess, signal, secrets, re, ipaddress, errno
 import shutil, uuid, urllib.parse, http.server, socketserver, html, mimetypes, platform
-import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip
+import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
 VERSAO = "2.4.0"
@@ -1776,6 +1776,12 @@ class Execucao:
                     compactar = atual.pop("compactar", False)
                     if not self.msg["erro"] and not self.parado:
                         atual.pop("ponte", None)  # what it missed before Keep only went in with this reply
+                        if self.shell:
+                            resto = [x for x in atual.get("shell_pend") or [] if x not in self.shell]
+                            if resto:
+                                atual["shell_pend"] = resto
+                            else:
+                                atual.pop("shell_pend", None)
                         if compactar and self.msg["texto"]:
                             # a web /compact (agy, Codex): this reply is the summary; the next message
                             # opens a fresh session that starts from it
@@ -1889,7 +1895,7 @@ def gerar_titulo(c):
     """A short title from the first exchange, written by Claude Haiku with no tools, no settings, no MCP and
     no saved session (about 800 tokens). None when no Claude login can do it."""
     msgs = c.get("mensagens") or []
-    u = next((m for m in msgs if m.get("papel") == "usuario"), None)
+    u = next((m for m in msgs if m.get("papel") == "usuario" and not m.get("shell")), None)
     if not u:
         return None
     texto = (u.get("texto") or "").strip()
@@ -2040,9 +2046,10 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
                 nomear = len(texto.strip()) >= 15
                 chat["nomear_depois"] = not nomear
         # commands you ran with ! go to the AI with this message (not with a raw CLI command, which must go alone)
+        # (they stay in the chat until a reply goes through, so a failed or stopped run does not lose them)
         shell = None
         if chat.get("shell_pend") and not (chat["agente"] == "claude" and not anexos and CMD_RE.match(texto.strip())):
-            shell = chat.pop("shell_pend")
+            shell = list(chat["shell_pend"])
         gravar_chat(chat)
         ex = Execucao(chat, texto if prompt_real is None else prompt_real, anexos, oculta=oculta, debate=debate)
         ex.shell = shell
@@ -2058,7 +2065,7 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
 def _anterior(c, i):
     """The last message before i that the chat's own AI wrote or got straight from you."""
     i -= 1
-    while i >= 0 and (c["mensagens"][i].get("convidado") or c["mensagens"][i].get("para")):
+    while i >= 0 and (c["mensagens"][i].get("convidado") or c["mensagens"][i].get("para") or c["mensagens"][i].get("shell")):
         i -= 1
     return i
 
@@ -2981,7 +2988,11 @@ def transcricao(msgs, anfitriao):
     partes = []
     for m in msgs:
         t = (m.get("texto") or "").strip()
-        if m.get("papel") == "usuario":
+        if m.get("papel") == "usuario" and m.get("shell"):
+            autor = "User ran a shell command in the chat folder"
+            s = m["shell"].get("saida") or ""
+            t = f"$ {t[1:].strip()}\n{s[:SHELL_CTX // 3] + chr(10) + '… (cut) …' + chr(10) + s[-SHELL_CTX * 2 // 3:] if len(s) > SHELL_CTX else s}"
+        elif m.get("papel") == "usuario":
             autor = f"User (to {m['para']})" if m.get("para") else "User"
         else:
             autor = (m.get("convidado") or {}).get("nome") or anfitriao
@@ -5626,16 +5637,28 @@ def roda_shell(cmd, cwd, tempo=SHELL_TEMPO):
     t0 = time.time()
     p = subprocess.Popen(args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          env=env, start_new_session=not WIN)
-    estourou = []
-    tm = threading.Timer(tempo, lambda: (estourou.append(1), mata_arvore(p, True)))
-    tm.daemon = True
-    tm.start()
-    cab, cauda, total = bytearray(), bytearray(), 0
-    try:
-        while True:
-            b = p.stdout.read1(65536)
-            if not b:
-                break
+    # a reader thread, so a program left running in the background (`!code .`, `!sleep 99 &`) that keeps the
+    # output pipe open cannot hold the request: once the shell itself is gone it gets a moment, then we stop
+    # reading and leave it running
+    fila = queue.Queue()
+
+    def le():
+        try:
+            for b in iter(lambda: p.stdout.read1(65536), b""):
+                fila.put(b)
+        except (OSError, ValueError):
+            pass
+        fila.put(None)
+    threading.Thread(target=le, daemon=True).start()
+    cab, cauda, total, estourou, saiu = bytearray(), bytearray(), 0, False, None
+    while True:
+        try:
+            b = fila.get(timeout=0.25)
+        except queue.Empty:
+            b = b""
+        if b is None:
+            break
+        if b:
             total += len(b)
             if len(cab) < SHELL_CABECA:
                 n = SHELL_CABECA - len(cab)
@@ -5644,21 +5667,39 @@ def roda_shell(cmd, cwd, tempo=SHELL_TEMPO):
             cauda += b
             if len(cauda) > SHELL_CAUDA * 2:
                 del cauda[:-SHELL_CAUDA]
-    finally:
-        p.stdout.close()
-        try:
-            p.wait(10)
-        except subprocess.TimeoutExpired:
-            mata_arvore(p, True)
-        tm.cancel()
-    cortou = len(cauda) > SHELL_CAUDA
-    if cortou:
+            continue
+        agora = time.time()
+        if not estourou and agora - t0 > tempo:
+            estourou = True
+            mata_grupo(p)
+            saiu = agora   # whatever is left gets two more seconds to arrive
+        elif saiu is None and p.poll() is not None:
+            saiu = agora
+        if saiu is not None and agora - saiu > 1.5:
+            break
+    try:
+        p.wait(5)
+    except subprocess.TimeoutExpired:
+        mata_grupo(p)
+    if len(cauda) > SHELL_CAUDA:
         del cauda[:-SHELL_CAUDA]
-    saida = cab.decode(errors="replace") + (f"\n… {total - len(cab) - len(cauda)} bytes left out …\n" if cortou else "") \
+    fora = total - len(cab) - len(cauda)
+    saida = cab.decode(errors="replace") + (f"\n… {fora} bytes left out …\n" if fora > 0 else "") \
         + cauda.decode(errors="replace")
     saida = ANSI_RE.sub("", saida).replace("\r\n", "\n")
     return {"saida": saida, "codigo": None if estourou else p.returncode, "duracao": round(time.time() - t0, 1),
             "tempo_max": tempo if estourou else None}
+
+
+def mata_grupo(p):
+    """Kill a ! command and what it started, even when the shell itself already ended."""
+    if WIN:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        return
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 def rodar_shell(cid, cmd):
@@ -5676,11 +5717,8 @@ def rodar_shell(cid, cmd):
         c = ler_chat(cid)
         c["mensagens"].append({"papel": "usuario", "texto": "!" + cmd, "anexos": [], "ts": ts,
                                "shell": {**r, "cwd": cwd}})
-        pend = (c.get("shell_pend") or []) + [{"cmd": cmd, "saida": r["saida"], "codigo": r["codigo"]}]
+        pend = (c.get("shell_pend") or []) + [{"cmd": cmd, "saida": r["saida"], "codigo": r["codigo"], "ts": ts}]
         c["shell_pend"] = pend[-5:]
-        if c["titulo"] in ("New chat", "Novo chat"):
-            c["titulo"] = ("$ " + cmd.splitlines()[0])[:60]
-            c["titulo_auto"] = True
         gravar_chat(c)
     return {"ok": True, "chat": True}
 
@@ -5711,11 +5749,21 @@ def _corta_entrada(v):
         return v[:LEVE_ENTRADA]
     if not isinstance(j, dict):
         return v[:LEVE_ENTRADA]
-    # keep it valid JSON, so the card still finds the command or path to show in its summary line
-    j = {k: (x[:LEVE_ENTRADA // 3] + " …" if isinstance(x, str) and len(x) > LEVE_ENTRADA // 3 else x)
-         for k, x in j.items()}
-    r = json.dumps(j, ensure_ascii=False)
-    return r if len(r) < len(v) and len(r) <= LEVE_ENTRADA * 3 else v[:LEVE_ENTRADA]
+    # keep it valid JSON, so the card still finds the command, path or question to show in its summary line
+    def curto(x, n):
+        if isinstance(x, str):
+            return x[:n] + " …" if len(x) > n else x
+        if isinstance(x, list):
+            return [curto(y, 120) for y in x[:8]] + (["…"] if len(x) > 8 else [])
+        if isinstance(x, dict):
+            return {k: curto(y, 120) for k, y in list(x.items())[:20]}
+        return x
+    for r in (json.dumps({k: curto(x, LEVE_ENTRADA // 3) for k, x in j.items()}, ensure_ascii=False),
+              json.dumps({k: x for k, x in j.items() if isinstance(x, (int, float, bool)) or
+                          isinstance(x, str) and len(x) <= 300}, ensure_ascii=False)):
+        if len(r) < len(v) and len(r) <= LEVE_ENTRADA * 3:
+            return r
+    return v if len(v) <= LEVE_ENTRADA * 3 else "{}"
 
 
 def chat_leve(c):
@@ -5752,12 +5800,13 @@ def ferramenta_inteira(c, i, fid):
 # hidden folders and the usual heavy ones. Cached a few seconds per folder.
 PULA_DIRS = {"node_modules", "__pycache__", "venv", ".venv", "target", "build", "dist", "out", ".git",
              "site-packages", "vendor", ".cache", "Steam", "steamapps", "snap", ".local", ".var"}
-_ARQS = {}
+_ARQS, _ARQS_TRAVA = {}, threading.Lock()
 
 
 def arquivos_da_pasta(base, limite=20000):
     agora = time.time()
-    c = _ARQS.get(base)
+    with _ARQS_TRAVA:
+        c = _ARQS.get(base)
     if c and agora - c[0] < 15:
         return c[1]
     lista = []
@@ -5776,14 +5825,15 @@ def arquivos_da_pasta(base, limite=20000):
             nivel = d[len(raiz):].count(os.sep) + 1 if d != base else 0
             subs[:] = sorted(s for s in subs if not s.startswith(".") and s not in PULA_DIRS)[:200] \
                 if nivel < fundo else []
-            rel = d[len(raiz):] if d != base else ""
-            lista += [os.path.join(rel, n) for n in sorted(nomes) if not n.startswith(".")][:500]
+            rel = (d[len(raiz):] if d != base else "").replace(os.sep, "/")
+            lista += [f"{rel}/{n}" if rel else n for n in sorted(nomes) if not n.startswith(".")][:500]
             if len(lista) >= limite or time.time() > fim:
                 break
         lista = lista[:limite]
-    _ARQS[base] = (agora, lista)
-    if len(_ARQS) > 20:
-        _ARQS.pop(next(iter(_ARQS)))
+    with _ARQS_TRAVA:
+        _ARQS[base] = (agora, lista)
+        while len(_ARQS) > 20:
+            _ARQS.pop(next(iter(_ARQS)))
     return lista
 
 
@@ -5794,7 +5844,9 @@ def busca_arquivos(base, q, n=40):
     q = q.strip().lower()
     if not q:
         return sorted(lista, key=lambda p: (p.count("/"), len(p)))[:n]
-    padrao = re.compile(".*?".join(map(re.escape, q)))
+    def em_ordem(s):
+        it = iter(s)
+        return all(ch in it for ch in q)
     pontos = []
     for p in lista:
         pl = p.lower()
@@ -5805,7 +5857,7 @@ def busca_arquivos(base, q, n=40):
             s = 1
         elif q in pl:
             s = 2
-        elif padrao.search(pl):
+        elif em_ordem(pl):
             s = 3
         else:
             continue

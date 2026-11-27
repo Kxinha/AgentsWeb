@@ -1766,7 +1766,7 @@ async function acaoFila(i,acao){
   if(acao==="enviar"){await abrir(CHAT.id,true)}else{CHAT.fila=r.fila;desenharFila()}carregarEstado()}catch(e){toast(cap(e.message))}
 }
 /* like the server: the other AI's replies (and your messages to it) are skipped, the branch starts at the last reply of the chat's own AI */
-function podeVoltar(i){if(!CHAT||CHAT.agente!=="claude")return false;const ms=CHAT.mensagens;if(ms[i]&&ms[i].para)return false;let j=i-1;while(j>=0&&(ms[j].convidado||ms[j].para))j--;const k=CHAT.assumiu;if(k&&j<k.em)return true;   // before or right after a Keep only: it starts again from there
+function podeVoltar(i){if(!CHAT||CHAT.agente!=="claude")return false;const ms=CHAT.mensagens;if(ms[i]&&ms[i].para)return false;let j=i-1;while(j>=0&&(ms[j].convidado||ms[j].para||ms[j].shell))j--;const k=CHAT.assumiu;if(k&&j<k.em)return true;   // before or right after a Keep only: it starts again from there
 if(j<0)return true;const a=ms[j];return!!(a&&a.papel==="assistente"&&a.uuid&&CHAT.sessao)}
 function blocoUsuario(m,i){
  const tx=m.texto||"",cp=el("div",{class:"corpo"},tx);
