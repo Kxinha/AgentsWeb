@@ -567,59 +567,115 @@ def caminho_chat(cid):
 MAX_SIDS_CONV = 200   # sessions of other AIs a chat keeps track of (to hide and delete them with it)
 
 
+def _anexos_do_chat(c):
+    """Ids of the files a chat holds: attached to its messages or to the ones waiting in its queue (ids there)."""
+    out = [a.get("id") for m in c.get("mensagens") or [] for a in m.get("anexos") or []]
+    out += [a.get("id") if isinstance(a, dict) else a for f in c.get("fila") or [] for a in f.get("anexos") or []]
+    return [x for x in out if isinstance(x, str) and x]
+
+
+def _apagar_anexos(soltos):
+    """Remove candidate uploads under the same lock used to send, queue and fork messages."""
+    livres = 0
+    with trava:
+        resta = set(soltos)
+        for p in CHATS.glob("*.json"):
+            if not resta:
+                break
+            try:
+                bruto = p.read_text(errors="replace")
+            except FileNotFoundError:
+                continue
+            except OSError:
+                return 0   # a chat that cannot be read may hold any of them: preserve the uploads
+            # a plain text match on the 16 hex id: cheaper than parsing every chat, and a chat file that no
+            # longer parses (cut by a crash) still protects the files it names
+            resta = {aid for aid in resta if aid not in bruto}
+        for ex in list(EXECS.values()):
+            if not ex.acabou:
+                resta -= {a.get("id") for a in ex.anexos or []}
+        for aid in soltos:
+            if aid not in resta:
+                continue
+            try:
+                meta = ler_anexo(aid)
+                if not meta:
+                    continue
+                alvo = Path(meta["caminho"]).resolve()
+                if UPLOADS.resolve() in alvo.parents and alvo.is_file():
+                    tam = alvo.stat().st_size
+                    alvo.unlink()
+                    livres += tam
+                    try:
+                        alvo.parent.rmdir()
+                    except OSError:
+                        pass
+                (UPLOADS / (aid + ".json")).unlink(missing_ok=True)
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                # a file held open (Windows) or a broken record: keep it, the chats are gone anyway
+                print(f"upload {aid} not deleted: {e}", file=sys.stderr)
+    return livres
+
+
 def apagar_chats(ids, arquivos=False, sessoes=False):
     feitos, pulados, livres, erros = 0, [], 0, []
+    soltos = set()   # candidate uploads from the chats actually deleted
     for cid in ids or []:
         caminho_chat(cid)  # validate every id before deleting any
-    for cid in ids or []:
-        ex = EXECS.get(cid)
-        if ex and not ex.acabou:
-            pulados.append(cid)
-            continue
-        arq = caminho_chat(cid)
-        if not arq.exists():
-            continue
-        try:
-            c = json.loads(arq.read_text())
-        except Exception:
-            c = {}
-        if sessoes and conta_por_id(c.get("conta", "")):
-            # a fork shares its parent's session until its first reply: only delete what no other chat uses
-            outros = set()
-            for r in listar_chats():
-                if r["id"] != cid and r["id"] not in ids:
-                    outros |= {r.get("sessao")} | set(r.get("antigas") or []) | set(r.get("sids_conv") or [])
-            meus = ([] if c.get("fork") else [c.get("sessao")]) + list(c.get("antigas") or [])
-            pares = [(c["conta"], x) for x in meus if x and x not in outros]
-            # the sessions of the AIs called into this chat (Call another AI), on their own accounts
-            cc = c.get("contas_conv") or {}
-            pares += [(cc[x], x) for x in c.get("sids_conv") or [] if x and cc.get(x) and x not in outros]
-            for conta_id, sid in dict.fromkeys(pares):
-                if not conta_por_id(conta_id):
+    try:
+        for cid in ids or []:
+            ex = EXECS.get(cid)
+            if ex and not ex.acabou:
+                pulados.append(cid)
+                continue
+            arq = caminho_chat(cid)
+            if not arq.exists():
+                continue
+            try:
+                c = json.loads(arq.read_text())
+            except Exception:
+                c = {}
+            with trava:
+                # a reply or a queued message may have started since the first check: look again before
+                # touching its sessions, and take the files the chat holds right now
+                ex = EXECS.get(cid)
+                if ex and not ex.acabou:
+                    pulados.append(cid)
                     continue
-                try:
-                    livres += apagar_sessao(conta_por_id(conta_id), sid)
-                except ValueError as e:
-                    erros.append(f"{c.get('titulo', cid)}: {e}")
-        if arquivos:
-            for m in c.get("mensagens", []):
-                for a in m.get("anexos") or []:
-                    meta = ler_anexo(a.get("id"))
-                    if not meta:
-                        continue
-                    alvo = Path(meta["caminho"]).resolve()
-                    if UPLOADS.resolve() in alvo.parents and alvo.is_file():
-                        livres += alvo.stat().st_size
-                        alvo.unlink()
+                if sessoes and conta_por_id(c.get("conta", "")):
+                    # a fork shares its parent's session until its first reply: only delete what no other chat uses
+                    outros = set()
+                    for r in listar_chats():
+                        if r["id"] != cid and r["id"] not in ids:
+                            outros |= {r.get("sessao")} | set(r.get("antigas") or []) | set(r.get("sids_conv") or [])
+                    meus = ([] if c.get("fork") else [c.get("sessao")]) + list(c.get("antigas") or [])
+                    pares = [(c["conta"], x) for x in meus if x and x not in outros]
+                    # the sessions of the AIs called into this chat (Call another AI), on their own accounts
+                    cc = c.get("contas_conv") or {}
+                    pares += [(cc[x], x) for x in c.get("sids_conv") or [] if x and cc.get(x) and x not in outros]
+                    for conta_id, sid in dict.fromkeys(pares):
+                        if not conta_por_id(conta_id):
+                            continue
                         try:
-                            alvo.parent.rmdir()
-                        except OSError:
-                            pass
-                    (UPLOADS / (a["id"] + ".json")).unlink(missing_ok=True)
-        arq.unlink(missing_ok=True)
-        EXECS.pop(cid, None)
-        troca_fixado(cid, "cli:" + c["sessao"] if c.get("sessao") and not sessoes and SID_RE.fullmatch(c["sessao"]) else None)
-        feitos += 1
+                            livres += apagar_sessao(conta_por_id(conta_id), sid)
+                        except ValueError as e:
+                            erros.append(f"{c.get('titulo', cid)}: {e}")
+                if arquivos:
+                    try:
+                        soltos.update(_anexos_do_chat(json.loads(arq.read_text())))
+                    except Exception:
+                        pass   # gone meanwhile, or a chat file that does not read: no files to free
+                arq.unlink(missing_ok=True)
+                EXECS.pop(cid, None)
+            troca_fixado(cid, "cli:" + c["sessao"] if c.get("sessao") and not sessoes and SID_RE.fullmatch(c["sessao"]) else None)
+            feitos += 1
+    finally:
+        # the chats already gone free their files even when a later one fails
+        if soltos:
+            try:
+                livres += _apagar_anexos(soltos)
+            except Exception as e:   # never turn a done delete into an error, nor hide an earlier one
+                print(f"freeing uploads failed: {e}", file=sys.stderr)
     return {"apagados": feitos, "pulados": pulados, "liberado": livres, "erros": erros}
 
 
@@ -2150,21 +2206,22 @@ def reenviar(cid, i, texto):
 
 def bifurcar(cid, i):
     """A new chat with the conversation up to reply i; its first message branches the CLI session there."""
-    c = ler_chat(cid)
-    try:
-        i = int(i)
-    except (TypeError, ValueError):
-        raise ValueError("message not found")
-    if not 0 <= i < len(c["mensagens"]) or c["mensagens"][i].get("papel") != "assistente":
-        raise ValueError("pick a reply to fork from")
-    a = c.get("assumiu")
-    if a and _anterior(c, i + 1) < a["em"]:
-        raise ValueError("fork from a reply written after the chat switched AI")
-    em = _ponto_de_volta(c, i + 1)
-    n = novo_chat({**{k: c[k] for k in ("agente", "conta", "modelo", "perm", "effort", "cwd")},
-                   "titulo": ("Fork of " + c["titulo"])[:120], "sessao": c.get("sessao", "")})
+    # under the lock from the first read: deleting the original with its files must not free the ones the
+    # copy is about to hold (and the copy takes the messages as they are)
     with trava:
-        n = ler_chat(n["id"])
+        c = ler_chat(cid)
+        try:
+            i = int(i)
+        except (TypeError, ValueError):
+            raise ValueError("message not found")
+        if not 0 <= i < len(c["mensagens"]) or c["mensagens"][i].get("papel") != "assistente":
+            raise ValueError("pick a reply to fork from")
+        a = c.get("assumiu")
+        if a and _anterior(c, i + 1) < a["em"]:
+            raise ValueError("fork from a reply written after the chat switched AI")
+        em = _ponto_de_volta(c, i + 1)
+        n = novo_chat({**{k: c[k] for k in ("agente", "conta", "modelo", "perm", "effort", "cwd")},
+                       "titulo": ("Fork of " + c["titulo"])[:120], "sessao": c.get("sessao", "")})
         n["mensagens"] = json.loads(json.dumps(c["mensagens"][:i + 1]))
         n["fork"] = {"em": em}
         gravar_chat(n)
@@ -5392,8 +5449,18 @@ class H(http.server.BaseHTTPRequestHandler):
                     item = f.pop(i)
                     c["fila"] = f
                     gravar_chat(c)
-                if d.get("acao") == "enviar":
-                    enviar(cid, item.get("texto", ""), item.get("anexos"))
+                    if d.get("acao") == "enviar":
+                        # still under the lock: deleting another chat must not free its files in between
+                        try:
+                            enviar(cid, item.get("texto", ""), item.get("anexos"))
+                        except Exception:
+                            # the send failed: put the message back where it was instead of losing it
+                            c = ler_chat(cid)
+                            f = c.get("fila") or []
+                            f.insert(min(i, len(f)), item)
+                            c["fila"] = f
+                            gravar_chat(c)
+                            raise
                 return self.resp(200, {"ok": True, "fila": f})
             if acao == "parar":
                 ex = EXECS.get(cid)

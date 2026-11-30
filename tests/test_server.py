@@ -602,6 +602,77 @@ class TestServidor(unittest.TestCase):
         self.s.api(f"/api/chats/{c['id']}", esperado=404)
         self.s.api("/api/chats/apagar", {"ids": ["../../etc"]}, esperado=400)
 
+    def test_apagar_com_arquivos_mantem_os_de_outros_chats(self):
+        """Deleting a chat with its files keeps the ones a fork or a queued message of another chat still uses."""
+        uploads = self.s.home / ".local/share/agents-web/uploads"
+
+        def sobe(nome, dados):
+            st, b, _ = self.s.pedir("POST", "/api/upload?nome=" + nome, dados,
+                                    {"X-Token": self.s.token, "Content-Type": "application/octet-stream"})
+            self.assertEqual(st, 200)
+            return json.loads(b)
+
+        def guardado(a):
+            return Path(a["caminho"]).exists(), (uploads / (a["id"] + ".json")).exists()
+
+        x, y, z = sobe("x.txt", b"x" * 100), sobe("y.txt", b"y" * 200), sobe("z.txt", b"z" * 400)
+        a = self.novo_chat()
+        self.s.api(f"/api/chats/{a['id']}/enviar", {"texto": "first file", "anexos": [x["id"]]})
+        self.s.espera_parado(a["id"])
+        b = self.s.api(f"/api/chats/{a['id']}/bifurcar", {"indice": 1})   # the fork holds x too
+        self.s.api(f"/api/chats/{a['id']}/enviar", {"texto": "two more", "anexos": [y["id"], z["id"]]})
+        self.s.espera_parado(a["id"])
+        # another chat has y in its queue only (the reply it waited for was stopped, so it stays there)
+        c = self.novo_chat()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "hang here"})
+        r = self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "queued file", "anexos": [y["id"]]})
+        self.assertEqual(r["fila"], 1)
+        self.s.api(f"/api/chats/{c['id']}/parar", {})
+        self.assertEqual(len(self.s.espera_parado(c["id"])["fila"]), 1)
+
+        r = self.s.api("/api/chats/apagar", {"ids": [a["id"]], "arquivos": True})
+        self.assertEqual((r["apagados"], r["liberado"]), (1, 400))
+        self.assertEqual(guardado(x), (True, True))
+        self.assertEqual(guardado(y), (True, True))
+        self.assertEqual(guardado(z), (False, False))
+        # the queued message still goes with its file
+        self.s.api(f"/api/chats/{c['id']}/fila", {"i": 0, "acao": "enviar"})
+        chat = self.s.espera_parado(c["id"])
+        ultima = [m for m in chat["mensagens"] if m["papel"] == "usuario"][-1]
+        self.assertEqual((ultima["texto"], [m["id"] for m in ultima["anexos"]]), ("queued file", [y["id"]]))
+        self.assertEqual(chat["mensagens"][-1]["texto"], "echo: queued file")
+        # deleting the last chats that use them frees them as well
+        r = self.s.api("/api/chats/apagar", {"ids": [b["id"], c["id"]], "arquivos": True})
+        self.assertEqual((r["apagados"], r["liberado"]), (2, 300))
+        self.assertEqual(guardado(x), (False, False))
+        self.assertEqual(guardado(y), (False, False))
+
+    def test_apagar_com_arquivos_e_um_chat_quebrado(self):
+        """A chat file cut by a crash keeps the files it names, and does not stop the others from being freed."""
+        uploads = self.s.home / ".local/share/agents-web/uploads"
+        chats = self.s.home / ".local/share/agents-web/chats"
+
+        def sobe(nome, dados):
+            st, b, _ = self.s.pedir("POST", "/api/upload?nome=" + nome, dados,
+                                    {"X-Token": self.s.token, "Content-Type": "application/octet-stream"})
+            self.assertEqual(st, 200)
+            return json.loads(b)
+
+        x, w = sobe("x.txt", b"x" * 100), sobe("w.txt", b"w" * 300)
+        a = self.novo_chat()
+        self.s.api(f"/api/chats/{a['id']}/enviar", {"texto": "files", "anexos": [x["id"], w["id"]]})
+        self.s.espera_parado(a["id"])
+        quebrado = chats / "badbadbadbad.tmp-broken.json"
+        quebrado.write_text('{"mensagens": [{"anexos": [{"id": "%s"' % x["id"])   # cut mid write
+        try:
+            r = self.s.api("/api/chats/apagar", {"ids": [a["id"]], "arquivos": True})
+        finally:
+            quebrado.unlink()
+        self.assertEqual((r["apagados"], r["liberado"]), (1, 300))
+        self.assertTrue(Path(x["caminho"]).exists())
+        self.assertFalse(Path(w["caminho"]).exists())
+        self.assertFalse((uploads / (w["id"] + ".json")).exists())
+
     # ---------------------------------------------------------------- approvals, questions, plans
     def respostas_ctl(self):
         return {d["response"]["request_id"]: d["response"]["response"] for d in self.s.stdin_claude()
