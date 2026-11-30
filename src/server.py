@@ -8,7 +8,7 @@ import shutil, uuid, urllib.parse, http.server, socketserver, html, mimetypes, p
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.7.0"
+VERSAO = "2.8.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -716,6 +716,10 @@ def novo_chat(dados):
     }
     if dados.get("ajustado"):
         chat["ajustado"] = True
+    if agente == "claude":
+        # Claude in Chrome: the Settings default is taken when the chat is made, so changing it later never hands
+        # the browser to chats that did not choose it
+        chat["chrome"] = bool(dados["chrome"] if "chrome" in dados else CFG["padrao"].get("chrome"))
     gravar_chat(chat)
     return chat
 
@@ -1260,6 +1264,9 @@ class Execucao:
                 cmd += ["--permission-mode", c["perm"]]
             if c.get("effort"):
                 cmd += ["--effort", c["effort"]]
+            if chrome_do_chat(c):
+                # Claude in Chrome, like /chrome in the terminal: its browser tools through the extension
+                cmd += ["--chrome"]
             if c.get("sessao"):
                 cmd += ["--resume", c["sessao"]]
                 if isinstance(c.get("fork"), dict):
@@ -2221,6 +2228,7 @@ def bifurcar(cid, i):
             raise ValueError("fork from a reply written after the chat switched AI")
         em = _ponto_de_volta(c, i + 1)
         n = novo_chat({**{k: c[k] for k in ("agente", "conta", "modelo", "perm", "effort", "cwd")},
+                       "chrome": bool(c.get("chrome")),
                        "titulo": ("Fork of " + c["titulo"])[:120], "sessao": c.get("sessao", "")})
         n["mensagens"] = json.loads(json.dumps(c["mensagens"][:i + 1]))
         n["fork"] = {"em": em}
@@ -2546,14 +2554,14 @@ DESC_CLAUDE = {
     "fewer-permission-prompts": "Allow common read-only commands", "update-config": "Change Claude Code settings",
     "claude-api": "Claude API reference", "dataviz": "Charts and dashboards", "design": "Design work",
 }
-OCULTOS_CLAUDE = {"clear", "model", "effort", "config", "color", "focus", "heapdump", "doctor", "reload-plugins",
+OCULTOS_CLAUDE = {"clear", "model", "effort", "config", "chrome", "mcp", "color", "focus", "heapdump", "doctor", "reload-plugins",
                   "reload-skills", "keybindings-help", "design-consent", "design-revoke", "list-agents", "team-onboarding",
                   "skill-doctor", "run-skill-generator", "workflow-launch-exec", "auto-mode-setup", "design-sync"}
 _CMDS_AGY = {"t": 0, "v": []}
 
 
 CMDS_CLAUDE_BASE = ("compact", "context", "usage", "init", "review", "security-review", "code-review", "simplify",
-                    "schedule", "agents", "mcp", "recap", "loop")
+                    "schedule", "agents", "recap", "loop")
 
 
 def e_comando_claude(nome, conta_id):
@@ -2607,7 +2615,11 @@ def comandos(agente, conta):
     web += [{"nome": "loop", "args": "[5m|1h] <prompt>",
              "desc": "Keep working by itself: the prompt runs again every 5m, 1h... or at the AI's own pace. "
                      "/loop stop ends it", "fonte": "web" if agente != "claude" else "cli"},
-            {"nome": "model", "args": "<model>", "desc": "Model of this chat", "fonte": "web"}]
+            {"nome": "model", "args": "<model>", "desc": "Model of this chat", "fonte": "web"},
+            {"nome": "mcp", "desc": "MCP servers of this AI: state, sign in (Notion...), add and remove", "fonte": "web"}]
+    if agente == "claude":
+        web.append({"nome": "chrome", "args": "[on|off]", "desc": "Claude in Chrome: let Claude use your browser in this chat",
+                    "fonte": "web"})
     web.append({"nome": "effort", "args": "<level>", "desc": "Thinking effort of this chat"
                 + (" (the same model at another level)" if agente == "agy" else ""), "fonte": "web"})
     web += [{"nome": "usage", "desc": "Open the Usage page", "fonte": "ui"},
@@ -2688,6 +2700,19 @@ def tratar_comando(cid, texto, substitui=None):
             return None   # "/model is too slow, ..." is a sentence, not a model id
         if nome == "clear" and arg:
             return None
+        if nome == "mcp" and not arg:
+            return {"ok": True, "abrir": "mcp"}
+        if nome == "chrome" and ag == "claude":
+            a = arg.lower()
+            if a in ("", "status"):
+                return {"ok": True, "abrir": "chrome"}
+            if a not in ("on", "off", "enable", "disable"):
+                return None
+            c["chrome"] = a in ("on", "enable")
+            gravar_chat(c)
+            n = len(chrome_pontes())
+            return {"ok": True, "chat": True, "aviso": ("Chrome on for this chat" + ("" if n else
+                    ": no browser is connected yet, see /chrome")) if c["chrome"] else "Chrome off for this chat"}
         if nome == "model":
             if not arg:
                 return {"ok": True, "abrir": "modelo"}
@@ -3785,6 +3810,382 @@ def login_dispositivo(conta):
             mata_arvore(p, forte=True)
         raise ValueError("Codex did not show a sign in code: " + (info["saida"].strip()[-400:] or "no output"))
     return {"url": info["url"], "codigo": info["codigo"]}
+
+
+# ---------------------------------------------------------------- MCP servers and Claude in Chrome
+# What the CLIs do in a terminal (/mcp, claude mcp login, /chrome), bridged to the page: list each account's MCP
+# servers with their state, add and remove them, sign in to the ones that use OAuth (Notion...), and turn Claude
+# in Chrome on per chat. Everything goes through the CLIs' own commands, so the terminal sees the same servers.
+MCP_NOME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
+MCP_PRESETS = [{"id": "notion", "nome": "Notion", "url": "https://mcp.notion.com/mcp",
+                "desc": "Search, read and edit your Notion pages and databases (official server, sign in with Notion)",
+                "agentes": ["claude", "codex"]}]
+_MCP_CACHE = {}          # account id -> {"t", "v"}
+_MCP_TRAVAS = {}         # account id -> lock around its `mcp list`
+MCP_LOGINS = {}          # login id -> MCPLogin
+AGY_MCP = HOME / ".gemini/config/mcp_config.json"
+
+
+def _mcp_estado(txt):
+    t = (txt or "").lower()
+    if re.search(r"\bconnected\b", t) and "fail" not in t and "not" not in t:
+        return "ok"
+    if "auth" in t:
+        return "login"
+    if "pending" in t or "approval" in t:
+        return "pendente"
+    if "disabled" in t:
+        return "desligado"
+    return "erro" if t else ""
+
+
+def chrome_do_chat(c):
+    """Claude in Chrome for this chat: its own switch, set from the Settings default when the chat was made."""
+    return c.get("agente") == "claude" and bool(c.get("chrome"))
+
+
+def mcp_listar(conta, forcar=False):
+    """The MCP servers an account's CLI loads (user scope and claude.ai connectors for Claude): name, target,
+    state (ok, login, erro, desligado, pendente, "" when the CLI does not check it) and what the page can do."""
+    inicio = time.time()
+    # one `mcp list` per account at a time (Claude's connects to every server): a request that waited for another
+    # one takes its fresh answer
+    with _MCP_TRAVAS.setdefault(conta["id"], threading.Lock()):
+        c = _MCP_CACHE.get(conta["id"])
+        if c and (c["t"] >= inicio or not forcar and time.time() - c["t"] < 60):
+            return c["v"]
+        try:
+            out = _mcp_ler(conta)
+        except subprocess.TimeoutExpired:
+            raise ValueError("the CLI took too long to list its MCP servers, try again")
+        _MCP_CACHE[conta["id"]] = {"t": time.time(), "v": out}
+        return out
+
+
+def _mcp_ler(conta):
+    ag, out = conta["agente"], []
+    if ag == "claude":
+        # `claude mcp list` connects to every server to tell its state: a few seconds
+        r = subprocess.run([CLAUDE, "mcp", "list"], env=env_conta(conta), capture_output=True, text=True,
+                           timeout=90, cwd=str(HOME), stdin=subprocess.DEVNULL)
+        for l in r.stdout.splitlines():
+            m = re.match(r"^(.+?): (.+) - (\S+)\s+(.+)$", l.strip())
+            if not m:
+                continue
+            nome, alvo, st = m.group(1), m.group(2), m.group(4).strip()
+            de_claude_ai = nome.startswith("claude.ai ")
+            out.append({"nome": nome, "alvo": alvo, "estado": _mcp_estado(st), "texto": st,
+                        "origem": "claude.ai" if de_claude_ai else "cli", "remover": not de_claude_ai,
+                        "login": ("(HTTP)" in alvo or "(SSE)" in alvo) and not de_claude_ai})
+    elif ag == "codex":
+        r = subprocess.run([CODEX, "mcp", "list", "--json"], env=env_conta(conta), capture_output=True, text=True,
+                           timeout=60, cwd=str(HOME), stdin=subprocess.DEVNULL)
+        try:
+            lista = json.loads(r.stdout or "[]")
+        except ValueError:
+            lista = []
+        for x in lista if isinstance(lista, list) else []:
+            tr = x.get("transport") or {}
+            http = tr.get("type") != "stdio" and bool(tr.get("url"))
+            auth = x.get("auth_status") or ""
+            est = "desligado" if not x.get("enabled", True) else "login" if auth == "not_logged_in" else \
+                "ok" if auth in ("o_auth", "oauth", "logged_in", "bearer_token") else ""
+            out.append({"nome": x.get("name", ""), "alvo": tr.get("url") or " ".join([tr.get("command") or ""] +
+                        list(tr.get("args") or [])), "estado": est, "texto": auth.replace("_", " "), "origem": "cli",
+                        "remover": True, "login": http and auth != "unsupported"})
+    else:
+        try:
+            cfg = json.loads(AGY_MCP.read_text()).get("mcpServers") or {}
+        except (OSError, ValueError, AttributeError):
+            cfg = {}
+        for nome, x in cfg.items():
+            out.append({"nome": nome, "alvo": x.get("serverUrl") or x.get("url") or
+                        " ".join([x.get("command") or ""] + list(x.get("args") or [])),
+                        "estado": "desligado" if x.get("disabled") else "", "texto": "disabled" if x.get("disabled")
+                        else "enabled", "origem": "cli", "remover": True, "login": False, "ligar": True,
+                        "ligado": not x.get("disabled")})
+    return out
+
+
+def _mcp_rodar(cmd, conta, tempo=60):
+    try:
+        r = subprocess.run(cmd, env=env_conta(conta), capture_output=True, text=True, timeout=tempo, cwd=str(HOME),
+                           stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise ValueError("the CLI took too long, try again")
+    if r.returncode != 0:
+        raise ValueError(((r.stderr or r.stdout).strip().splitlines() or ["the CLI refused it"])[-1][:300])
+    _MCP_CACHE.pop(conta["id"], None)
+    return (r.stdout or "").strip()
+
+
+def mcp_adicionar(conta, d):
+    """Adds a server with the account's CLI: {nome, url, cabecalhos: ["K: V"]} or {nome, comando, args, env}. Codex
+    starts the OAuth sign in by itself when the server uses it, so that add runs as a sign in (returns its login)."""
+    nome = str(d.get("nome") or "").strip()
+    if not MCP_NOME_RE.fullmatch(nome):
+        raise ValueError("name: letters, digits, - _ . (up to 64)")
+    url = str(d.get("url") or "").strip()
+    comando = str(d.get("comando") or "").strip()
+    args = [str(a) for a in d.get("args") or [] if str(a)][:40]
+    cab = [str(h).strip() for h in d.get("cabecalhos") or [] if ":" in str(h)][:20]
+    env = {str(k): str(v) for k, v in (d.get("env") or {}).items() if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", str(k))}
+    if url and not re.match(r"^https?://[^\s]+$", url):
+        raise ValueError("the address must start with https:// (or http:// for a server on this PC)")
+    if not url and not comando:
+        raise ValueError("give an address (https://...) or a command")
+    if url.startswith("http://") and urllib.parse.urlparse(url).hostname not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError("the address must start with https:// (or http:// for a server on this PC)")
+    ag = conta["agente"]
+    if ag == "claude":
+        if url:
+            cmd = [CLAUDE, "mcp", "add", "-s", "user", "-t", "http", nome, url] + [x for h in cab for x in ("-H", h)]
+        else:
+            cmd = [CLAUDE, "mcp", "add", "-s", "user", nome] + [x for k, v in env.items() for x in ("-e", f"{k}={v}")] + \
+                  ["--", comando] + args
+        _mcp_rodar(cmd, conta)
+        return {"ok": True}
+    if ag == "codex":
+        if url:
+            if cab:
+                raise ValueError("Codex takes no custom headers here: add the server without them")
+            if WIN:
+                abrir_terminal([CODEX, "mcp", "add", nome, "--url", url], env_conta(conta))
+                _MCP_CACHE.pop(conta["id"], None)
+                return {"ok": True, "janela": True}
+            lg = MCPLogin(conta, nome, [CODEX, "mcp", "add", nome, "--url", url])
+            return lg.esperar_inicio()
+        cmd = [CODEX, "mcp", "add", nome] + [x for k, v in env.items() for x in ("--env", f"{k}={v}")] + ["--", comando] + args
+        _mcp_rodar(cmd, conta)
+        return {"ok": True}
+    cmd = [AGY, "mcp", "add"] + [x for h in cab for x in ("-H", h)] + [x for k, v in env.items() for x in ("-e", f"{k}={v}")]
+    cmd += [nome, url] if url else [nome, "--", comando] + args
+    _mcp_rodar(cmd, conta)
+    return {"ok": True}
+
+
+def mcp_acao(conta, nome, acao):
+    # a server name, never an option: claude.ai connectors have spaces ("claude.ai Notion")
+    if not isinstance(nome, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_. -]{0,119}", nome):
+        raise ValueError("server not found")
+    ag = conta["agente"]
+    exe = {"claude": CLAUDE, "codex": CODEX, "agy": AGY}[ag]
+    if acao == "remover":
+        _mcp_rodar([exe, "mcp", "remove", nome], conta)
+    elif acao == "sair" and ag in ("claude", "codex"):
+        _mcp_rodar([exe, "mcp", "logout", nome], conta)
+    elif acao in ("ligar", "desligar") and ag == "agy":
+        _mcp_rodar([exe, "mcp", "enable" if acao == "ligar" else "disable", nome], conta)
+    elif acao == "entrar" and ag in ("claude", "codex"):
+        if WIN:
+            # the CLIs sign in from a real terminal only: a console window of its own, where the browser opens
+            abrir_terminal([exe, "mcp", "login", nome], env_conta(conta))
+            return {"ok": True, "janela": True}
+        lg = MCPLogin(conta, nome, [exe, "mcp", "login", nome, "--no-browser"])
+        return lg.esperar_inicio()
+    else:
+        raise ValueError("not available for this AI")
+    return {"ok": True}
+
+
+ANSI_RE = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-9;?]*[ -/]*[@-~]")
+
+
+class MCPLogin:
+    """A `mcp login` (or a Codex `mcp add` that signs in) run in a pseudo terminal, because the CLIs sign in only
+    from one. It prints the authorization link, which the page opens, and waits on a localhost callback port. From
+    the PC the browser lands on that port and it ends by itself; from a phone the browser cannot reach it, so the
+    address it landed on is pasted in the page and the server calls the callback port with it."""
+
+    def __init__(self, conta, nome, cmd):
+        import pty   # noqa: F401  (POSIX only: Windows opens a console window instead)
+        self.id = secrets.token_hex(8)
+        self.conta, self.nome = conta, nome
+        self.saida, self.url, self.porta, self.caminho = "", "", 0, "/callback"
+        self.fim, self.codigo, self.t = None, None, time.time()
+        env = env_conta(conta)
+        env["BROWSER"] = "true"   # never open a browser on the PC by itself: the page shows the link
+        mestre, escravo = os.openpty()
+        self.proc = subprocess.Popen(cmd, env=env, stdin=escravo, stdout=escravo, stderr=escravo, cwd=str(HOME),
+                                     start_new_session=True, close_fds=True)
+        os.close(escravo)
+        self.fd = mestre
+        self.pronto = threading.Event()
+        threading.Thread(target=self._ler, daemon=True).start()
+        threading.Thread(target=self._prazo, daemon=True).start()
+        for k in [k for k, v in MCP_LOGINS.items() if v.fim and time.time() - v.fim > 900]:
+            MCP_LOGINS.pop(k, None)
+        MCP_LOGINS[self.id] = self
+
+    def _ler(self):
+        import codecs, select
+        dec, bruto = codecs.getincrementaldecoder("utf-8")("replace"), ""
+        while True:
+            try:
+                pronto = select.select([self.fd], [], [], 0.5)[0]
+                d = os.read(self.fd, 65536) if pronto else None
+            except OSError:
+                break
+            if d == b"":
+                break
+            if d:
+                # escapes and the link can be split across reads: clean the text gathered so far, not each piece
+                bruto = (bruto + dec.decode(d))[-40000:]
+                self.saida = ANSI_RE.sub("", bruto)
+            if not self.url:
+                # the whole link: followed by a space or line end, or at the end once the CLI went quiet
+                m = re.search(r"https://\S*redirect_uri=\S+(?=\s)" if d else r"https://\S*redirect_uri=\S+(?=\s*$)",
+                              self.saida)
+                if m:
+                    self.url = m.group(0)
+                    q = urllib.parse.parse_qs(urllib.parse.urlparse(self.url).query)
+                    ret = urllib.parse.urlparse((q.get("redirect_uri") or [""])[0])
+                    self.porta, self.caminho = ret.port or 0, ret.path or "/callback"
+                    self.pronto.set()
+        self.codigo = self.proc.wait()
+        self.fim = time.time()
+        _MCP_CACHE.pop(self.conta["id"], None)
+        try:
+            os.close(self.fd)
+        except OSError:
+            pass
+        self.pronto.set()
+
+    def _prazo(self):
+        try:
+            self.proc.wait(600)
+        except subprocess.TimeoutExpired:
+            self.parar()
+
+    def parar(self):
+        if self.proc.poll() is None:
+            try:
+                os.killpg(self.proc.pid, signal.SIGTERM)
+            except OSError:
+                pass
+
+    def estado(self):
+        if self.fim is None:
+            st = "esperando" if self.url else "iniciando"
+        else:
+            st = "ok" if self.codigo == 0 else "erro"
+        linhas = [l.strip() for l in self.saida.splitlines() if l.strip() and "http" not in l]
+        return {"id": self.id, "nome": self.nome, "estado": st, "url": self.url,
+                "erro": (linhas[-1] if linhas else "the sign in failed")[:300] if st == "erro" else ""}
+
+    def esperar_inicio(self):
+        self.pronto.wait(30)
+        return self.estado()
+
+    def colar(self, endereco):
+        """The address the browser landed on after signing in (http://localhost:PORT/callback?code=...)."""
+        endereco = str(endereco or "").strip()
+        u = urllib.parse.urlparse(endereco)
+        if u.scheme != "http" or u.hostname not in ("localhost", "127.0.0.1") or u.port != self.porta \
+                or u.path != self.caminho or "code=" not in u.query:
+            raise ValueError("paste the whole address the browser opened after you allowed it "
+                             f"(it starts with http://localhost:{self.porta}{self.caminho}?code=)")
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{self.porta}{self.caminho}?{u.query}", timeout=20).read()
+        except urllib.error.HTTPError:
+            pass   # an error page from the CLI still delivered the code: its exit tells how it went
+        except OSError:
+            try:   # not listening (an older CLI): type it at its prompt instead
+                os.write(self.fd, (endereco + "\r").encode())
+            except OSError:
+                raise ValueError("the sign in already ended, start it again")
+        try:
+            self.proc.wait(30)
+        except subprocess.TimeoutExpired:
+            pass
+        time.sleep(0.2)
+        return self.estado()
+
+
+def abrir_terminal(alvo, env):
+    if WIN:
+        subprocess.Popen(f'cmd.exe /s /k "{subprocess.list2cmdline(alvo)}"', env=env, cwd=str(HOME),
+                         creationflags=0x00000010)  # CREATE_NEW_CONSOLE
+        return
+    script = shlex.join(alvo) + '; echo; read -r -p "Press Enter to close this window. " _'
+    for term, pre, junto in TERMINAIS:
+        if shutil.which(term):
+            cmd = ["bash", "-c", script]
+            subprocess.Popen([term] + pre + ([shlex.join(cmd)] if junto else cmd), env=env, cwd=str(HOME),
+                             start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+    raise ValueError(f"no terminal emulator found, run this in a terminal: {shlex.join(alvo)}")
+
+
+# Claude in Chrome: the Claude extension in a Chromium browser talks to Claude Code through a native messaging host
+# that Claude Code installs (com.anthropic.claude_code_browser_extension). While the extension is connected, that
+# host keeps a socket in /tmp/claude-mcp-browser-bridge-<user>/; a Claude run with --chrome reaches the browser
+# through it. Same browser folders and extension id as Claude Code 2.1.
+CHROME_EXT = "fcoeoabgfenejglbffodgkkbkcdhcgfn"
+CHROME_HOST = "com.anthropic.claude_code_browser_extension.json"
+CHROME_LOJA = "https://chromewebstore.google.com/detail/claude/" + CHROME_EXT
+CHROME_RECONECTA = "https://clau.de/chrome/reconnect"
+NAVEGADORES = [("chrome", "Google Chrome", ".config/google-chrome", ["google-chrome-stable", "google-chrome"]),
+               ("chromium", "Chromium", ".config/chromium", ["chromium", "chromium-browser"]),
+               ("brave", "Brave", ".config/BraveSoftware/Brave-Browser", ["brave", "brave-browser"]),
+               ("edge", "Microsoft Edge", ".config/microsoft-edge", ["microsoft-edge-stable", "microsoft-edge"]),
+               ("vivaldi", "Vivaldi", ".config/vivaldi", ["vivaldi-stable", "vivaldi"]),
+               ("opera", "Opera", ".config/opera", ["opera"])]
+
+
+def chrome_pontes():
+    """Live sockets of the native host: one per connected browser."""
+    try:
+        import getpass
+        pasta = Path(f"/tmp/claude-mcp-browser-bridge-{getpass.getuser()}")
+        vivos = []
+        for p in pasta.glob("*.sock"):
+            if p.stem.isdigit() and Path(f"/proc/{p.stem}").exists():
+                vivos.append(p.name)
+        return vivos
+    except OSError:
+        return []
+
+
+def chrome_status():
+    if WIN:
+        return {"suportado": False, "motivo": "Windows: turn Chrome on in a Claude chat, Claude Code checks the rest"}
+    navs = []
+    for bid, nome, rel, exes in NAVEGADORES:
+        base = HOME / rel
+        if not base.is_dir():
+            continue
+        try:
+            estado = json.loads((base / "Local State").read_text()).get("profile") or {}
+        except (OSError, ValueError, AttributeError):
+            estado = {}
+        info = estado.get("info_cache") or {}
+        ativos = estado.get("last_active_profiles") or []
+        perfis = []
+        for d in sorted(base.iterdir()):
+            if d.is_dir() and (d.name == "Default" or d.name.startswith("Profile ")):
+                perfis.append({"id": d.name, "nome": (info.get(d.name) or {}).get("name") or d.name,
+                               "extensao": (d / "Extensions" / CHROME_EXT).is_dir(), "aberto": d.name in ativos})
+        navs.append({"id": bid, "nome": nome, "perfis": perfis, "host": (base / "NativeMessagingHosts" / CHROME_HOST).is_file(),
+                     "abre": any(shutil.which(x) for x in exes)})
+    return {"suportado": True, "navegadores": navs, "conectado": len(chrome_pontes()), "loja": CHROME_LOJA,
+            "padrao": bool(CFG["padrao"].get("chrome"))}
+
+
+def chrome_abrir(nav, perfil, url):
+    """Opens the Chrome Web Store page or the reconnect page in one browser profile, on the PC screen."""
+    item = next((x for x in NAVEGADORES if x[0] == nav), None)
+    if not item or url not in (CHROME_LOJA, CHROME_RECONECTA):
+        raise ValueError("unknown browser")
+    if not re.fullmatch(r"Default|Profile \d{1,3}", perfil or ""):
+        raise ValueError("unknown profile")
+    exe = next((shutil.which(x) for x in item[3] if shutil.which(x)), None)
+    if not exe:
+        raise ValueError(f"{item[1]} is not installed here")
+    subprocess.Popen([exe, f"--profile-directory={perfil}", url], env=env_conta(None), cwd=str(HOME),
+                     start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     stdin=subprocess.DEVNULL)
+    return {"ok": True}
 
 
 # terminal emulators tried for sign in, in order ($TERMINAL first): flags that run a command, and
@@ -5329,6 +5730,7 @@ class H(http.server.BaseHTTPRequestHandler):
                                    "pedidos": pk_pendentes(), "root": PK["ok"], "fixados": CFG.get("fixados") or [],
                                    "prompts": CFG.get("prompts") or [],
                                    "principal": (conta_principal() or {}).get("id", ""),
+                                   "chrome": len(chrome_pontes()),
                                    "https": f"https://{(self.headers.get('Host') or '').rsplit(':', 1)[0]}:{PORTA}/"})
         if partes == ["busca"]:
             return self.resp(200, buscar(self.q.get("q", [""])[0]))
@@ -5395,7 +5797,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if partes == ["preferencias"] and metodo == "POST":
             d = self.corpo_json()
             with trava:
-                for k in ("dica", "root", "titulos", "troca_auto", "memoria_unica"):
+                for k in ("dica", "root", "titulos", "troca_auto", "memoria_unica", "chrome"):
                     if k in d:
                         CFG["padrao"][k] = bool(d[k])
                 if d.get("atualizar") in ("auto", "avisar", "nao"):
@@ -5543,6 +5945,8 @@ class H(http.server.BaseHTTPRequestHandler):
                     for k in ("titulo", "modelo", "perm", "effort"):
                         if k in d:
                             c[k] = str(d[k])[:200]
+                    if "chrome" in d:
+                        c["chrome"] = bool(d["chrome"])
                     if "titulo" in d:
                         c["titulo_auto"] = False
                         c.pop("renomear_cli", None)
@@ -5574,7 +5978,7 @@ class H(http.server.BaseHTTPRequestHandler):
             if acao == "duplicar":
                 c = ler_chat(cid)
                 n = novo_chat({**{k: c[k] for k in ("agente", "conta", "modelo", "perm", "effort", "cwd")},
-                               "ajustado": True})
+                               "chrome": bool(c.get("chrome")), "ajustado": True})
                 return self.resp(200, n)
             if acao == "reenviar":
                 d = self.corpo_json()
@@ -5621,6 +6025,40 @@ class H(http.server.BaseHTTPRequestHandler):
             for t in ths:
                 t.join(40)
             return self.resp(200, res)
+        if partes == ["mcp"]:
+            if metodo == "GET":
+                c = conta_por_id(self.q.get("conta", [""])[0])
+                if not c:
+                    raise ValueError("account not found")
+                return self.resp(200, {"servidores": mcp_listar(c, self.q.get("forcar", [""])[0] == "1"),
+                                       "presets": [x for x in MCP_PRESETS if c["agente"] in x["agentes"]],
+                                       "login_aqui": not WIN})
+            d = self.corpo_json()
+            c = conta_por_id(d.get("conta"))
+            if not c:
+                raise ValueError("account not found")
+            if d.get("acao") == "adicionar":
+                return self.resp(200, mcp_adicionar(c, d))
+            return self.resp(200, mcp_acao(c, d.get("nome"), d.get("acao")))
+        if len(partes) == 3 and partes[:2] == ["mcp", "login"]:
+            lg = MCP_LOGINS.get(partes[2])
+            if not lg:
+                raise ValueError("this sign in is over, start it again")
+            if metodo == "POST":
+                d = self.corpo_json()
+                if d.get("cancelar"):
+                    lg.parar()
+                    return self.resp(200, {"ok": True})
+                return self.resp(200, lg.colar(d.get("endereco")))
+            return self.resp(200, lg.estado())
+        if partes == ["chrome"]:
+            if metodo == "POST":
+                d = self.corpo_json()
+                url = {"loja": CHROME_LOJA, "reconectar": CHROME_RECONECTA}.get(d.get("abrir"))
+                if not url:
+                    raise ValueError("unknown action")
+                return self.resp(200, chrome_abrir(d.get("nav"), d.get("perfil"), url))
+            return self.resp(200, chrome_status())
         if partes == ["contas", "login"] and metodo == "POST":
             d = self.corpo_json()
             c = conta_por_id(d.get("id"))

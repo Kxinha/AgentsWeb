@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.8.0 (2026-11-30)
+
+New
+
+- **Connectors.** What `/mcp` does in the terminal, in the page: the MCP servers of every account, with their
+  state (connected, needs sign in, failed, off). Sign in to OAuth servers such as Notion from the page, also
+  from the phone (paste the address the browser ends on), sign out, remove, and add servers by address and
+  headers or by command and environment. **Popular** adds the official Notion server in one click for Claude
+  and Codex. Open it from the chat menu, Settings or `/mcp`.
+- **Claude in Chrome.** A **Chrome** chip in Claude chats, and `/chrome on` or `/chrome off`, let Claude use your
+  own browser through the Claude extension, like `/chrome` in the terminal. The Chrome tab of Connectors shows
+  each browser profile with or without the extension and whether a browser is connected, opens the extension or
+  reconnect page in a profile, and sets the default for new Claude chats.
+- **Readable MCP tool names.** Tool calls and approvals show "Chrome · navigate" or "Notion · search" instead of
+  `mcp__claude-in-chrome__navigate`.
+
 ## 2.7.0 (2026-11-30)
 
 New

@@ -57,8 +57,8 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .btn.perigo:hover{border-color:var(--er);color:var(--er)}
 .btn:disabled{opacity:.4;cursor:default}
 .btn.girando svg{animation:roda .8s linear infinite}
-input[type=text],select.campo{height:34px;background:var(--p1);border:1px solid var(--bd2);border-radius:9px;padding:0 10px;color:var(--tx);max-width:100%}
-input[type=text]:focus,select.campo:focus{outline:none;border-color:var(--acs)}
+input[type=text],input[type=url],select.campo{height:34px;background:var(--p1);border:1px solid var(--bd2);border-radius:9px;padding:0 10px;color:var(--tx);max-width:100%}
+input[type=text]:focus,input[type=url]:focus,select.campo:focus,textarea.campo:focus{outline:none;border-color:var(--acs)}
 input[type=checkbox]{accent-color:var(--acs);width:16px;height:16px;margin:0;flex:none}
 option{background:var(--p2);color:var(--tx)}
 a{color:var(--acs)}
@@ -570,7 +570,12 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .cart .n{flex:1 1 220px;min-width:0}
 .cart .n .t{font-weight:600;display:flex;gap:8px;align-items:center}
 .cart .n small{display:block;color:var(--mu);font:11.5px var(--mono);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.estado{font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px}
+.estado{font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;color:var(--mu);background:var(--p3);white-space:nowrap}
+.estado.err{color:var(--er);background:rgba(255,123,123,.12)}
+.con-topo{margin-bottom:12px;overflow-x:auto}.con-abas{flex-wrap:wrap;max-width:100%}.con-abas .av{width:16px;height:16px;border-radius:5px}
+.con-login{width:100%}.cart>[hidden],.con-login[hidden]{display:none!important}
+textarea.campo{width:100%;background:var(--p1);border:1px solid var(--bd2);border-radius:9px;padding:7px 10px;color:var(--tx);font:12px var(--mono);resize:vertical}
+.chip-sel.chrome-chip.on{color:var(--tx);border-color:var(--acs)}.chip-sel .ponto{width:7px;height:7px;border-radius:50%;background:var(--am);display:inline-block}.chip-sel .ponto.ok{background:var(--ok)}
 .estado.ok{color:var(--ok);background:rgba(111,211,138,.12)}.estado.nao{color:var(--am);background:rgba(232,198,106,.12)}
 .ses{padding:9px 10px;border-radius:9px;cursor:pointer;display:flex;gap:10px;align-items:center}
 .ses:hover{background:var(--p3)}
@@ -934,6 +939,7 @@ header{container-type:inline-size;position:relative;z-index:2}
     <div class="chat-opcoes">
      <button class="btn ghost" id="novoAgenteBtn">New chat with another agent</button>
      <button class="btn ghost" id="dupBtn"></button>
+     <button class="btn ghost" id="conBtn"></button>
      <button class="btn ghost perigo" id="apaBtn"></button>
     </div>
    </details>
@@ -1011,7 +1017,7 @@ const P={branch:"M6 3v12M18 9a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6a3 
  ext:"M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
  painel:"M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9.5 4v16",bolt:"M13 2.5L4.5 13.5H12l-1 8l8.5-11H12z",chats:"M20.5 12a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1-4.4A8.5 8.5 0 1 1 20.5 12z",
  loop:"M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3",comprime:"M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
- teclado:"M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",fila:"M4 6h11M4 12h11M4 18h7M18 14v7M14.5 17.5h7"};
+ teclado:"M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",fila:"M4 6h11M4 12h11M4 18h7M18 14v7M14.5 17.5h7",plug:"M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"};
 const ic=(n,s=16)=>`<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px"><path d="${P[n]}"/></svg>`;
 function spark(px,cls){
  let ln="";for(let k=0;k<8;k++){const a=k*Math.PI/4,r=k%2?7.2:9.6,x1=12+Math.cos(a)*2.6,y1=12+Math.sin(a)*2.6,x2=12+Math.cos(a)*r,y2=12+Math.sin(a)*r;ln+=`<line style="--n:${k}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>`}
@@ -1153,6 +1159,7 @@ $("#novoAgenteBtn").prepend(el("span",{html:ic("plus",16)}));
 $("#novoAgenteBtn").onclick=()=>$("#novoBtn").click();
 $("#dupBtn").innerHTML=ic("copy",16)+"New chat with same settings";
 $("#chamaBtn").innerHTML=ic("chama",15)+"<span>Call another AI</span>";
+$("#conBtn").innerHTML=ic("plug",16)+"Connectors (MCP, Chrome)";
 $("#apaBtn").innerHTML=ic("trash",16)+"Delete chat";
 $("#anexBtn").innerHTML=ic("clip",18);
 $("#envBtn").innerHTML=ic("send",16)+"Send";
@@ -1502,7 +1509,7 @@ function mdChat(c){
   if(m.papel==="usuario"&&m.shell){L.push(`## You ran${q}`,"","````console","$ "+(m.texto||"").replace(/^!\s*/,""),m.shell.saida||"","````","");continue}
   if(m.papel==="usuario"){L.push(`## You${m.para?" to "+m.para:""}${q}`,"",m.texto||"");for(const a of m.anexos||[])L.push(`- Attached ${a.nome} (${a.caminho})`);L.push("");continue}
   L.push(`## ${m.convidado?(m.convidado.nome||CURTO[m.convidado.agente]):ag}${q}`,"");
-  for(const f of m.ferramentas||[]){let r=f.entrada;try{r=resumoEntrada(JSON.parse(f.entrada))||f.entrada}catch{}L.push(`> **${f.nome}** \`${String(r).replace(/\s+/g," ").replace(/`/g,"'").slice(0,200)}\`${f.erro?" (failed)":""}`)}
+  for(const f of m.ferramentas||[]){let r=f.entrada;try{r=resumoEntrada(JSON.parse(f.entrada))||f.entrada}catch{}L.push(`> **${nomeFerr(f.nome)}** \`${String(r).replace(/\s+/g," ").replace(/`/g,"'").slice(0,200)}\`${f.erro?" (failed)":""}`)}
   if((m.ferramentas||[]).length)L.push("");
   if(m.texto)L.push(m.texto,"");if(m.erro)L.push(`> Error ${m.erro}`,"");
  }
@@ -1792,11 +1799,13 @@ function desenharCab(){
  const acesso=chipSel("shield","Permissions",PERMS[c.agente],c.perm||"",v=>salvarCfg("perm",v));
  acesso.classList.toggle("acesso-total",["full","skip","bypassPermissions"].includes(c.perm));
  C.append(acesso);
- if((c.permitidos||[]).length){const fb=el("button",{class:"chip-sel btnc forget",title:"Tools Claude may use in this chat without asking. Click to make it ask again"});fb.innerHTML=ic("check",14)+esc("Always allowed: "+c.permitidos.join(", "));
-  fb.onclick=async()=>{if(!confirm(`Make Claude ask again before using ${c.permitidos.join(", ")} in this chat?`))return;try{const r=await api(`/api/chats/${c.id}/permitidos`,{});CHAT.permitidos=r.permitidos;desenharCab();toast("Claude will ask again")}catch(e){toast(cap(e.message))}};C.append(fb)}
+ if((c.permitidos||[]).length){const fb=el("button",{class:"chip-sel btnc forget",title:"Tools Claude may use in this chat without asking. Click to make it ask again"});fb.innerHTML=ic("check",14)+esc("Always allowed: "+c.permitidos.map(nomeFerr).join(", "));
+  fb.onclick=async()=>{if(!confirm(`Make Claude ask again before using ${c.permitidos.map(nomeFerr).join(", ")} in this chat?`))return;try{const r=await api(`/api/chats/${c.id}/permitidos`,{});CHAT.permitidos=r.permitidos;desenharCab();toast("Claude will ask again")}catch(e){toast(cap(e.message))}};C.append(fb)}
  const travaPasta=trav&&c.agente!=="claude";
  const pb=el("button",{class:"chip-sel btnc",title:travaPasta?`${CURTO[c.agente]} keeps the folder where this conversation started`:trav?"Working folder (the conversation continues from the new folder)":"Working folder"});
  pb.innerHTML=ic("folder",14)+esc(curta(c.cwd));pb.disabled=travaPasta;pb.onclick=()=>pasta(c.cwd);C.append(pb);
+ if(c.agente==="claude"){const on=chromeNoChat(c),cb=el("button",{class:"chip-sel btnc chrome-chip"+(on?" on":""),title:on?(EST.chrome?"Claude in Chrome is on: Claude can use your browser in this chat. Click to turn it off":"Chrome is on, but no browser is connected yet (/chrome shows how). Click to turn it off"):"Claude in Chrome is off. Click to let Claude use your browser in this chat"});
+  cb.innerHTML=ic("globe",14)+"Chrome"+(on?`<i class="ponto${EST.chrome?" ok":""}"></i>`:"");cb.onclick=async()=>{await salvarCfg("chrome",!on);if(!on&&!EST.chrome)conectores("chrome")};C.append(cb)}
  if(g){
   C.append(el("span",{class:"chip-sep g2",title:"Answers right after, building on that reply"},avatar(g.agente),g.nome||CURTO[g.agente]));
   const gm=listaModelos(g.agente);if(!gm.some(m=>m[0]===""))gm.unshift(["","Default model"]);
@@ -1975,6 +1984,7 @@ function listaAnexos(ax){
  return d;
 }
 function iconeFerr(n){n=(n||"").toLowerCase();
+ if(/^mcp__claude-in-chrome__/.test(n))return"globe";
  if(/bash|command|shell|terminal|exec/.test(n))return"terminal";
  if(/write|edit|replace|sed|notebook/.test(n))return"pencil";
  if(/web|url|browser|fetch/.test(n))return"globe";
@@ -1987,10 +1997,10 @@ function grupoFerrs(fs,aberto,vivo){
  const d=el("details",{class:"gf"}),s=el("summary",{}),L=el("div",{class:"ferrs"});d.open=!!aberto;d.append(s,L);
  const g={d,L,fs:[...fs],mexeu:false,pinta(){
   const n=new Map();let ma=0,me=0,er=0,run=null;
-  for(const f of g.fs){n.set(f.nome,(n.get(f.nome)||0)+1);if(f.erro)er++;if(vivo&&!f.fim)run=f;if(f.patch){const[a,b]=contaPatch(f.patch);ma+=a;me+=b}}
+  for(const f of g.fs){const k=nomeFerr(f.nome);n.set(k,(n.get(k)||0)+1);if(f.erro)er++;if(vivo&&!f.fim)run=f;if(f.patch){const[a,b]=contaPatch(f.patch);ma+=a;me+=b}}
   const tops=[...n].sort((a,b)=>b[1]-a[1]);
   let h=`<span class="tic">${run?'<i class="anel-g"></i>':ic("wrench",14)}</span>`;
-  h+=run?`<b>Running ${esc(run.nome)}</b><span>· ${plural(g.fs.length,"tool call")}</span>`:`<b>${plural(g.fs.length,"tool call")}</b>`;
+  h+=run?`<b>Running ${esc(nomeFerr(run.nome))}</b><span>· ${plural(g.fs.length,"tool call")}</span>`:`<b>${plural(g.fs.length,"tool call")}</b>`;
   h+=tops.slice(0,4).map(([k,v])=>`<span class="tg">${esc(k)}${v>1?" ×"+v:""}</span>`).join("")+(tops.length>4?`<span class="tg">+${tops.length-4} more</span>`:"");
   if(ma||me)h+=`<span class="dstat"><b class="dmais">+${ma}</b> <b class="dmenos">−${me}</b></span>`;
   if(er)h+=`<span class="pill err">${ic("x",12)}${er} failed</span>`;
@@ -2016,7 +2026,7 @@ function pill(f){if(!f.fim)return`<span class="pill run"><i class="anel-g"></i>R
 function blocoFerr(f,novo){
  const d=el("details",{class:"tool"+(novo?" novo":"")});d.dataset.id=f.id;
  const resumo=(()=>{try{const j=JSON.parse(f.entrada);if(j.questions&&j.questions[0])return j.questions[0].question;if(typeof j.plan==="string")return(j.plan.match(/^#+\s*(.+)$/m)||[,"Plan"])[1];return j.command||j.CommandLine||j.file_path||j.Path||j.path||j.url||j.Url||j.pattern||j.query||j.description||j.prompt||f.entrada}catch{return f.entrada}})();
- const s=el("summary",{});s.innerHTML=`<span class="tic">${ic(iconeFerr(f.nome),14)}</span><span class="tnome">${esc(f.nome)}</span><span class="tres">${esc(String(resumo).replace(/\s+/g," ").slice(0,160))}</span><span class="pst">${pill(f)}</span>`;
+ const s=el("summary",{});s.innerHTML=`<span class="tic">${ic(iconeFerr(f.nome),14)}</span><span class="tnome" title="${esc(f.nome)}">${esc(nomeFerr(f.nome))}</span><span class="tres">${esc(String(resumo).replace(/\s+/g," ").slice(0,160))}</span><span class="pst">${pill(f)}</span>`;
  if(f.patch)s.querySelector(".tres").insertAdjacentHTML("afterend",statPatch(f.patch));
  const corpo=()=>{const c=el("div",{class:"tbody"},el("div",{class:"lbl"},"Input"),el("pre",{},f.entrada),el("div",{class:"lbl"},"Output"),el("pre",{class:"saida"},f.saida||(f.fim?"(no output)":"Waiting for output…")));
   if(f.patch)c.prepend(blocoPatch(f.patch));return c};
@@ -2072,10 +2082,10 @@ function cartaoFerr(p){
  const d=el("div",{class:"pk ask","data-pk":p.id}),e=p.entrada||{};
  if(p.estado!=="pendente"){
   d.className="pk fim "+(p.estado==="permitido"?"ok":"ruim");d.innerHTML=ic(p.estado==="permitido"?"check":"x",14);
-  d.append(el("span",{},p.ferramenta),el("span",{class:"cmd"},String(resumoEntrada(e)).replace(/\s+/g," ").slice(0,140)||"…"),
+  d.append(el("span",{},nomeFerr(p.ferramenta)),el("span",{class:"cmd"},String(resumoEntrada(e)).replace(/\s+/g," ").slice(0,140)||"…"),
    el("span",{},(p.estado==="negado"?"Denied":PKEST[p.estado]||p.estado)+(p.sempre?", and from now on in this chat":"")+(p.motivo?` · “${p.motivo}”`:"")));
   return d}
- const t=el("div",{class:"t"});t.innerHTML=ic("shield",16)+esc(`Allow ${p.ferramenta}?`);d.append(t);
+ const t=el("div",{class:"t"});t.innerHTML=ic("shield",16)+esc(`Allow ${nomeFerr(p.ferramenta)}?`);d.append(t);
  if(p.descricao&&p.descricao!==e.command&&p.descricao!==e.file_path&&!(e.file_path||"").endsWith("/"+p.descricao))d.append(el("div",{class:"desc"},p.descricao));
  if(p.patch)d.append(blocoPatch(p.patch));
  else if(e.command)d.append(el("div",{class:"cmd"},e.command));
@@ -2535,6 +2545,7 @@ async function enviar(fixo){
   guardaHist(t);
  }
  if(CHAT?.id!==id){carregarEstado();return}
+ if(r.abrir==="mcp"||r.abrir==="chrome"){conectores(r.abrir==="chrome"?"chrome":CHAT.conta);return}
  if(r.abrir==="modelo"||r.abrir==="effort"){const s=$(r.abrir==="effort"?'#chips select[title="Reasoning effort"]':"#chips select[title=Model]");if(s){s.focus();try{s.showPicker()}catch{}}else toast(r.abrir==="effort"?"This model comes in one effort level only":"No model list yet");return}
  if(r.aviso)toast(r.aviso);
  let atual;try{atual=await pegaChat(id)}catch(e){toast(cap(e.message));return}
@@ -2729,6 +2740,7 @@ async function ficarSo(d,nome){
 }
 $("#dupBtn").onclick=async()=>{if(!CHAT)return;try{const n=await api(`/api/chats/${CHAT.id}/duplicar`,{});await carregarEstado();abrir(n.id);toast("New chat with the same settings")}catch(e){toast(cap(e.message))}};
 $("#apaBtn").onclick=()=>CHAT&&confirmarApagar([CHAT.id]);
+$("#conBtn").onclick=()=>conectores();
 function confirmarApagar(ids){
  const cs=ids.map(id=>EST.chats.find(c=>c.id===id)).filter(Boolean);
  const xs=ids.filter(id=>String(id).startsWith("cli:")).map(id=>CLI.find(x=>"cli:"+x.sid===id)).filter(Boolean);
@@ -2852,6 +2864,7 @@ function ajustes(){
  sec("Voice and agents");
  const vs=el("select",{class:"campo"});for(const[v,n]of[["","Browser language"],["pt-BR","Português (Brasil)"],["en-US","English (US)"],["es-ES","Español"]])vs.append(el("option",{value:v},n));
  vs.value=LS.get("vozlang","");vs.onchange=()=>LS.set("vozlang",vs.value);
+ {const b=el("button",{class:"btn sm"});b.innerHTML=ic("plug",14)+"Open";b.onclick=()=>conectores();linha("Connectors","MCP servers of every AI (Notion and others), with sign in from here, and Claude in Chrome",b)}
  linha("Dictation language",SR?"Used by the microphone button":"This browser has no speech recognition, use Chrome",vs);
  linha("Smart titles","Name new chats with a short title written by Claude Haiku (about 800 tokens of the chat's Claude account, or of another Claude account for Antigravity chats)",tog(EST.padrao.titulos!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{titulos:v});toast(v?"New chats get a title":"Titles off")}catch(e){toast(cap(e.message))}}));
  {const b=el("button",{class:"btn sm"});b.innerHTML=ic("sparkles",14)+"Name old chats";
@@ -2888,6 +2901,144 @@ function ajustes(){
  if(U.erro)vi.append(el("p",{class:"nota",style:"color:var(--er)"},"The last update failed: "+U.erro));
  if(U.nova&&U.ultima)api("/api/atualizacao").then(u=>mostraAtualizacao(u,vi,vn)).catch(()=>{});
 }
+/* ---------- connectors: the CLIs' MCP servers and Claude in Chrome, bridged to the page ----------
+   Same servers the terminal sees (/mcp, claude mcp ..., codex mcp ..., agy mcp ...): state, OAuth sign in
+   (Notion...) that works from the phone too, add and remove. Chrome: the Claude extension per browser profile */
+const CLI_DE={claude:"Claude Code",codex:"Codex",agy:"Antigravity"};
+const MCPEST={ok:["ok","Connected"],login:["nao","Needs sign in"],erro:["err","Failed"],desligado:["nao","Off"],pendente:["nao","Waiting for approval"]};
+function chromeNoChat(c){return!!c&&c.agente==="claude"&&!!c.chrome}
+async function conectores(aba){
+ abreDlg("Connectors","largo","mcp");const B=$("#dlgB"),cs=EST.contas||[];
+ if(!cs.length){B.append(el("p",{class:"nota"},"Add an account first (Accounts)."));return}
+ if(!aba)aba=CHAT&&cs.some(x=>x.id===CHAT.conta)?CHAT.conta:cs[0].id;
+ const tabs=el("div",{class:"seg ajuste con-abas"}),corpo=el("div",{});
+ const ir=id=>{for(const b of tabs.children)b.classList.toggle("on",b.dataset.id===id);corpo.textContent="";
+  if(id==="chrome")painelChrome(corpo);else{const c=cs.find(x=>x.id===id);if(c)painelMcp(corpo,c,false)}};
+ const tb=(id,n,av)=>{const b=el("button",{"data-id":id});if(av)b.append(av);else b.innerHTML=ic("globe",14);b.append(n);b.onclick=()=>ir(id);tabs.append(b)};
+ if(cs.some(x=>x.agente==="claude"))tb("chrome","Chrome");
+ for(const c of cs)tb(c.id,c.nome,avatar(c.agente));
+ B.append(el("div",{class:"con-topo"},tabs),corpo);
+ ir(aba==="chrome"&&!cs.some(x=>x.agente==="claude")?cs[0].id:aba);
+}
+function pillEst(cls,t){return el("span",{class:"estado "+cls},t)}
+async function painelMcp(box,c,forcar){
+ box.textContent="";box.append(el("div",{class:"carregando",html:`${spark(20,"vivo").outerHTML}<span class="shimmer" style="font-size:13px">Asking ${esc(CLI_DE[c.agente])} for its MCP servers…</span>`}));
+ let r;try{r=await api(`/api/mcp?conta=${encodeURIComponent(c.id)}${forcar?"&forcar=1":""}`)}
+ catch(e){box.textContent="";box.append(el("div",{class:"aviso",html:ic("alert",14)+"<span>"+esc(cap(e.message))+"</span>"}));return}
+ if(!box.isConnected)return;
+ box.textContent="";const sv=r.servidores||[],volta=()=>painelMcp(box,c,true);
+ if(!sv.length)box.append(el("p",{class:"nota",style:"margin:4px 0 12px"},`No MCP servers on ${c.nome} yet. Add one below.`));
+ for(const s of sv){
+  const[cl,tx]=MCPEST[s.estado]||["",s.texto||""];
+  const n=el("div",{class:"n"},el("div",{class:"t"},s.nome,tx?pillEst(cl,tx):""),el("small",{title:s.alvo},s.alvo||" "));
+  const acts=[],caixa=el("div",{class:"con-login",hidden:""});
+  if(s.origem==="claude.ai")acts.push(el("a",{class:"btn sm",href:"https://claude.ai/settings/connectors",target:"_blank",rel:"noopener",html:ic("ext",14)+"Manage on claude.ai"}));
+  if(s.login&&s.origem!=="claude.ai"){
+   const b=el("button",{class:"btn sm"+(s.estado==="ok"?"":" pri")});b.innerHTML=ic("login",14)+(s.estado==="ok"?"Sign in again":"Sign in");
+   b.onclick=()=>entrarMcp(c,s.nome,caixa,volta);acts.push(b);
+   if(s.estado==="ok")acts.push(el("button",{class:"btn sm",onclick:async()=>{try{await api("/api/mcp",{conta:c.id,acao:"sair",nome:s.nome});toast("Signed out of "+s.nome);volta()}catch(e){toast(cap(e.message))}}},"Sign out"))}
+  if(s.ligar)acts.push(tog2(s.ligado,async v=>{try{await api("/api/mcp",{conta:c.id,acao:v?"ligar":"desligar",nome:s.nome});toast(s.nome+(v?" on":" off"));volta()}catch(e){toast(cap(e.message));volta()}}));
+  if(s.remover)acts.push(el("button",{class:"btn sm perigo",onclick:async()=>{if(!confirm(`Remove ${s.nome} from ${c.nome}? The terminal ${CLI_DE[c.agente]} loses it too.`))return;try{await api("/api/mcp",{conta:c.id,acao:"remover",nome:s.nome});toast("Removed");volta()}catch(e){toast(cap(e.message))}}},"Remove"));
+  box.append(el("div",{class:"cart"},n,...acts,caixa));
+ }
+ const tem=p=>sv.some(s=>s.nome.toLowerCase()===p.id||s.alvo===p.url||s.nome.toLowerCase()==="claude.ai "+p.id);
+ if((r.presets||[]).length){
+  box.append(el("div",{class:"lbl",style:"margin:14px 0 8px"},"Popular"));
+  for(const p of r.presets){
+   const caixa=el("div",{class:"con-login",hidden:""}),ja=tem(p);
+   const b=el("button",{class:"btn sm"+(ja?"":" pri"),disabled:ja?"":null});b.innerHTML=ic(ja?"check":"plus",14)+(ja?"Added":"Add and sign in");
+   b.onclick=async()=>{b.disabled=true;try{const x=await api("/api/mcp",{conta:c.id,acao:"adicionar",nome:p.id,url:p.url});
+     if(x.janela)janelaPC(caixa);else if(x.id)caixaLogin(c,x,caixa,volta);else entrarMcp(c,p.id,caixa,volta)}catch(e){b.disabled=false;toast(cap(e.message))}};
+   box.append(el("div",{class:"cart"},el("div",{class:"n"},el("div",{class:"t"},p.nome),el("small",{style:"white-space:normal"},p.desc)),b,caixa));
+  }
+ }
+ box.append(el("div",{class:"lbl",style:"margin:14px 0 8px"},"Add a server"));
+ const nome=el("input",{type:"text",placeholder:"Name (letters, digits, - _ .)",style:"flex:1 1 160px;min-width:0"});
+ const modo=el("div",{class:"seg ajuste"}),url=el("input",{type:"url",placeholder:"https://example.com/mcp",style:"flex:2 1 240px;min-width:0"});
+ const cab=el("textarea",{rows:2,placeholder:"Headers, one per line (Authorization: Bearer …)",class:"campo con-ta"});
+ const cmd=el("input",{type:"text",placeholder:"Command and arguments (uvx some-mcp-server --flag)",style:"flex:2 1 240px;min-width:0",hidden:""});
+ const env=el("textarea",{rows:2,placeholder:"Environment, one per line (API_KEY=…)",class:"campo con-ta",hidden:""});
+ let porUrl=true;
+ for(const[v,t]of[[true,"Address"],[false,"Command"]]){const b=el("button",{class:v?"on":null},t);b.onclick=()=>{porUrl=v;for(const x of modo.children)x.classList.toggle("on",x===b);url.hidden=cab.hidden=!v;cmd.hidden=env.hidden=v;if(c.agente==="codex")cab.hidden=true};modo.append(b)}
+ if(c.agente==="codex")cab.hidden=true;
+ const caixa=el("div",{class:"con-login",hidden:""});
+ const add=el("button",{class:"btn"});add.innerHTML=ic("plus",14)+"Add";
+ add.onclick=async()=>{
+  const d={conta:c.id,acao:"adicionar",nome:nome.value.trim()};
+  if(porUrl){d.url=url.value.trim();d.cabecalhos=cab.value.split("\n").map(x=>x.trim()).filter(Boolean)}
+  else{const a=partirArgs(cmd.value);d.comando=a.shift()||"";d.args=a;d.env=Object.fromEntries(env.value.split("\n").map(x=>x.trim()).filter(x=>x.includes("=")).map(x=>[x.slice(0,x.indexOf("=")).trim(),x.slice(x.indexOf("=")+1)]))}
+  add.disabled=true;
+  try{const x=await api("/api/mcp",d);if(x.janela){janelaPC(caixa);return}if(x.id){caixaLogin(c,x,caixa,volta);return}toast("Added "+d.nome);volta()}catch(e){toast(cap(e.message))}finally{add.disabled=false}};
+ box.append(el("div",{class:"cart"},modo,nome,url,cmd,cab,env,el("div",{style:"display:flex;justify-content:flex-end;width:100%"},add),caixa));
+ const nota=el("p",{class:"nota"},`These are the servers ${CLI_DE[c.agente]} loads for ${c.nome} in the terminal too`+(c.agente==="claude"?" (your user scope and your claude.ai connectors)":"")+". Chats pick up a change on their next message. ");
+ nota.append(el("a",{href:"#",onclick:e=>{e.preventDefault();volta()}},"Check again"));box.append(nota);
+}
+const tog2=(on,fn)=>{const k=el("input",{type:"checkbox",class:"tog",title:"On or off"});k.checked=!!on;k.onchange=()=>fn(k.checked);return k};
+/* "a b 'c d'" → ["a","b","c d"] */
+function partirArgs(s){const o=[];let m;const re=/"([^"]*)"|'([^']*)'|(\S+)/g;while((m=re.exec(s||"")))o.push(m[1]??m[2]??m[3]);return o}
+async function entrarMcp(c,nome,caixa,volta){
+ caixa.hidden=false;caixa.textContent="";caixa.append(el("div",{class:"carregando",html:`${spark(18,"vivo").outerHTML}<span class="shimmer" style="font-size:13px">Asking ${esc(CLI_DE[c.agente])} for the sign in link…</span>`}));
+ let r;try{r=await api("/api/mcp",{conta:c.id,acao:"entrar",nome})}catch(e){caixa.textContent="";caixa.append(el("div",{class:"aviso",html:ic("alert",14)+"<span>"+esc(cap(e.message))+"</span>"}));return}
+ if(r.janela)return janelaPC(caixa);
+ caixaLogin(c,r,caixa,volta);
+}
+function janelaPC(caixa){caixa.hidden=false;caixa.textContent="";caixa.append(el("p",{class:"nota"},"A terminal window opened on the PC to sign in. Finish there, then check again."))}
+/* The CLI waits on a localhost port. From the PC the browser lands there and it ends by itself. From another device
+   that address does not load: paste it here and the server delivers it to the CLI */
+function caixaLogin(c,r,caixa,volta){
+ caixa.hidden=false;caixa.textContent="";
+ const erro=t=>{caixa.textContent="";caixa.append(el("div",{class:"aviso",html:ic("alert",14)+"<span>"+esc(cap(t||"The sign in failed"))+"</span>"}))};
+ const pronto=()=>{caixa.textContent="";toast("Signed in to "+r.nome);volta()};
+ if(r.estado==="ok")return pronto();
+ if(r.estado==="erro")return erro(r.erro);
+ if(!r.url){erro("The CLI did not show a sign in link. Try again");api(`/api/mcp/login/${r.id}`,{cancelar:true}).catch(()=>{});return}
+ const a=el("a",{class:"btn sm pri",href:r.url,target:"_blank",rel:"noopener"});a.innerHTML=ic("ext",14)+"Open the sign in page";
+ const cp=el("button",{class:"btn sm"});cp.innerHTML=ic("copy",14)+"Copy link";cp.onclick=()=>copiar(r.url,cp);
+ const can=el("button",{class:"btn sm ghost"},"Cancel");
+ const cola=el("input",{type:"url",placeholder:"http://localhost:…/callback?code=…",style:"flex:1;min-width:0"});
+ const fim=el("button",{class:"btn sm"},"Finish");
+ const est=el("small",{class:"nota",style:"display:flex;gap:8px;align-items:center"});est.innerHTML=`<i class="anel-g"></i>Waiting for you to allow it. This box notices by itself.`;
+ caixa.append(el("div",{style:"display:flex;gap:8px;flex-wrap:wrap"},a,cp,can),
+  el("p",{class:"nota"},"Allow access on that page. On this PC it ends by itself. On a phone or another computer the page ends on an address that does not load (localhost): copy that whole address and paste it here."),
+  el("div",{style:"display:flex;gap:8px;margin-top:8px"},cola,fim),est);
+ let vivo=true;const para=()=>{vivo=false;clearInterval(iv)};
+ const ve=x=>{if(!vivo)return;if(x.estado==="ok"){para();pronto()}else if(x.estado==="erro"){para();erro(x.erro)}};
+ const iv=setInterval(async()=>{if(!caixa.isConnected||!dlg.open){para();api(`/api/mcp/login/${r.id}`,{cancelar:true}).catch(()=>{});return}try{ve(await api(`/api/mcp/login/${r.id}`))}catch(e){para();erro(e.message)}},2500);
+ fim.onclick=async()=>{if(!cola.value.trim())return cola.focus();fim.disabled=true;est.innerHTML=`<i class="anel-g"></i>Finishing the sign in…`;
+  try{ve(await api(`/api/mcp/login/${r.id}`,{endereco:cola.value.trim()}))}catch(e){toast(cap(e.message));est.textContent=""}finally{fim.disabled=false}};
+ can.onclick=async()=>{para();try{await api(`/api/mcp/login/${r.id}`,{cancelar:true})}catch{}caixa.textContent="";caixa.hidden=true;volta()};
+}
+async function painelChrome(box){
+ box.textContent="";box.append(el("div",{class:"carregando",html:`${spark(20,"vivo").outerHTML}<span class="shimmer" style="font-size:13px">Looking for browsers…</span>`}));
+ let r;try{r=await api("/api/chrome")}catch(e){box.textContent="";box.append(el("div",{class:"aviso",html:ic("alert",14)+"<span>"+esc(cap(e.message))+"</span>"}));return}
+ if(!box.isConnected)return;box.textContent="";
+ const linha=(t,sub,ctrl)=>box.append(el("div",{class:"cart"},el("div",{class:"n"},el("div",{class:"t"},...t),el("small",{style:"white-space:normal"},sub)),ctrl||""));
+ const est=r.conectado?pillEst("ok",r.conectado>1?r.conectado+" browsers connected":"Connected"):pillEst("nao","No browser connected");
+ linha(["Claude in Chrome",r.suportado?est:""],"Claude opens pages, clicks, types and reads in your own browser, with your sign ins, like /chrome in the terminal. Claude chats only");
+ if(!r.suportado){box.append(el("p",{class:"nota"},r.motivo||""))}
+ linha(["On in new Claude chats"],"Chats you start from now on. Each chat turns it on or off with its Chrome chip or /chrome on, /chrome off",tog2(r.padrao,async v=>{try{EST.padrao=await api("/api/preferencias",{chrome:v});toast(v?"New Claude chats start with Chrome on":"New Claude chats start with Chrome off");if(CHAT)desenharCab()}catch(e){toast(cap(e.message))}}));
+ if(CHAT&&CHAT.agente==="claude")linha(["On in this chat"],CHAT.titulo||"",tog2(chromeNoChat(CHAT),v=>salvarCfg("chrome",v)));
+ if(!r.suportado)return;
+ if(!(r.navegadores||[]).length)box.append(el("p",{class:"nota"},"No Chrome, Chromium, Brave, Edge, Vivaldi or Opera profile found on this PC. Install one of them, then the Claude extension."));
+ for(const n of r.navegadores||[]){
+  box.append(el("div",{class:"lbl",style:"margin:14px 0 8px"},n.nome));
+  for(const p of n.perfis){
+   const t=[p.nome,p.extensao?pillEst("ok","Extension installed"):pillEst("nao","No extension")];if(p.aberto)t.push(pillEst("","Open now"));
+   const b=el("button",{class:"btn sm"+(p.extensao?"":" pri"),disabled:n.abre?null:""});b.innerHTML=ic(p.extensao?"refresh":"plus",14)+(p.extensao?"Reconnect":"Get the extension");
+   b.title=n.abre?`Opens ${p.extensao?"the reconnect page":"the Chrome Web Store page"} in this profile, on the PC screen`:`${n.nome} cannot be started from here`;
+   b.onclick=async()=>{try{await api("/api/chrome",{abrir:p.extensao?"reconectar":"loja",nav:n.id,perfil:p.id});toast(p.extensao?"Reconnect page opened on the PC":"Extension page opened on the PC")}catch(e){toast(cap(e.message))}};
+   linha(t,p.id,b);
+  }
+ }
+ const nota=el("p",{class:"nota"},"Install the Claude extension in the profile you browse with, open it once and sign in to Claude. Claude Code adds its small native host to the browser by itself the first time a chat runs with Chrome on. The buttons open the page on the PC screen. ");
+ nota.append(el("a",{href:"#",onclick:e=>{e.preventDefault();painelChrome(box)}},"Check again"));box.append(nota);
+}
+/* mcp__claude-in-chrome__navigate → Chrome · navigate, mcp__claude_ai_Notion__notion-search → Notion · search */
+function nomeFerr(n){const m=/^mcp__(.+?)__(.+)$/.exec(n||"");if(!m)return n||"";
+ const sv=m[1]==="claude-in-chrome"?"Chrome":m[1].replace(/^claude_ai_/,"").replace(/[_-]+/g," ").replace(/^\w/,x=>x.toUpperCase());
+ const base=sv.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/\s+/g,"[-_ ]?");
+ const t=m[2].replace(new RegExp("^"+base+"[-_]","i"),"").replace(/[-_]mcp$/,"").replace(/[_-]+/g," ");
+ return sv+" · "+t}
 const TIPO_INST={script:"Installed for your user",deb:"Installed from the .deb package",rpm:"Installed from the .rpm package",pacman:"Installed from the pacman package",appimage:"AppImage",windows:"Windows install","":"Git checkout"};
 function marcaAtualizacao(){
  const U=EST.atualizacao||{},tem=!!(U.nova&&EST.padrao.atualizar!=="nao")||!!U.erro;

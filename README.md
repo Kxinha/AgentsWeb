@@ -19,6 +19,7 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 - **Terminal habits.** Up and Down bring back what you sent, Shift+Tab switches the permission mode, Esc twice stops the reply, `@` picks a file of the chat's folder and `!command` runs a shell command there, with the output shown in the chat and passed to the AI with your next message.
 - **Loops that keep working.** `/loop 30m <task>` runs a task every 30 minutes, `/loop <task>` lets the AI pick its own pace and stop when done. For every AI, it survives the end of the CLI process and a restart of the service, with a bar that shows the next run, **Run now** and **Stop loop**.
 - **Call another AI.** A button in the chat header brings a second AI into the conversation: Antigravity, Codex or Claude into a chat of another AI, or another Claude account. It reads the conversation by itself, so there is nothing to explain. It can join the chat as a team (every message goes to both, under a joined theme with both marks), answer once, or debate the chat's AI by itself for a few rounds or until you stop it. **Keep only** goes on with the other AI alone, **Remove** takes it out. Each reply shows who wrote it, with its model, effort and color.
+- **Connectors and Claude in Chrome.** The MCP servers of every AI in one place, as the CLIs see them: their state, sign in (Notion and other OAuth servers, from the phone too), add and remove. Turn on Claude in Chrome per chat and Claude uses your own browser, like `/chrome` in the terminal.
 - **Several Claude accounts.** Add extra Claude logins and pick the account per chat. Each account has its own model, effort and permission choices. When one account reaches its usage limit, the chat continues the same conversation on another one, with one click or by itself. All accounts share one Claude memory.
 - **Real usage limits.** Shows session and weekly limits as reported by the CLIs themselves (Claude, Antigravity and the ChatGPT plan behind Codex), plus tokens per model.
 - **Light on tokens.** The page is just a front end for the CLIs, with the same sessions and prompt cache as the terminal. `/clear` and `/compact` work for every AI, Claude chats compact by themselves at a context size you pick, and a chip in the token bar reminds you to compact when the context grows big.
@@ -266,6 +267,8 @@ Enter runs, Tab writes the name so you can add arguments, Esc closes. Your saved
 | `/loop [interval] <task>` | keeps working while you are away (see below). `/loop stop` ends it |
 | `/model <model>`, `/effort <level>` | change the model or effort of the chat. Without an argument `/model` opens the model list |
 | `/usage`, `/new` | open the Usage page, start a new chat |
+| `/mcp` | opens Connectors, the MCP servers of the chat's AI |
+| `/chrome [on\|off]` | Claude: turns Claude in Chrome on or off for the chat. Without an argument it opens the Chrome panel |
 
 Claude chats also list the Claude Code commands and skills your CLI reports (`/context`, `/init`, `/review`,
 your own skills and so on), and Antigravity chats list the commands of `agy /help`. Commands that only make sense
@@ -288,6 +291,26 @@ For Antigravity and Codex, Agents Web runs the loop. A bar above the message box
 and when the next run starts, with **Run now** and **Stop loop**, and the chat list shows a loop icon. Loops are
 saved in the chat, so they go on after a restart of the service or the PC, and they end with `/loop stop`, after
 7 days, or after 3 failed runs in a row, with a note saying why. Each run uses the quota of the chat's account.
+
+### Connectors and Claude in Chrome
+
+**Connectors** (the chat menu, Settings or `/mcp`) lists the MCP servers each account's CLI loads, with a tab per
+account. It runs the CLIs' own commands (`claude mcp`, `codex mcp`, `agy mcp`), so the terminal sees the same
+servers. Each server shows whether it is connected, needs a sign in, failed or is off. **Sign in** works for
+servers that use OAuth, like the official Notion server: the page shows the sign in link, and once you allow it
+the CLI saves the login. On the PC that ends by itself. On a phone the browser ends on a `localhost` address it
+cannot open: paste that address in the box and Agents Web hands it to the CLI. **Popular** adds Notion with one
+click (Claude and Codex), and **Add a server** takes an address with optional headers, or a command with its
+environment. Antigravity servers can be turned off and on, and claude.ai connectors link to claude.ai, where they
+are managed. Chats pick up a change on their next message.
+
+**Claude in Chrome** lets Claude open pages, click, type and read in your own browser, with your sign ins. Turn
+it on per chat with the **Chrome** chip or `/chrome on`, or for every new Claude chat in the Chrome tab of
+Connectors. That tab lists the Chromium browsers and profiles on the PC, which of them have the Claude extension,
+whether a browser is connected now, and opens the extension page (or the reconnect page) in the profile you pick.
+Install the extension in the profile you browse with, open it and sign in to Claude; Claude Code adds its native
+host to the browser by itself the first time a chat runs with Chrome on. MCP tool calls show readable names in
+the chat, such as "Chrome · navigate" or "Notion · search".
 
 ### Edit, retry and fork
 

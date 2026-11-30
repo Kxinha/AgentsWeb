@@ -22,6 +22,7 @@ import textwrap
 import time
 import unittest
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -48,6 +49,8 @@ FAKE_CLAUDE = textwrap.dedent(f"""\
         else:
             print(json.dumps({{"type": "result", "is_error": False, "result": '"Fake title."'}}))
         sys.exit(0)
+    if args[:1] == ["mcp"]:
+        os.execv(sys.executable, [sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/fake-mcp", "claude"] + args[1:])
     log("claude-args.jsonl", args)
     log("claude-env.jsonl", {{"conta": os.environ.get("CLAUDE_CONFIG_DIR", "")}})
     if args[:2] == ["auth", "status"]:
@@ -178,6 +181,8 @@ FAKE_AGY = textwrap.dedent(f"""\
     #!{sys.executable}
     import json, os, sys
     args = sys.argv[1:]
+    if args[:1] == ["mcp"]:
+        os.execv(sys.executable, [sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/fake-mcp", "agy"] + args[1:])
     if args == ["models"]:   # its model ids end with the effort level, like the real one
         print("Fetching available models...")
         for line in ["gemini-fake-pro-low\tGemini Fake Pro (Low)", "gemini-fake-pro-high\tGemini Fake Pro (High)",
@@ -207,6 +212,8 @@ FAKE_CODEX = textwrap.dedent(f"""\
     #!{sys.executable}
     import json, os, sys
     args = sys.argv[1:]
+    if args[:1] == ["mcp"]:
+        os.execv(sys.executable, [sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/fake-mcp", "codex"] + args[1:])
     home = os.environ.get("CODEX_HOME") or os.environ["HOME"] + "/.codex"
     with open(os.environ["HOME"] + "/codex-args.jsonl", "a") as f:
         f.write(json.dumps({{"args": args, "codex_home": os.environ.get("CODEX_HOME", "")}}) + "\\n")
@@ -287,6 +294,137 @@ def porta_livre():
         return s.getsockname()[1]
 
 
+# `claude|codex|agy mcp ...`: the fakes hand these to one stand-in that keeps the servers in a JSON file per AI and
+# config folder, prints them the way each CLI does, and signs in like the real ones: only from a terminal, with an
+# authorization link whose redirect_uri is a localhost port it listens on (code "good" signs in).
+FAKE_MCP = textwrap.dedent(f"""\
+    #!{sys.executable}
+    import json, os, sys, threading, time, http.server, urllib.parse
+    ag, args = sys.argv[1], sys.argv[2:]
+    H = os.environ["HOME"]
+    pasta = os.environ.get("CLAUDE_CONFIG_DIR") or os.environ.get("CODEX_HOME") or "padrao"
+    with open(H + "/mcp-args.jsonl", "a") as f:
+        f.write(json.dumps({{"ag": ag, "args": args, "pasta": pasta, "browser": os.environ.get("BROWSER", "")}}) + "\\n")
+    if ag == "agy":
+        arq = H + "/.gemini/config/mcp_config.json"
+    else:
+        arq = H + "/mcp-" + ag + "-" + os.path.basename(pasta) + ".json"
+    def ler():
+        try:
+            d = json.load(open(arq))
+        except (OSError, ValueError):
+            d = {{}}
+        return d.get("mcpServers", {{}}) if ag == "agy" else d
+    def grava(d):
+        os.makedirs(os.path.dirname(arq), exist_ok=True)
+        json.dump({{"mcpServers": d}} if ag == "agy" else d, open(arq, "w"))
+    sv = ler()
+    def sair(msg, cod=1):
+        print(msg)
+        sys.exit(cod)
+    def entrar(nome):
+        if not sys.stdin.isatty():
+            sair("Error: this command needs an interactive terminal")
+        fim = {{}}
+        class Volta(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                fim["code"] = (q.get("code") or [""])[0]
+                self.send_response(200 if fim["code"] == "good" else 400)
+                self.end_headers()
+                self.wfile.write(b"done")
+                threading.Thread(target=srv.shutdown).start()
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Volta)
+        porta = srv.server_address[1]
+        url = ("https://auth.example.invalid/authorize?client_id=fake&redirect_uri=" +
+               urllib.parse.quote(f"http://localhost:{{porta}}/callback", safe="") + "&state=s1")
+        print("Authenticating with " + nome + "...")
+        # in two writes, cut inside the link and its escape: the reader must wait for the whole of it
+        linha = "Open this URL: \\x1b]8;;" + url + "\\x07" + url + "\\x1b]8;;\\x07\\n"
+        corte = linha.rindex("redirect_uri=") + 20
+        sys.stdout.write(linha[:corte])
+        sys.stdout.flush()
+        time.sleep(0.3)
+        sys.stdout.write(linha[corte:])
+        sys.stdout.flush()
+        t = threading.Timer(60, srv.shutdown)
+        t.start()
+        srv.serve_forever()
+        t.cancel()
+        if fim.get("code") != "good":
+            sair("Authentication failed: invalid code")
+        d = ler()
+        d[nome]["auth"] = True
+        grava(d)
+        sair("Successfully authenticated with " + nome, 0)
+    cmd, resto = args[0], args[1:]
+    if cmd == "list":
+        if ag == "claude":
+            print("Checking MCP server health...")
+            print()
+            for n, x in sv.items():
+                alvo = x["url"] + " (HTTP)" if x.get("url") else " ".join([x["command"]] + x["args"])
+                st = "\u2714 Connected" if x.get("auth") or not x.get("url") else "! Needs authentication"
+                print(f"{{n}}: {{alvo}} - {{st}}")
+            print("claude.ai Gmail: https://gmail.mcp.example.invalid/mcp - ! Needs authentication")
+        elif ag == "codex":
+            print(json.dumps([{{"name": n, "enabled": True,
+                                "transport": {{"type": "streamable_http", "url": x["url"]}} if x.get("url") else
+                                {{"type": "stdio", "command": x["command"], "args": x["args"]}},
+                                "auth_status": ("o_auth" if x.get("auth") else "not_logged_in") if x.get("url")
+                                else "unsupported"}} for n, x in sv.items()]))
+        sys.exit(0)
+    if cmd == "add":
+        cab, env, pos, i = [], {{}}, [], 0
+        while i < len(resto):
+            a = resto[i]
+            if a == "--":
+                pos += resto[i + 1:]
+                break
+            if a in ("-H", "--header"):
+                cab.append(resto[i + 1]); i += 2; continue
+            if a in ("-e", "--env"):
+                k, v = resto[i + 1].split("=", 1); env[k] = v; i += 2; continue
+            if a in ("-s", "-t", "--url", "--transport", "--scope"):
+                if a == "--url":
+                    pos.append(resto[i + 1])
+                i += 2; continue
+            pos.append(a); i += 1
+        nome = pos[0]
+        if nome in sv:
+            sair(f"MCP server {{nome}} already exists")
+        if len(pos) > 1 and pos[1].startswith("http") and "--" not in resto:
+            x = {{"url": pos[1], "headers": cab}}
+            if ag == "agy":
+                x = {{"serverUrl": pos[1], "headers": cab}}
+        else:
+            x = {{"command": pos[1], "args": pos[2:], "env": env}}
+        sv[nome] = x
+        grava(sv)
+        print(f"Added MCP server {{nome}}")
+        if ag == "codex" and x.get("url"):
+            entrar(nome)   # Codex signs in to an OAuth server right away
+        sys.exit(0)
+    nome = resto[0] if resto else ""
+    if nome not in sv:
+        sair(f"No MCP server found with name: {{nome}}")
+    if cmd == "remove":
+        del sv[nome]
+    elif cmd == "logout":
+        sv[nome]["auth"] = False
+    elif cmd in ("enable", "disable") and ag == "agy":
+        sv[nome]["disabled"] = cmd == "disable"
+    elif cmd == "login":
+        entrar(nome)
+    else:
+        sair("unknown command")
+    grava(sv)
+    print("ok")
+""")
+
+
 class Servidor:
     """The real server, started in a temporary HOME."""
 
@@ -306,6 +444,9 @@ class Servidor:
         codex = binarios / "codex"
         codex.write_text(FAKE_CODEX)
         codex.chmod(0o755)
+        mcp = binarios / "fake-mcp"
+        mcp.write_text(FAKE_MCP)
+        mcp.chmod(0o755)
         run = self.tmp / "run"
         run.mkdir(mode=0o700)
         self.porta = porta_livre()
@@ -2114,6 +2255,190 @@ class TestServidor(unittest.TestCase):
         args = self.s.args_claude()[-1]
         self.assertEqual(args[args.index("--resume-session-at") + 1], u1)
         self.assertEqual([m["texto"] for m in chat["mensagens"]][-2:], ["second, edited", "echo: second, edited"])
+
+    # ---------------------------------------------------------------- MCP servers and Claude in Chrome
+    def mcp_args(self):
+        p = self.s.home / "mcp-args.jsonl"
+        return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
+
+    def espera_login(self, lid, quer, limite=15):
+        fim = time.time() + limite
+        while time.time() < fim:
+            st = self.s.api(f"/api/mcp/login/{lid}")
+            if st["estado"] in quer:
+                return st
+            time.sleep(0.1)
+        self.fail(f"sign in stuck at {st}")
+
+    def test_mcp_claude_notion_com_login_colado_do_celular(self):
+        """The Notion preset is added with claude mcp add, signs in from a pseudo terminal (the CLI refuses
+        otherwise), and the address the phone's browser could not open, pasted in the page, finishes it."""
+        r = self.s.api("/api/mcp?conta=claude1&forcar=1")
+        self.assertEqual([p["id"] for p in r["presets"]], ["notion"])
+        gm = next(x for x in r["servidores"] if x["nome"] == "claude.ai Gmail")
+        self.assertEqual((gm["origem"], gm["estado"], gm["remover"], gm["login"]), ("claude.ai", "login", False, False))
+        self.s.api("/api/mcp", {"conta": "claude1", "acao": "adicionar", "nome": "notion",
+                                "url": "https://mcp.notion.com/mcp"})
+        self.assertEqual(self.mcp_args()[-1]["args"], ["add", "-s", "user", "-t", "http", "notion", "https://mcp.notion.com/mcp"])
+        n = next(x for x in self.s.api("/api/mcp?conta=claude1")["servidores"] if x["nome"] == "notion")
+        self.assertEqual((n["estado"], n["login"], n["remover"]), ("login", True, True))
+        lg = self.s.api("/api/mcp", {"conta": "claude1", "acao": "entrar", "nome": "notion"})
+        self.assertEqual(lg["estado"], "esperando")
+        self.assertTrue(lg["url"].startswith("https://auth.example.invalid/authorize?"))
+        self.assertNotIn("\x1b", lg["url"])
+        self.assertEqual(self.mcp_args()[-1]["args"], ["login", "notion", "--no-browser"])
+        self.assertEqual(self.mcp_args()[-1]["browser"], "true")   # never a browser opened on the PC by itself
+        volta = urllib.parse.parse_qs(urllib.parse.urlparse(lg["url"]).query)["redirect_uri"][0]
+        for ruim in ("https://evil.example/callback?code=good", volta + "?state=s1",
+                     volta.replace("localhost", "evil.example") + "?code=good"):
+            e = self.s.api(f"/api/mcp/login/{lg['id']}", {"endereco": ruim}, esperado=400)
+            self.assertIn("paste the whole address", e["erro"])
+        fim = self.s.api(f"/api/mcp/login/{lg['id']}", {"endereco": volta + "?code=good&state=s1"})
+        self.assertEqual(fim["estado"], "ok")
+        n = next(x for x in self.s.api("/api/mcp?conta=claude1")["servidores"] if x["nome"] == "notion")
+        self.assertEqual(n["estado"], "ok")   # the list is read again after a sign in
+        # a wrong code ends in an error the page can show
+        self.s.api("/api/mcp", {"conta": "claude1", "acao": "sair", "nome": "notion"})
+        lg = self.s.api("/api/mcp", {"conta": "claude1", "acao": "entrar", "nome": "notion"})
+        volta = urllib.parse.parse_qs(urllib.parse.urlparse(lg["url"]).query)["redirect_uri"][0]
+        fim = self.s.api(f"/api/mcp/login/{lg['id']}", {"endereco": volta + "?code=bad"})
+        self.assertEqual(fim["estado"], "erro")
+        self.assertIn("invalid code", fim["erro"])
+        # a command server with its environment, then removed
+        self.s.api("/api/mcp", {"conta": "claude1", "acao": "adicionar", "nome": "files", "comando": "uvx",
+                                "args": ["fs-mcp", "--root", "/tmp"], "env": {"API_KEY": "x=1", "bad key": "no"}})
+        self.assertEqual(self.mcp_args()[-1]["args"], ["add", "-s", "user", "files", "-e", "API_KEY=x=1", "--", "uvx",
+                                                       "fs-mcp", "--root", "/tmp"])
+        for nome in ("files", "notion"):
+            self.s.api("/api/mcp", {"conta": "claude1", "acao": "remover", "nome": nome})
+        self.assertEqual([x["nome"] for x in self.s.api("/api/mcp?conta=claude1")["servidores"]], ["claude.ai Gmail"])
+        e = self.s.api("/api/mcp", {"conta": "claude1", "acao": "remover", "nome": "nope"}, esperado=400)
+        self.assertIn("No MCP server found", e["erro"])
+        for ruim in ({"nome": "a b", "url": "https://x.example"}, {"nome": "ok", "url": "ftp://x"}, {"nome": "ok"},
+                     {"nome": "ok", "url": "http://x.example/mcp"}, {"nome": "-s", "url": "https://x.example"}):
+            self.s.api("/api/mcp", {"conta": "claude1", "acao": "adicionar", **ruim}, esperado=400)
+        for ruim in ("--help", "-s", "a\nb", 5):
+            self.s.api("/api/mcp", {"conta": "claude1", "acao": "remover", "nome": ruim}, esperado=400)
+        self.s.api("/api/mcp", {"conta": "claude1", "acao": "ligar", "nome": "x"}, esperado=400)   # agy only
+
+    def test_mcp_codex_add_entra_sozinho_e_cancela(self):
+        """codex mcp add signs in to an OAuth server by itself: the page gets that sign in, and on the PC the
+        browser landing on the callback port ends it."""
+        lg = self.s.api("/api/mcp", {"conta": "openai", "acao": "adicionar", "nome": "notion",
+                                     "url": "https://mcp.notion.com/mcp"})
+        self.assertEqual(lg["estado"], "esperando")
+        self.assertEqual(self.mcp_args()[-1]["args"], ["add", "notion", "--url", "https://mcp.notion.com/mcp"])
+        volta = urllib.parse.parse_qs(urllib.parse.urlparse(lg["url"]).query)["redirect_uri"][0]
+        urllib.request.urlopen(volta.replace("localhost", "127.0.0.1") + "?code=good", timeout=10).read()
+        self.espera_login(lg["id"], ("ok",))
+        n = self.s.api("/api/mcp?conta=openai")["servidores"]
+        self.assertEqual([(x["nome"], x["estado"], x["login"]) for x in n], [("notion", "ok", True)])
+        lg = self.s.api("/api/mcp", {"conta": "openai", "acao": "entrar", "nome": "notion"})
+        self.s.api(f"/api/mcp/login/{lg['id']}", {"cancelar": True})
+        self.assertEqual(self.espera_login(lg["id"], ("erro",))["estado"], "erro")
+        self.s.api("/api/mcp", {"conta": "openai", "acao": "adicionar", "nome": "notion2", "url": "https://x.example/mcp",
+                                "cabecalhos": ["Authorization: Bearer t"]}, esperado=400)
+        self.s.api("/api/mcp", {"conta": "openai", "acao": "remover", "nome": "notion"})
+        self.assertEqual(self.s.api("/api/mcp?conta=openai")["servidores"], [])
+        self.assertEqual(self.s.api("/api/mcp?conta=openai")["presets"][0]["id"], "notion")
+
+    def test_mcp_antigravity_cabecalhos_e_ligar(self):
+        self.assertEqual(self.s.api("/api/mcp?conta=google")["presets"], [])   # no OAuth in agy
+        self.s.api("/api/mcp", {"conta": "google", "acao": "adicionar", "nome": "docs", "url": "https://docs.example/mcp",
+                                "cabecalhos": ["Authorization: Bearer t", "no colon"]})
+        self.assertEqual(self.mcp_args()[-1]["args"], ["add", "-H", "Authorization: Bearer t", "docs", "https://docs.example/mcp"])
+        sv = self.s.api("/api/mcp?conta=google")["servidores"]
+        self.assertEqual([(x["nome"], x["alvo"], x["ligado"], x["login"]) for x in sv],
+                         [("docs", "https://docs.example/mcp", True, False)])
+        self.s.api("/api/mcp", {"conta": "google", "acao": "desligar", "nome": "docs"})
+        self.assertEqual(self.s.api("/api/mcp?conta=google")["servidores"][0]["estado"], "desligado")
+        self.s.api("/api/mcp", {"conta": "google", "acao": "ligar", "nome": "docs"})
+        self.assertTrue(self.s.api("/api/mcp?conta=google")["servidores"][0]["ligado"])
+        self.s.api("/api/mcp", {"conta": "google", "acao": "entrar", "nome": "docs"}, esperado=400)
+        self.s.api("/api/mcp", {"conta": "google", "acao": "remover", "nome": "docs"})
+        self.assertEqual(self.s.api("/api/mcp?conta=google")["servidores"], [])
+
+    def test_mcp_e_chrome_pelos_comandos(self):
+        """/mcp and /chrome open the page's panel; /chrome on|off is the chat's switch, which puts --chrome
+        in the Claude run like the terminal's /chrome."""
+        nomes = lambda ag: [x["nome"] for x in self.s.api(f"/api/comandos?agente={ag}")]
+        self.assertIn("chrome", nomes("claude"))
+        self.assertNotIn("chrome", nomes("codex"))
+        self.assertIn("mcp", nomes("agy"))
+        c = self.novo_chat()
+        u = f"/api/chats/{c['id']}"
+        self.assertEqual(self.s.api(u + "/enviar", {"texto": "/mcp"})["abrir"], "mcp")
+        self.assertEqual(self.s.api(u + "/enviar", {"texto": "/chrome"})["abrir"], "chrome")
+        r = self.s.api(u + "/enviar", {"texto": "/chrome on"})
+        self.assertTrue(r["aviso"].startswith("Chrome on"))
+        self.assertTrue(self.s.api(u)["chrome"])
+        self.s.api(u + "/enviar", {"texto": "hello"})
+        self.s.espera_parado(c["id"])
+        self.assertIn("--chrome", self.s.args_claude()[-1])
+        self.s.api(u + "/enviar", {"texto": "/chrome off"})
+        self.s.api(u + "/enviar", {"texto": "again"})
+        self.s.espera_parado(c["id"])
+        self.assertNotIn("--chrome", self.s.args_claude()[-1])
+        self.assertEqual([m["texto"] for m in self.s.api(u)["mensagens"] if m["papel"] == "usuario"], ["hello", "again"])
+        # the default in Settings is for chats made from then on: older chats keep what they had
+        velho = self.novo_chat()
+        try:
+            self.s.api("/api/preferencias", {"chrome": True})
+            self.s.api(f"/api/chats/{velho['id']}/enviar", {"texto": "old"})
+            self.s.espera_parado(velho["id"])
+            self.assertNotIn("--chrome", self.s.args_claude()[-1])
+            d = self.novo_chat()
+            self.assertTrue(d["chrome"])
+            self.assertFalse(self.s.api("/api/chats", {"agente": "codex"}).get("chrome"))
+            self.s.api(f"/api/chats/{d['id']}/enviar", {"texto": "hi"})
+            self.s.espera_parado(d["id"])
+            self.assertIn("--chrome", self.s.args_claude()[-1])
+            self.s.api("/api/preferencias", {"chrome": False})
+            self.assertTrue(self.s.api(f"/api/chats/{d['id']}/duplicar", {})["chrome"])   # same settings
+            self.s.api(f"/api/chats/{d['id']}/config", {"chrome": False})
+            self.s.api(f"/api/chats/{d['id']}/enviar", {"texto": "hi again"})
+            self.s.espera_parado(d["id"])
+            self.assertNotIn("--chrome", self.s.args_claude()[-1])
+        finally:
+            self.s.api("/api/preferencias", {"chrome": False})
+        self.assertIn("chrome", self.s.api("/api/estado"))
+
+    def test_chrome_perfis_e_extensao(self):
+        base = self.s.home / ".config/google-chrome"
+        try:
+            (base / "Default/Extensions/fcoeoabgfenejglbffodgkkbkcdhcgfn").mkdir(parents=True)
+            (base / "Profile 2").mkdir()
+            (base / "Local State").write_text(json.dumps({"profile": {
+                "info_cache": {"Default": {"name": "Work"}, "Profile 2": {"name": "Home"}},
+                "last_active_profiles": ["Profile 2"]}}))
+            # a stand-in browser first on PATH: the test never starts the real one
+            nav = self.s.home / ".local/bin/google-chrome-stable"
+            nav.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > {self.s.home}/navegador.txt\n")
+            nav.chmod(0o755)
+            r = self.s.api("/api/chrome")
+            g = next(n for n in r["navegadores"] if n["id"] == "chrome")
+            self.assertEqual(g["perfis"], [{"id": "Default", "nome": "Work", "extensao": True, "aberto": False},
+                                           {"id": "Profile 2", "nome": "Home", "extensao": False, "aberto": True}])
+            self.assertFalse(g["host"])
+            self.assertTrue(g["abre"])
+            self.assertIn("chromewebstore.google.com", r["loja"])
+            self.s.api("/api/chrome", {"abrir": "loja", "nav": "chrome", "perfil": "Profile 2"})
+            txt = self.s.home / "navegador.txt"
+            fim = time.time() + 5
+            while not txt.exists() and time.time() < fim:
+                time.sleep(0.05)
+            time.sleep(0.1)
+            self.assertEqual(txt.read_text().split("\n")[:2], ["--profile-directory=Profile 2", r["loja"]])
+            if not any(shutil.which(x, path="/usr/bin:/bin") for x in ("brave", "brave-browser")):
+                e = self.s.api("/api/chrome", {"abrir": "loja", "nav": "brave", "perfil": "Default"}, esperado=400)
+                self.assertIn("not installed", e["erro"])
+            for ruim in ({"abrir": "https://evil.example", "nav": "chrome", "perfil": "Default"},
+                         {"abrir": "loja", "nav": "chrome", "perfil": "../../x"},
+                         {"abrir": "loja", "nav": "netscape", "perfil": "Default"}):
+                self.s.api("/api/chrome", ruim, esperado=400)
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+            (self.s.home / ".local/bin/google-chrome-stable").unlink(missing_ok=True)
 
 
 class TestShell(unittest.TestCase):
