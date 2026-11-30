@@ -8,7 +8,7 @@ import shutil, uuid, urllib.parse, http.server, socketserver, html, mimetypes, p
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.6.0"
+VERSAO = "2.7.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -2608,8 +2608,8 @@ def comandos(agente, conta):
              "desc": "Keep working by itself: the prompt runs again every 5m, 1h... or at the AI's own pace. "
                      "/loop stop ends it", "fonte": "web" if agente != "claude" else "cli"},
             {"nome": "model", "args": "<model>", "desc": "Model of this chat", "fonte": "web"}]
-    if agente in COM_EFFORT:
-        web.append({"nome": "effort", "args": "<level>", "desc": "Thinking effort of this chat", "fonte": "web"})
+    web.append({"nome": "effort", "args": "<level>", "desc": "Thinking effort of this chat"
+                + (" (the same model at another level)" if agente == "agy" else ""), "fonte": "web"})
     web += [{"nome": "usage", "desc": "Open the Usage page", "fonte": "ui"},
             {"nome": "new", "desc": "Start a new chat", "fonte": "ui"}]
     nomes = {c["nome"] for c in web}
@@ -2665,6 +2665,17 @@ def tratar_comando(cid, texto, substitui=None):
     if not m:
         return None
     nome, arg = m.group(1).lower(), (m.group(2) or "").strip()
+    if nome == "effort" and arg:
+        # Antigravity's levels come from `agy models` (up to 30 s when the cache is old): fetch them before the
+        # lock, so no other chat waits for it
+        try:
+            c0 = ler_chat(cid)
+            if c0["agente"] == "agy":
+                ct = conta_por_id(c0.get("conta", "")) or next((x for x in CFG["contas"] if x["agente"] == "agy"), None)
+                if ct:
+                    modelos_agy(ct)
+        except (OSError, ValueError, KeyError):
+            pass
     with trava:
         c = ler_chat(cid)
         ag = c["agente"]
@@ -2695,6 +2706,14 @@ def tratar_comando(cid, texto, substitui=None):
             c["ajustado"] = True
             gravar_chat(c)
             return {"ok": True, "aviso": f"Effort set to {c['effort'] or 'default'}", "chat": True}
+        if nome == "effort" and ag == "agy":
+            e = arg.lower()
+            if not e:
+                return {"ok": True, "abrir": "effort"}
+            c["modelo"] = "" if e in ("default", "auto") else agy_com_nivel(conta_por_id(c.get("conta", "")), c.get("modelo", ""), e)
+            c["ajustado"] = True
+            gravar_chat(c)
+            return {"ok": True, "aviso": f"Model set to {c['modelo'] or 'the default'}", "chat": True}
         if nome == "clear":
             if ocupado:
                 raise ValueError("stop the current reply first")
@@ -3010,6 +3029,7 @@ CONV_MSG = 8_000      # characters of one message
 DEBATE_MAX = 10       # rounds (one reply from each AI)
 ESFORCOS = ("low", "medium", "high", "xhigh", "max")
 ESFORCOS_CODEX = ("minimal", "low", "medium", "high", "xhigh", "max", "ultra")
+AGY_NIVEIS = ESFORCOS_CODEX   # the levels an Antigravity model name may end with, "Gemini 4 Neon (XHigh)"
 
 
 def esforco_ok(agente, e):
@@ -3261,7 +3281,7 @@ def esforco_resposta(chat, modelo):
     (Claude); Antigravity model ids end with it."""
     if chat.get("agente") == "agy":
         for x in (modelo, chat.get("modelo")):
-            m = re.search(r"-(" + "|".join(ESFORCOS) + r")$", x or "")
+            m = re.search(r"-(" + "|".join(AGY_NIVEIS) + r")$", x or "")
             if m:
                 return m.group(1)
         return ""
@@ -3579,6 +3599,49 @@ def modelos_codex(conta=None, forcar=False):
     if lista:
         m.update(t=time.time(), v=lista)
     return m["v"]
+
+
+AGY_NIVEL_RE = re.compile(r"^(.*\S)\s*\((" + "|".join(AGY_NIVEIS) + r")\)$", re.I)
+
+
+def modelos_agy(conta):
+    """Antigravity's models (agy models). Their ids carry the effort (gemini-4-neon-high), so each one also gets
+    its family (gemini-4-neon), the family's name and its level, for the page to show a model and an effort
+    chip like the other AIs. The one agy uses when a chat picks none (its settings.json) is marked padrao."""
+    try:
+        padrao = json.loads((AGY_DIR / "settings.json").read_text()).get("model") or ""
+    except (OSError, ValueError, AttributeError):
+        padrao = ""
+    out = []
+    for m in status_conta(conta).get("modelos", []):
+        x = dict(m)
+        r = AGY_NIVEL_RE.match(x.get("nome") or "")
+        nivel = r.group(2).lower() if r else ""
+        if nivel and x["id"].lower().endswith("-" + nivel):
+            x.update(familia=x["id"][:-len(nivel) - 1], nome_familia=r.group(1), nivel=nivel)
+        if padrao and padrao in (x.get("nome"), x["id"]):
+            x["padrao"] = True
+        out.append(x)
+    return out
+
+
+def agy_com_nivel(conta, modelo, nivel):
+    """The Antigravity model id of the same family as modelo (or agy's default when "") at that effort level."""
+    conta = conta or next((c for c in CFG["contas"] if c["agente"] == "agy"), None)
+    if not conta:
+        raise ValueError("no Antigravity account")
+    ms = modelos_agy(conta)
+    if not ms:
+        raise ValueError("Antigravity's model list is not available right now, try again in a moment")
+    atual = next((m for m in ms if m["id"] == modelo), None) if modelo else next((m for m in ms if m.get("padrao")), None)
+    if not atual or not atual.get("familia"):
+        raise ValueError("pick a model with effort levels first (/model)" if not modelo else
+                         f"{modelo} has no effort levels")
+    niveis = [m["nivel"] for m in ms if m.get("familia") == atual["familia"]]
+    alvo = next((m["id"] for m in ms if m.get("familia") == atual["familia"] and m.get("nivel") == nivel), None)
+    if not alvo:
+        raise ValueError(f"{atual.get('nome_familia') or atual['familia']} effort levels: " + ", ".join(niveis))
+    return alvo
 
 
 def modelos_codex_padrao(modelo):
@@ -5639,7 +5702,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if partes == ["modelos"]:
             if self.q.get("agente", [""])[0] == "agy":
                 c = next(c for c in CFG["contas"] if c["agente"] == "agy")
-                return self.resp(200, status_conta(c).get("modelos", []))
+                return self.resp(200, modelos_agy(c))
             if self.q.get("agente", [""])[0] == "codex":
                 c = next(c for c in CFG["contas"] if c["agente"] == "codex")
                 return self.resp(200, modelos_codex(c))

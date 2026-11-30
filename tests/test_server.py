@@ -178,6 +178,13 @@ FAKE_AGY = textwrap.dedent(f"""\
     #!{sys.executable}
     import json, os, sys
     args = sys.argv[1:]
+    if args == ["models"]:   # its model ids end with the effort level, like the real one
+        print("Fetching available models...")
+        for line in ["gemini-fake-pro-low\tGemini Fake Pro (Low)", "gemini-fake-pro-high\tGemini Fake Pro (High)",
+                     "gemini-fake-pro-xhigh\tGemini Fake Pro (XHigh)", "gemini-fake-flash-low\tGemini Fake Flash (Low)",
+                     "gemini-fake-flash-high\tGemini Fake Flash (High)", "fake-orchestrator\tOrchestrator (Neon)"]:
+            print(line)
+        sys.exit(0)
     with open(os.environ["HOME"] + "/agy-args.jsonl", "a") as f:
         f.write(json.dumps(args) + "\\n")
     prompt = args[args.index("-p") + 1] if "-p" in args else ""
@@ -1762,6 +1769,38 @@ class TestServidor(unittest.TestCase):
         self.assertEqual((chat["modelo"], chat["effort"]), ("gpt-fake-1", "low"))
         self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/effort turbo"}, esperado=400)
         self.assertEqual(chat["mensagens"], [])
+
+    def test_modelos_e_effort_do_antigravity(self):
+        """Antigravity's model ids carry the effort: the list tells each one's family and level, and /effort moves
+        the chat to the same family at another level."""
+        AGY = self.s.home / ".gemini/antigravity-cli"
+        AGY.mkdir(parents=True, exist_ok=True)
+        (AGY / "settings.json").write_text(json.dumps({"model": "Gemini Fake Flash (High)"}))
+        ms = {m["id"]: m for m in self.s.api("/api/modelos?agente=agy")}
+        self.assertEqual({k: ms["gemini-fake-pro-xhigh"].get(k) for k in ("familia", "nome_familia", "nivel")},
+                         {"familia": "gemini-fake-pro", "nome_familia": "Gemini Fake Pro", "nivel": "xhigh"})
+        self.assertNotIn("nivel", ms["fake-orchestrator"])   # (Neon) is a name, not a level
+        self.assertEqual([k for k, m in ms.items() if m.get("padrao")], ["gemini-fake-flash-high"])
+        self.assertIn("effort", [x["nome"] for x in self.s.api("/api/comandos?agente=agy")])
+
+        c = self.s.api("/api/chats", {"agente": "agy"})
+        u = f"/api/chats/{c['id']}"
+        self.s.api(u + "/enviar", {"texto": "/effort low"})   # no model picked: agy's default family
+        self.assertEqual(self.s.api(u)["modelo"], "gemini-fake-flash-low")
+        self.s.api(u + "/config", {"modelo": "gemini-fake-pro-high"})
+        self.s.api(u + "/enviar", {"texto": "/effort xhigh"})
+        self.assertEqual(self.s.api(u)["modelo"], "gemini-fake-pro-xhigh")
+        r = self.s.api(u + "/enviar", {"texto": "/effort medium"}, esperado=400)
+        self.assertIn("low, high, xhigh", r["erro"])
+        self.s.api(u + "/enviar", {"texto": "hello"})
+        chat = self.s.espera_parado(c["id"])
+        args = [json.loads(l) for l in (self.s.home / "agy-args.jsonl").read_text().splitlines()][-1]
+        self.assertEqual(args[args.index("--model") + 1], "gemini-fake-pro-xhigh")
+        self.assertNotIn("--effort", args)
+        self.assertEqual(chat["mensagens"][-1]["effort"], "xhigh")
+        self.assertEqual([m["texto"] for m in chat["mensagens"] if m["papel"] == "usuario"], ["hello"])
+        self.s.api(u + "/enviar", {"texto": "/effort default"})   # back to agy's own default
+        self.assertEqual(self.s.api(u)["modelo"], "")
 
     def test_compact_codex_resume_numa_sessao_nova(self):
         c = self.chat_codex()

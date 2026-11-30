@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.7.0 (2026-11-30)
+
+New
+
+- **Effort for Antigravity.** Antigravity's model list no longer repeats every model once per level
+  ("Gemini 4 Neon (Low)", "(Medium)", "(High)"...). Its Model chip lists each model once, and an Effort chip next
+  to it picks the level, like for Claude and Codex. Change it at any point of a conversation: the next reply
+  uses the new level. Switching models keeps the level you picked, or the nearest one the new model has.
+  `/effort high` works in Antigravity chats too, and `/effort default` goes back to Antigravity's own default.
+- **Effort next to the model.** For every AI the Effort chip now sits right after the Model chip, so it shows
+  on the phone without scrolling the chip row. The same model and effort pickers are in Call another AI.
+
 ## 2.6.0 (2026-11-30)
 
 Better on the phone
