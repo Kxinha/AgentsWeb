@@ -1381,17 +1381,34 @@ function agyDe(x){
 }
 const agyId=(f,n)=>((MODELOS.agy||[]).find(x=>(x.familia||x.id)===f&&(x.nivel||"")===n)||{}).id||null;
 const agyPadrao=()=>{const m=(MODELOS.agy||[]).find(x=>x.padrao);return m?agyDe(m.id):null};
-/* the Model chip's list and value: Antigravity shows its families, the others their models */
-function listaModelos(ag){
- if(ag==="agy")return[["","Default model"],...familiasAgy().map(f=>[f.id,f.nome])];
- const ms=(MODELOS[ag]||[]).map(m=>[m.id,m.nome||m.id]);if(ag!=="claude"&&!ms.some(m=>m[0]===""))ms.unshift(["","Default model"]);return ms;
+/* Claude and Codex: each account's CLI lists its own models and has its own defaults (settings.json,
+   config.toml, the plan), so their lists are kept per account. The first entry (id "") is Default, with the
+   model it stands for. Until an account's list arrives, the first account's stands in */
+const MODC={},MODF={};   // MODF: when an account's list last failed to load (tried again a minute later)
+function modsDe(ag,conta){
+ if(ag==="agy"||!conta)return MODELOS[ag]||[];
+ const k=ag+":"+conta;
+ if(!(k in MODC)&&!(Date.now()-(MODF[k]||0)<60000)){MODC[k]=null;api(`/api/modelos?agente=${ag}&conta=${encodeURIComponent(conta)}`).then(m=>{MODC[k]=m;if(CHAT)desenharCab();document.dispatchEvent(new Event("modelos"))}).catch(()=>{delete MODC[k];MODF[k]=Date.now()})}
+ return MODC[k]||MODELOS[ag]||[];
+}
+const nomeNivel=e=>NIVEL[e]||cap(e);
+/* the Model chip's list and value: Antigravity shows its families, the others their models. Default says
+   which model it is right now: "Default (Opus 5.5)" */
+function listaModelos(ag,conta){
+ if(ag==="agy"){const p=agyPadrao(),f=p&&familiasAgy().find(x=>x.id===p.f);return[["",f?`Default (${f.nome})`:"Default model"],...familiasAgy().map(f=>[f.id,f.nome])]}
+ const ms=modsDe(ag,conta),d=ms.find(m=>m.id==="");
+ const dn=d&&(d.nome_modelo||(d.modelo&&nomeModelo(d.modelo)));
+ return[["",dn?`Default (${dn})`:"Default model"],...ms.filter(m=>m.id).map(m=>[m.id,(m.nome||m.id)+(m.aviso?/credit/i.test(m.aviso)?" (needs usage credits)":" (unavailable)":"")])];
 }
 function valorModelo(ag,modelo){if(ag==="agy"){const a=agyDe(modelo);return a?a.f:modelo||""}return modelo||""}
 function valorEsforco(ag,modelo,effort){if(ag==="agy"){const a=agyDe(modelo);return a?a.n:""}return effort||""}
 /* what a chat saves from a Model chip value m and an Effort chip value e. Antigravity: the id of that family at
    that level, or at the level nearest to the one it had (a new model keeps the effort you picked) */
-function juntaModelo(ag,m,e){
- if(ag!=="agy")return{modelo:m,effort:esforcosDe(ag,m)?e:""};
+function juntaModelo(ag,m,e,conta){
+ /* the effort is dropped only when the account's own list says the new model does not take it (until that
+    list arrives, the stand in one cannot tell) */
+ if(ag!=="agy"){const es=esforcosDe(ag,m,conta),pronto=!conta||!!MODC[ag+":"+conta];
+  return{modelo:m,effort:!e||!pronto||es&&es.some(x=>x[0]===e)?e:""}}
  const fam=m?agyDe(m):agyPadrao();
  if(!fam)return{modelo:m,effort:""};
  if(!m&&!e)return{modelo:"",effort:""};
@@ -1401,21 +1418,31 @@ function juntaModelo(ag,m,e){
  const n=ns.includes(quer)?quer:ns.reduce((b,x)=>Math.abs(ORDEM_NIVEL.indexOf(x)-i)<Math.abs(ORDEM_NIVEL.indexOf(b)-i)?x:b,ns[0]);
  return{modelo:agyId(fam.f,n)||m,effort:""};
 }
-/* the effort levels a chat can pick: Claude's fixed list, Codex's from the model it uses, Antigravity's from the
-   levels its model family comes in (none when it comes in one only) */
-function esforcosDe(ag,modelo){
- if(ag==="claude")return EFFORT;
+/* the effort levels a chat can pick, the ones the CLI offers for the model it uses (none when it takes no effort or
+   comes in one level only). Default says the level it runs at: "Default (Extra high)" */
+function esforcosDe(ag,modelo,conta){
+ const def=e=>[["",e?`Default (${nomeNivel(e)})`:"Default effort"]];
  if(ag==="agy"){const a=modelo?agyDe(modelo):agyPadrao();if(!a)return null;
   const ns=(familiasAgy().find(x=>x.id===a.f)||{niveis:[]}).niveis;if(ns.length<2)return null;
-  return[...(modelo?[]:[["","Default effort"]]),...ns.map(e=>[e,NIVEL[e]||cap(e)])]}
+  return[...(modelo?[]:def(a.n)),...ns.map(e=>[e,nomeNivel(e)])]}
+ const ms=modsDe(ag,conta);
+ if(ag==="claude"){
+  const m=ms.find(x=>x.id===(modelo||""))||(modelo?ms.find(x=>x.id&&x.modelo===modelo):null);
+  if(m&&m.niveis&&!m.niveis.length)return null;
+  return[...def(m&&m.esforco),...(m&&m.niveis?m.niveis:EFFORT.slice(1).map(x=>x[0])).map(e=>[e,nomeNivel(e)])]}
  if(ag!=="codex")return null;
- const ms=MODELOS.codex||[],m=ms.find(x=>x.id===modelo)||ms[0],es=m&&m.esforcos&&m.esforcos.length?m.esforcos:["low","medium","high","xhigh"];
- return[["","Default effort"],...es.map(e=>[e,NIVEL[e]||cap(e)])];
+ const d=ms.find(x=>x.id==="")||{},m=ms.find(x=>x.id&&x.id===(modelo||d.modelo))||ms.find(x=>x.id);
+ const es=m&&m.esforcos&&m.esforcos.length?m.esforcos:["low","medium","high","xhigh"];
+ return[...def(d.esforco||(m&&m.padrao)),...es.map(e=>[e,nomeNivel(e)])];
 }
 const NOMEAG={claude:"Claude Code",agy:"Antigravity",codex:"Codex"},CURTO={claude:"Claude",agy:"Antigravity",codex:"Codex"};
 const contaNome=id=>(EST.contas.find(c=>c.id===id)||{}).nome||id;
 function nomeModelo(m){
- if(!m)return"";const a=[...(MODELOS.agy||[]),...(MODELOS.codex||[])].find(x=>x.id===m);if(a&&a.nome)return a.nome;
+ if(!m)return"";
+ /* the accounts' own lists first (fresher than the startup one); an exact id before a model some alias stands for,
+    and an explicit entry (claude-opus-5) before an alias (opus) of the same model */
+ const t=[...Object.values(MODC).flatMap(x=>x||[]),...(MODELOS.agy||[]),...(MODELOS.codex||[]),...(MODELOS.claude||[])];
+ const a=t.find(x=>x.id&&x.id===m)||t.find(x=>x.id&&x.id===x.modelo&&x.modelo===m)||t.find(x=>x.id&&x.modelo===m);if(a&&a.nome)return a.nome;
  return m.replace(/^claude-/,"").replace(/-\d{8}$/,"").replace(/-(\d+)-(\d+)$/," $1.$2").replace(/^./,c=>c.toUpperCase());
 }
 
@@ -1793,8 +1820,8 @@ function desenharCab(){
  if(g)C.append(el("span",{class:"chip-sep",title:"The chat's own AI answers first"},avatar(c.agente),CURTO[c.agente]));
  const travConta=trav&&c.agente!=="claude";
  C.append(chipSel("user",travConta?`Account (fixed: the ${CURTO[c.agente]} conversation belongs to this account)`:trav?"Account (the conversation moves along to the account you pick)":"Account",EST.contas.filter(x=>x.agente===c.agente).map(x=>[x.id,x.nome]),c.conta,v=>mudarConta(v),travConta));
- C.append(chipSel("cpu","Model",listaModelos(c.agente),valorModelo(c.agente,c.modelo),v=>salvarCfg(c.agente==="agy"&&v?juntaModelo("agy",v,valorEsforco("agy",c.modelo)):{modelo:v})));
- {const es=esforcosDe(c.agente,c.modelo);if(es)C.append(chipSel("gauge","Reasoning effort",es,valorEsforco(c.agente,c.modelo,c.effort),
+ C.append(chipSel("cpu","Model",listaModelos(c.agente,c.conta),valorModelo(c.agente,c.modelo),v=>salvarCfg(c.agente!=="agy"?juntaModelo(c.agente,v,c.effort||"",c.conta):v?juntaModelo("agy",v,valorEsforco("agy",c.modelo)):{modelo:v})));
+ {const es=esforcosDe(c.agente,c.modelo,c.conta);if(es)C.append(chipSel("gauge","Reasoning effort",es,valorEsforco(c.agente,c.modelo,c.effort),
    v=>salvarCfg(c.agente==="agy"?juntaModelo("agy",valorModelo("agy",c.modelo),v):{effort:v})))}
  const acesso=chipSel("shield","Permissions",PERMS[c.agente],c.perm||"",v=>salvarCfg("perm",v));
  acesso.classList.toggle("acesso-total",["full","skip","bypassPermissions"].includes(c.perm));
@@ -1808,9 +1835,9 @@ function desenharCab(){
   cb.innerHTML=ic("globe",14)+"Chrome"+(on?`<i class="ponto${EST.chrome?" ok":""}"></i>`:"");cb.onclick=async()=>{await salvarCfg("chrome",!on);if(!on&&!EST.chrome)conectores("chrome")};C.append(cb)}
  if(g){
   C.append(el("span",{class:"chip-sep g2",title:"Answers right after, building on that reply"},avatar(g.agente),g.nome||CURTO[g.agente]));
-  const gm=listaModelos(g.agente);if(!gm.some(m=>m[0]===""))gm.unshift(["","Default model"]);
-  const k=chipSel("cpu","Model",gm,valorModelo(g.agente,g.modelo),v=>salvarConv(g.agente==="agy"&&v?juntaModelo("agy",v,valorEsforco("agy",g.modelo)):{modelo:v}));k.title=(g.nome||CURTO[g.agente])+" model";C.append(k);
-  {const ge=esforcosDe(g.agente,g.modelo);if(ge){const e=chipSel("gauge","Reasoning effort",ge,valorEsforco(g.agente,g.modelo,g.effort),
+  const gm=listaModelos(g.agente,g.conta);
+  const k=chipSel("cpu","Model",gm,valorModelo(g.agente,g.modelo),v=>salvarConv(g.agente!=="agy"?juntaModelo(g.agente,v,g.effort||"",g.conta):v?juntaModelo("agy",v,valorEsforco("agy",g.modelo)):{modelo:v}));k.title=(g.nome||CURTO[g.agente])+" model";C.append(k);
+  {const ge=esforcosDe(g.agente,g.modelo,g.conta);if(ge){const e=chipSel("gauge","Reasoning effort",ge,valorEsforco(g.agente,g.modelo,g.effort),
     v=>salvarConv(g.agente==="agy"?juntaModelo("agy",valorModelo("agy",g.modelo),v):{effort:v}));e.title=(g.nome||CURTO[g.agente])+" effort";C.append(e)}}
   const gn=g.nome||CURTO[g.agente],so=el("button",{class:"chip-sel btnc",title:`Go on with ${gn} alone: ${CURTO[c.agente]} leaves and ${gn} answers from now on`});
   so.innerHTML=ic("troca",14)+"Keep only";so.onclick=()=>ficarSo({},gn);C.append(so);
@@ -2682,12 +2709,16 @@ function dlgChamar(){
  rod.value=[...rod.options].some(o=>o.value===LS.get("ag.rodadas"))?LS.get("ag.rodadas"):"3";
  const meu=()=>cv&&cv.agente===sel.agente&&cv.conta===sel.id;
  const proprio=()=>sel.agente===CHAT.agente&&sel.id===CHAT.conta&&!meu();   // the chat's own account, not as a guest
- const pintaEsf=()=>{const es=esforcosDe(sel.agente,modelo.value),v=esf.value;esf.textContent="";for(const[k,n]of es||[])esf.append(el("option",{value:k},n));
+ const pintaEsf=()=>{const es=esforcosDe(sel.agente,modelo.value,sel.id),v=esf.value;esf.textContent="";for(const[k,n]of es||[])esf.append(el("option",{value:k},n));
   const tem=x=>[...esf.options].some(o=>o.value===x);
   /* Antigravity: a new model keeps the level picked, or takes the nearest one it has */
   esf.value=sel.agente==="agy"&&!modelo.value?"":tem(v)?v:sel.agente==="agy"&&modelo.value?valorEsforco("agy",juntaModelo("agy",modelo.value,v).modelo,""):"";esf.hidden=!es};
- const pintaModelos=()=>{modelo.textContent="";const ms=listaModelos(sel.agente);if(!ms.some(m=>m[0]===""))ms.unshift(["","Default model"]);const vm=meu()?valorModelo(sel.agente,cv.modelo):"";if(vm&&!ms.some(m=>m[0]===vm))ms.push([vm,nomeModelo(vm)]);for(const[v,n]of ms)modelo.append(el("option",{value:v},n));modelo.value=vm;esf.value="";pintaEsf();if(meu()){const ve=valorEsforco(sel.agente,cv.modelo,cv.effort);if([...esf.options].some(o=>o.value===ve))esf.value=ve}};
+ const pintaModelos=()=>{modelo.textContent="";const ms=listaModelos(sel.agente,sel.id);const vm=meu()?valorModelo(sel.agente,cv.modelo):"";if(vm&&!ms.some(m=>m[0]===vm))ms.push([vm,nomeModelo(vm)]);for(const[v,n]of ms)modelo.append(el("option",{value:v},n));modelo.value=vm;esf.value="";pintaEsf();if(meu()){const ve=valorEsforco(sel.agente,cv.modelo,cv.effort);if([...esf.options].some(o=>o.value===ve))esf.value=ve}};
  modelo.onchange=pintaEsf;
+ /* an account's own model list arrives after the dialog opened: show it, keeping what was picked */
+ const rp=()=>{if(!modelo.isConnected)return document.removeEventListener("modelos",rp);const mv=modelo.value,ev=esf.value;pintaModelos();
+  if([...modelo.options].some(o=>o.value===mv)){modelo.value=mv;pintaEsf();if([...esf.options].some(o=>o.value===ev))esf.value=ev}};
+ document.addEventListener("modelos",rp);dlg.addEventListener("close",()=>document.removeEventListener("modelos",rp),{once:true});
  for(const c of cs){const b=el("button",{class:"conv-op"+(c===sel?" on":""),type:"button"});
   b.append(avatar(c.agente),el("div",{},el("b",{},CURTO[c.agente]),el("small",{},(c.nome===CURTO[c.agente]?({agy:"Google account",codex:"OpenAI account"}[c.agente]||"Claude account"):c.nome)+(c.id===CHAT.conta?" · this chat's account":""))));
   b.onclick=()=>{sel=c;L.querySelectorAll(".conv-op").forEach(x=>x.classList.toggle("on",x===b));pintaModelos();pinta()};L.append(b)}
@@ -2700,7 +2731,7 @@ function dlgChamar(){
  const expl=el("p",{class:"nota conv-ex"});B.append(expl);
  const nota=el("small",{}),ok=el("button",{class:"btn pri"}),sai=el("button",{class:"btn"}),so=el("button",{class:"btn"});
  sai.onclick=()=>{dlg.close();sairDuo()};
- so.onclick=async()=>{const n=nomeSel();if(await ficarSo({agente:sel.agente,conta:sel.id,...juntaModelo(sel.agente,modelo.value,esf.hidden?"":esf.value)},n))dlg.close()};
+ so.onclick=async()=>{const n=nomeSel();if(await ficarSo({agente:sel.agente,conta:sel.id,...juntaModelo(sel.agente,modelo.value,esf.hidden?"":esf.value,sel.id)},n))dlg.close()};
  B.append(el("div",{class:"conv-f"},nota,el("span",{class:"conv-b"},so,sai,ok)));
  function nomeSel(){return meu()&&cv.nome?cv.nome:CURTO[sel.agente]+(sel.agente===CHAT.agente?` (${sel.nome})`:"")}
  function pinta(){
@@ -2718,8 +2749,8 @@ function dlgChamar(){
  ok.onclick=async()=>{if(!CHAT)return;if(modo!=="junto"&&!CHAT.mensagens.length){toast("The chat is empty. Send a message first");return}
   ok.disabled=true;pedirAviso();const antes=temaDe(CHAT);let r;
   try{
-   if(modo==="junto"&&CHAT.duo&&meu())r=await api(`/api/chats/${CHAT.id}/convidado`,juntaModelo(sel.agente,modelo.value,esf.hidden?"":esf.value)).then(()=>({rodando:false}));
-   else r=await api(`/api/chats/${CHAT.id}/convidar`,{agente:sel.agente,conta:sel.id,...juntaModelo(sel.agente,modelo.value,esf.hidden?"":esf.value),modo,
+   if(modo==="junto"&&CHAT.duo&&meu())r=await api(`/api/chats/${CHAT.id}/convidado`,juntaModelo(sel.agente,modelo.value,esf.hidden?"":esf.value,sel.id)).then(()=>({rodando:false}));
+   else r=await api(`/api/chats/${CHAT.id}/convidar`,{agente:sel.agente,conta:sel.id,...juntaModelo(sel.agente,modelo.value,esf.hidden?"":esf.value,sel.id),modo,
     rodadas:modo==="debate"&&rod.value!=="inf"?+rod.value:0,sem_limite:modo==="debate"&&rod.value==="inf"})}
   catch(e){ok.disabled=false;toast(cap(e.message));return}
   dlg.close();CHAT=await pegaChat(CHAT.id);
@@ -3178,7 +3209,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 (async()=>{
  salvaNovos();
  await carregarEstado();
- api("/api/modelos?agente=claude").then(m=>{MODELOS.claude=m.map(x=>({id:x.id,nome:x.id?x.nome:"Account default"}));if(CHAT)desenharCab()}).catch(()=>{});
+ api("/api/modelos?agente=claude").then(m=>{MODELOS.claude=m;if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/modelos?agente=agy").then(m=>{MODELOS.agy=m;if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/modelos?agente=codex").then(m=>{MODELOS.codex=m;if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/contas/status").then(()=>carregarEstado()).catch(()=>{});

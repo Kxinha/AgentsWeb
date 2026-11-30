@@ -3310,12 +3310,13 @@ def esforco_resposta(chat, modelo):
             if m:
                 return m.group(1)
         return ""
+    conta = conta_por_id(chat.get("conta", ""))
     if chat.get("agente") == "codex":
-        return esforco_ok("codex", chat.get("effort")) or (modelos_codex_padrao(modelo) if modelo else "")
+        return esforco_ok("codex", chat.get("effort")) or (esforco_codex_config(conta) if conta else "") or \
+            modelos_codex_padrao(modelo or (modelo_codex_config(conta) if conta else ""))
     if chat.get("effort") in ESFORCOS:
         return chat["effort"]
-    conta = conta_por_id(chat.get("conta", ""))
-    return _esforco_de(conta, modelo) if conta else ""
+    return (_esforco_de(conta, modelo) or esforco_claude_padrao(conta, modelo, chat.get("modelo"))) if conta else ""
 
 
 def seguir_duo(cid, atual):
@@ -3599,6 +3600,149 @@ def status_codex(conta):
     return s
 
 
+_MODELOS_CLAUDE = {}          # account id -> {"t", "v"}
+_MODELOS_CLAUDE_TRAVAS = {}   # account id -> lock: one CLI asked at a time
+_MODELOS_CLAUDE_LENDO = set()  # account ids being read in the background
+_MODELOS_CLAUDE_FALHA = {}    # account id -> when the CLI last could not be asked (not asked again for 3 minutes)
+# when the CLI cannot be asked (not signed in, too old): its own aliases, the levels unknown
+MODELOS_CLAUDE_FIXOS = [{"id": "", "nome": "Default"}, {"id": "opus", "nome": "Opus"},
+                        {"id": "sonnet", "nome": "Sonnet"}, {"id": "haiku", "nome": "Haiku"}]
+
+
+def modelos_claude(conta, forcar=False):
+    """The models Claude Code's /model offers this account, with the names it shows there, the effort levels
+    each one takes and the effort it runs at when a chat picks none (modelSettings, effortLevel or the model's
+    own default). The first one, id "", is Default: its "modelo" is the model it stands for right now.
+    Read from a CLI that never gets a message (control requests initialize, set_model and get_settings), so it
+    spends no tokens; kept for 30 minutes."""
+    c = _MODELOS_CLAUDE.get(conta["id"])
+    if c and not forcar and time.time() - c["t"] < 1800:
+        return c["v"]
+    inicio = time.time()
+    with _MODELOS_CLAUDE_TRAVAS.setdefault(conta["id"], threading.Lock()):
+        c = _MODELOS_CLAUDE.get(conta["id"])
+        if c and (c["t"] >= inicio or not forcar and time.time() - c["t"] < 1800):
+            return c["v"]
+        falhou = _MODELOS_CLAUDE_FALHA.get(conta["id"], 0)
+        if falhou >= inicio or not forcar and time.time() - falhou < 180:
+            return c["v"] if c else MODELOS_CLAUDE_FIXOS
+        try:
+            v = _ler_modelos_claude(conta)
+        except (OSError, ValueError, KeyError, TypeError, queue.Empty):
+            v = None
+        if v:
+            _MODELOS_CLAUDE[conta["id"]] = {"t": time.time(), "v": v}
+            _MODELOS_CLAUDE_FALHA.pop(conta["id"], None)
+            return v
+        _MODELOS_CLAUDE_FALHA[conta["id"]] = time.time()
+        return c["v"] if c else MODELOS_CLAUDE_FIXOS
+
+
+def _ler_modelos_claude(conta):
+    # no MCP servers started and no hooks run for a CLI that only answers control requests; the user's settings
+    # still apply (they decide the default model and effort)
+    p = subprocess.Popen([CLAUDE, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+                          "--no-session-persistence", "--strict-mcp-config",
+                          "--settings", json.dumps({"disableAllHooks": True})], env=env_conta(conta), cwd=str(HOME), text=True,
+                         encoding="utf-8", errors="replace", stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, start_new_session=not WIN)
+    linhas, fim = queue.Queue(), time.time() + 60
+
+    def ler():
+        for l in p.stdout:
+            linhas.put(l)
+        linhas.put(None)
+    threading.Thread(target=ler, daemon=True).start()
+    n = [0]
+
+    def pedir(sub, **kw):
+        # one at a time: a set_model answered after the next get_settings would read the old model
+        n[0] += 1
+        rid = f"m{n[0]}"
+        p.stdin.write(json.dumps({"type": "control_request", "request_id": rid, "request": {"subtype": sub, **kw}}) + "\n")
+        p.stdin.flush()
+        while True:
+            l = linhas.get(timeout=max(0.1, fim - time.time()))
+            if l is None:
+                raise ValueError("the CLI ended")
+            try:
+                d = json.loads(l)
+            except ValueError:
+                continue
+            r = d.get("response") or {}
+            if d.get("type") == "control_response" and r.get("request_id") == rid:
+                if r.get("subtype") != "success":
+                    raise ValueError(r.get("error") or "refused")
+                return r.get("response") or {}
+    try:
+        ms = pedir("initialize").get("models") or []
+        esforco = {}   # resolved model -> the effort it runs at when the chat picks none
+
+        def aplicado():
+            a = pedir("get_settings").get("applied") or {}
+            return a.get("model") or "", a.get("effort") if a.get("effort") in ESFORCOS else ""
+        padrao, e = aplicado()
+        esforco[padrao] = e
+        out = []
+        for m in ms:
+            v, real = m.get("value") or "", m.get("resolvedModel") or ""
+            if not v:
+                continue
+            x = {"id": "" if v == "default" else v, "nome": "Default" if v == "default" else m.get("displayName") or v,
+                 "modelo": padrao if v == "default" else real, "desc": m.get("description") or "",
+                 "niveis": [n for n in m.get("supportedEffortLevels") or [] if n in ESFORCOS] if m.get("supportsEffort") else []}
+            if x["modelo"] not in esforco and x["niveis"]:
+                try:
+                    pedir("set_model", model=v)
+                except ValueError as e:
+                    if p.poll() is not None or str(e) == "the CLI ended":
+                        raise
+                    # the CLI refuses some models to some plans ("Usage credits are required for this model")
+                    x["aviso"] = re.sub(r"^API error: \d+ ", "", str(e)).split(" · ")[0][:120]
+                else:
+                    real2, e = aplicado()
+                    esforco[x["modelo"]] = esforco[real2] = e
+            x["esforco"] = (esforco.get(x["modelo"]) or _esforco_de(conta, x["modelo"])) if x["niveis"] else ""
+            out.append(x)
+        d = next((x for x in out if x["id"] == ""), None)
+        if d:
+            # the name of the model Default stands for, as /model shows it ("Opus 5.5 · Best for ...")
+            igual = next((x["nome"] for x in out if x["id"] and x["modelo"] == d["modelo"]), "")
+            d["nome_modelo"] = (d["desc"].split(" · ")[0] if " · " in d["desc"] else "") or igual
+        return out
+    finally:
+        try:
+            p.stdin.close()
+        except OSError:
+            pass
+        try:
+            p.wait(5)
+        except subprocess.TimeoutExpired:
+            mata_arvore(p, forte=True)
+
+
+def esforco_claude_padrao(conta, modelo, escolhido=""):
+    """The effort a Claude model runs at on this account when the chat picks none, from the last /model read:
+    by the model the CLI reported, else by the chat's pick ("" is Default)."""
+    c = _MODELOS_CLAUDE.get(conta["id"])
+    if not c:
+        # not read yet: read it now for the next replies, this one stays without
+        if conta["id"] not in _MODELOS_CLAUDE_LENDO:
+            _MODELOS_CLAUDE_LENDO.add(conta["id"])
+
+            def ler():
+                try:
+                    modelos_claude(conta)
+                finally:
+                    _MODELOS_CLAUDE_LENDO.discard(conta["id"])
+            threading.Thread(target=ler, daemon=True).start()
+        return ""
+    ms = c.get("v") or []
+    x = next((x for x in ms if modelo and x["id"] and modelo in (x["id"], x["modelo"])), None) or \
+        next((x for x in ms if x["id"] == (escolhido or "")), None)
+    return (x or {}).get("esforco", "")
+
+
 _MODELOS_CODEX = {"t": 0, "v": []}
 
 
@@ -3673,13 +3817,27 @@ def modelos_codex_padrao(modelo):
     return next((x["padrao"] for x in _MODELOS_CODEX["v"] if x["id"] == modelo), "")
 
 
+def esforco_codex_config(conta):
+    """config.toml's model_reasoning_effort: the effort Codex uses when the chat picks none, before the model's."""
+    try:
+        for l in (codex_home(conta) / "config.toml").read_text().splitlines():
+            m = re.match(r'\s*model_reasoning_effort\s*=\s*(["\'])([^"\']+)\1', l)
+            if m:
+                return m.group(2) if m.group(2) in ESFORCOS_CODEX else ""
+            if l.strip().startswith("["):
+                break
+    except OSError:
+        pass
+    return ""
+
+
 def modelo_codex_config(conta):
     """The model Codex uses when the chat picks none: config.toml's model, else the first listed one."""
     try:
         for l in (codex_home(conta) / "config.toml").read_text().splitlines():
-            m = re.match(r'\s*model\s*=\s*"([^"]+)"', l)
+            m = re.match(r'\s*model\s*=\s*(["\'])([^"\']+)\1', l)
             if m:
-                return m.group(1)
+                return m.group(2)
             if l.strip().startswith("["):
                 break
     except OSError:
@@ -6138,16 +6296,22 @@ class H(http.server.BaseHTTPRequestHandler):
             conta = conta_por_id(c["conta"]) if c else next((x for x in CFG["contas"] if x["agente"] == ag), None)
             return self.resp(200, comandos(ag, conta))
         if partes == ["modelos"]:
-            if self.q.get("agente", [""])[0] == "agy":
-                c = next(c for c in CFG["contas"] if c["agente"] == "agy")
+            # the models of an account's CLI, first the one a chat that picks none gets ("Default", id "")
+            ag = self.q.get("agente", [""])[0]
+            ag = ag if ag in AGENTES else "claude"
+            c = conta_por_id(self.q.get("conta", [""])[0])
+            if not c or c["agente"] != ag:
+                c = next((c for c in CFG["contas"] if c["agente"] == ag), None)
+            if not c:
+                return self.resp(200, MODELOS_CLAUDE_FIXOS if ag == "claude" else [])
+            forcar = self.q.get("forcar", [""])[0] == "1"
+            if ag == "agy":
                 return self.resp(200, modelos_agy(c))
-            if self.q.get("agente", [""])[0] == "codex":
-                c = next(c for c in CFG["contas"] if c["agente"] == "codex")
-                return self.resp(200, modelos_codex(c))
-            return self.resp(200, [{"id": "", "nome": "Account default"}, {"id": "opus", "nome": "Opus (alias)"},
-                                   {"id": "sonnet", "nome": "Sonnet (alias)"}, {"id": "haiku", "nome": "Haiku (alias)"},
-                                   {"id": "claude-fable-5-2", "nome": "Fable 5.2"}, {"id": "claude-opus-5-5", "nome": "Opus 5.5"},
-                                   {"id": "claude-sonnet-5-5", "nome": "Sonnet 5.5"}, {"id": "claude-haiku-5-5", "nome": "Haiku 5.5"}])
+            if ag == "codex":
+                ms = modelos_codex(c, forcar)   # first: with no config.toml model, Default is the first listed
+                return self.resp(200, [{"id": "", "nome": "Default", "modelo": modelo_codex_config(c),
+                                        "esforco": esforco_codex_config(c)}] + ms)
+            return self.resp(200, modelos_claude(c, forcar))
         if partes == ["celular", "pin"] and metodo == "POST":
             if not self.local:
                 raise ValueError("only the PC can generate a PIN")

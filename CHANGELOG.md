@@ -13,6 +13,16 @@ New
   own browser through the Claude extension, like `/chrome` in the terminal. The Chrome tab of Connectors shows
   each browser profile with or without the extension and whether a browser is connected, opens the extension or
   reconnect page in a profile, and sets the default for new Claude chats.
+- **Models as the CLI lists them.** Claude's Model chip now shows the list `/model` shows in the terminal for
+  that account (Default, Opus, Sonnet, Fable, Haiku and the earlier versions), with the same names, instead of
+  "Opus (alias)" and fixed model ids. A model the plan cannot use stays in the list and says so ("needs usage
+  credits"). The list is read from the CLI without sending a message (no tokens, no MCP servers started, no
+  hooks run) and kept for 30 minutes.
+- **Default says what it is.** For every AI, Default now names the model and effort it stands for, for example
+  "Default (Opus 5.5)" and "Default (Extra high)" in Claude, or "Default (GPT-6.2-Sol)" and "Default (Low)" in
+  Codex. They come from the account's own settings (settings.json, config.toml, Antigravity's settings) or
+  the model's own default, and replies on Default record the effort they really ran at. The Effort chip lists
+  only the levels the chosen model takes, and hides itself for a model that takes none.
 - **Readable MCP tool names.** Tool calls and approvals show "Chrome · navigate" or "Notion · search" instead of
   `mcp__claude-in-chrome__navigate`.
 

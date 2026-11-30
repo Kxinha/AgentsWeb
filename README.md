@@ -270,6 +270,10 @@ Enter runs, Tab writes the name so you can add arguments, Esc closes. Your saved
 | `/mcp` | opens Connectors, the MCP servers of the chat's AI |
 | `/chrome [on\|off]` | Claude: turns Claude in Chrome on or off for the chat. Without an argument it opens the Chrome panel |
 
+The Model and Effort chips list what each account's CLI offers (for Claude, the same list as `/model` in the
+terminal), and **Default** names what it stands for right now, such as "Default (Opus 5.5)" and "Default (Extra
+high)".
+
 Claude chats also list the Claude Code commands and skills your CLI reports (`/context`, `/init`, `/review`,
 your own skills and so on), and Antigravity chats list the commands of `agy /help`. Commands that only make sense
 in a terminal are left out.

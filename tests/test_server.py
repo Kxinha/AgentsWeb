@@ -41,6 +41,47 @@ FAKE_CLAUDE = textwrap.dedent(f"""\
     def log(nome, d):
         with open(H + "/" + nome, "a") as f:
             f.write(json.dumps(d) + "\\n")
+    if "--no-session-persistence" in args and "--input-format" in args:
+        # the page reading /model's list: control requests only, never a message (models per config folder:
+        # a file "modelos.json" there replaces the list, "sem-modelos" makes the CLI fail like a signed out one)
+        pasta = os.environ.get("CLAUDE_CONFIG_DIR") or H + "/.claude"
+        log("claude-modelos.jsonl", {{"conta": os.environ.get("CLAUDE_CONFIG_DIR", ""), "args": args}})
+        if os.path.exists(pasta + "/sem-modelos"):
+            sys.exit(1)
+        ms = [{{"value": "default", "resolvedModel": "claude-fake-opus-9", "displayName": "Default (recommended)",
+               "description": "Fake Opus 9 \u00b7 Best for everyday tasks", "supportsEffort": True,
+               "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"]}},
+              {{"value": "opus", "resolvedModel": "claude-fake-opus-9", "displayName": "Fake Opus 9",
+               "description": "For complex work", "supportsEffort": True,
+               "supportedEffortLevels": ["low", "medium", "high", "xhigh", "max"]}},
+              {{"value": "sonnet", "resolvedModel": "claude-fake-sonnet-9", "displayName": "Fake Sonnet 9",
+               "description": "Efficient", "supportsEffort": True, "supportedEffortLevels": ["low", "medium", "high"]}},
+              {{"value": "claude-fake-haiku-1", "resolvedModel": "claude-fake-haiku-1", "displayName": "Fake Haiku 1",
+               "description": "Fastest"}},
+              {{"value": "claude-fake-pago", "resolvedModel": "claude-fake-pago", "displayName": "Fake Paid 1",
+               "description": "Needs credits", "supportsEffort": True, "supportedEffortLevels": ["low", "high"]}}]
+        if os.path.exists(pasta + "/modelos.json"):
+            ms = json.load(open(pasta + "/modelos.json"))
+        efeito = {{"claude-fake-opus-9": "xhigh", "claude-fake-sonnet-9": "medium"}}
+        real = {{m["value"]: m["resolvedModel"] for m in ms}}
+        atual = "default"
+        for linha in sys.stdin:
+            d = json.loads(linha)
+            r = d.get("request") or {{}}
+            resp = {{}}
+            if r.get("subtype") == "initialize":
+                resp = {{"models": ms, "account": {{}}}}
+            elif r.get("subtype") == "set_model" and r.get("model") == "claude-fake-pago":
+                print(json.dumps({{"type": "control_response", "response": {{"subtype": "error", "request_id": d["request_id"],
+                    "error": "API error: 429 Usage credits are required for this model \u00b7 model not changed"}}}}), flush=True)
+                continue
+            elif r.get("subtype") == "set_model":
+                atual = r.get("model") or "default"
+            elif r.get("subtype") == "get_settings":
+                resp = {{"applied": {{"model": real[atual], "effort": efeito.get(real[atual])}}}}
+            print(json.dumps({{"type": "control_response", "response": {{"subtype": "success",
+                                "request_id": d["request_id"], "response": resp}}}}), flush=True)
+        sys.exit(0)
     if "--no-session-persistence" in args:   # the short call that names a chat
         entrada = sys.stdin.read()
         log("claude-titulo.jsonl", {{"args": args, "stdin": entrada, "conta": os.environ.get("CLAUDE_CONFIG_DIR", "")}})
@@ -1837,8 +1878,9 @@ class TestServidor(unittest.TestCase):
         st = self.s.api("/api/contas/status?forcar=1")
         self.assertTrue(st["openai"]["logado"])
         ms = self.s.api("/api/modelos?agente=codex")
-        self.assertEqual([m["id"] for m in ms], ["gpt-fake-1"])
-        self.assertEqual(ms[0]["esforcos"], ["low", "medium", "high"])
+        self.assertEqual([m["id"] for m in ms], ["", "gpt-fake-1"])   # Default first, with what it stands for
+        self.assertEqual((ms[0]["modelo"], ms[0]["esforco"]), ("gpt-fake-1", ""))
+        self.assertEqual((ms[1]["esforcos"], ms[1]["padrao"]), (["low", "medium", "high"], "medium"))
         uso = self.s.api("/api/uso?forcar=openai")
         lim = uso["limites"]["openai"]
         self.assertEqual([(j["nome"], j["usado"]) for j in lim["janelas"]], [("5 hours", 12), ("Weekly", 40)])
@@ -1848,8 +1890,22 @@ class TestServidor(unittest.TestCase):
         n = self.s.api("/api/contas/nova", {"agente": "codex", "nome": "Work GPT"})
         c = self.chat_codex(conta=n["id"])
         self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "hi"})
-        self.s.espera_parado(c["id"])
+        chat = self.s.espera_parado(c["id"])
         self.assertTrue(self.args_codex()[-1]["codex_home"].endswith("/contas/" + n["id"]))
+        self.assertEqual(chat["mensagens"][-1]["effort"], "medium")   # the model's own default
+        # its config.toml sets its own default effort: Default says so, and replies show it
+        cfg = Path(self.args_codex()[-1]["codex_home"]) / "config.toml"
+        cfg.write_text('model_reasoning_effort = "high"\n\n[projects]\nmodel_reasoning_effort = "low"\n')
+        try:
+            ms = self.s.api(f"/api/modelos?agente=codex&conta={n['id']}")
+            self.assertEqual((ms[0]["modelo"], ms[0]["esforco"]), ("gpt-fake-1", "high"))
+            self.assertEqual(self.s.api("/api/modelos?agente=codex&conta=openai")[0]["esforco"], "")
+            self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "again"})
+            self.assertEqual(self.s.espera_parado(c["id"])["mensagens"][-1]["effort"], "high")
+            cfg.write_text("model_reasoning_effort = 'low'\n")   # TOML's literal strings too
+            self.assertEqual(self.s.api(f"/api/modelos?agente=codex&conta={n['id']}")[0]["esforco"], "low")
+        finally:
+            cfg.unlink()
 
     def test_codex_login_com_codigo(self):
         conta = {"id": "openai"}   # the default Codex account
@@ -1910,6 +1966,53 @@ class TestServidor(unittest.TestCase):
         self.assertEqual((chat["modelo"], chat["effort"]), ("gpt-fake-1", "low"))
         self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/effort turbo"}, esperado=400)
         self.assertEqual(chat["mensagens"], [])
+
+    def test_modelos_do_claude_como_no_model_da_cli(self):
+        """Claude's model list is the one /model shows for that account, read from the CLI with control requests
+        and no message: Default says which model it is, and each model has its effort levels and the effort it
+        runs at when the chat picks none."""
+        ms = self.s.api("/api/modelos?agente=claude&conta=claude1&forcar=1")
+        self.assertEqual([(m["id"], m["nome"]) for m in ms], [("", "Default"), ("opus", "Fake Opus 9"),
+                         ("sonnet", "Fake Sonnet 9"), ("claude-fake-haiku-1", "Fake Haiku 1"),
+                         ("claude-fake-pago", "Fake Paid 1")])
+        # a model the plan cannot use stays listed, as in /model, and says why
+        self.assertEqual((ms[4]["aviso"], ms[4]["esforco"]), ("Usage credits are required for this model", ""))
+        d = ms[0]
+        self.assertEqual((d["modelo"], d["nome_modelo"], d["esforco"]), ("claude-fake-opus-9", "Fake Opus 9", "xhigh"))
+        self.assertEqual((ms[2]["niveis"], ms[2]["esforco"]), (["low", "medium", "high"], "medium"))
+        self.assertEqual((ms[3]["niveis"], ms[3]["esforco"]), ([], ""))   # takes no effort
+        self.assertNotIn("(alias)", json.dumps(ms))
+        self.assertFalse((self.s.home / "claude-args.jsonl").exists() and any(
+            "--no-session-persistence" in a for a in self.s.args_claude()))   # never a chat run
+        lidos = lambda: [json.loads(l) for l in (self.s.home / "claude-modelos.jsonl").read_text().splitlines()]
+        n = len(lidos())
+        self.s.api("/api/modelos?agente=claude&conta=claude1")   # kept for a while
+        self.assertEqual(len(lidos()), n)
+        # it starts no MCP server and runs no hook
+        a = lidos()[-1]["args"]
+        self.assertIn("--strict-mcp-config", a)
+        self.assertEqual(json.loads(a[a.index("--settings") + 1]), {"disableAllHooks": True})
+        # a reply on Default records the effort it really ran at
+        c = self.novo_chat()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "hi"})
+        self.assertEqual(self.s.espera_parado(c["id"])["mensagens"][-1]["effort"], "xhigh")
+        # a CLI that cannot answer (signed out) keeps the last list it gave, or the CLI's aliases
+        pasta = self.s.home / ".claude"
+        pasta.mkdir(exist_ok=True)
+        (pasta / "sem-modelos").write_text("")
+        try:
+            self.assertEqual(self.s.api("/api/modelos?agente=claude&forcar=1")[1]["nome"], "Fake Opus 9")
+        finally:
+            (pasta / "sem-modelos").unlink()
+        # an account whose CLI cannot answer gets the aliases and is not asked again for a while (each page
+        # load would start one more CLI)
+        nova = self.s.api("/api/contas/nova", {"agente": "claude", "nome": "Signed Out"})
+        self.s.dir_conta(nova["id"]).mkdir(parents=True, exist_ok=True)
+        (self.s.dir_conta(nova["id"]) / "sem-modelos").write_text("")
+        for _ in range(3):
+            self.assertEqual([m["id"] for m in self.s.api(f"/api/modelos?agente=claude&conta={nova['id']}")],
+                             ["", "opus", "sonnet", "haiku"])
+        self.assertEqual(sum(Path(x["conta"]) == self.s.dir_conta(nova["id"]) for x in lidos()), 1)
 
     def test_modelos_e_effort_do_antigravity(self):
         """Antigravity's model ids carry the effort: the list tells each one's family and level, and /effort moves
