@@ -59,13 +59,13 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 One line installs a copy for your user that updates itself without a password:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/gabrielmf1998/Agents-Web/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Kxinha/Agents-Web/main/install.sh | bash
 ```
 
 From the GitLab mirror:
 
 ```bash
-curl -fsSL https://gitlab.com/gabriel17166/agents-web/-/raw/main/install.sh | bash -s -- --gitlab
+curl -fsSL https://gitlab.com/kxinha/agents-web/-/raw/main/install.sh | bash -s -- --gitlab
 ```
 
 It asks for your password (sudo) only to add missing distribution packages, and shows the list first. The
@@ -75,11 +75,11 @@ To get the system package of your distribution instead (.deb, .rpm or pacman, pi
 `--package`. It asks for your password, and updates do too:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/gabrielmf1998/Agents-Web/main/install.sh | bash -s -- --package
+curl -fsSL https://raw.githubusercontent.com/Kxinha/Agents-Web/main/install.sh | bash -s -- --package
 ```
 
-Or download a file from the [latest release](https://github.com/gabrielmf1998/Agents-Web/releases/latest)
-(the same files are on [GitLab](https://gitlab.com/gabriel17166/agents-web/-/releases)) and install it yourself:
+Or download a file from the [latest release](https://github.com/Kxinha/Agents-Web/releases/latest)
+(the same files are on [GitLab](https://gitlab.com/kxinha/agents-web/-/releases)) and install it yourself:
 
 | Distribution | File | Install with |
 |---|---|---|
@@ -110,13 +110,13 @@ user copy to a package (or back) keeps chats and settings.
 In PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/gabrielmf1998/Agents-Web/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Kxinha/Agents-Web/main/install.ps1 | iex
 ```
 
 From the GitLab mirror:
 
 ```powershell
-& ([scriptblock]::Create((irm https://gitlab.com/gabriel17166/agents-web/-/raw/main/install.ps1))) -GitLab
+& ([scriptblock]::Create((irm https://gitlab.com/kxinha/agents-web/-/raw/main/install.ps1))) -GitLab
 ```
 
 It downloads `AgentsWeb-Setup-<version>.exe` from the latest release, checks it against `SHA256SUMS` and installs

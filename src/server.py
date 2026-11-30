@@ -2,7 +2,7 @@
 # Agents Web: a local web interface for the Claude Code CLI and the Antigravity CLI (agy).
 # Python standard library only. Listens on 0.0.0.0 (IPv4) but only accepts loopback and the
 # local network (zt*, docker, VPN and similar interfaces are left out). Phones pair with a PIN.
-# https://github.com/gabrielmf1998/Agents-Web (MIT license)
+# https://github.com/Kxinha/Agents-Web (MIT license)
 import json, os, sys, time, threading, subprocess, signal, secrets, re, ipaddress, errno
 import shutil, uuid, urllib.parse, http.server, socketserver, html, mimetypes, platform
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
@@ -4509,7 +4509,7 @@ MANIFESTO = {"name": "Agents", "short_name": "Agents", "description": "Claude Co
 # Every way of installing updates itself from the release assets: install.sh (a copy per user), the .deb,
 # .rpm and pacman packages (root through pkexec), the AppImage and the Windows installer. Downloads are
 # checked against the SHA256SUMS file of the release before anything runs.
-REPO_GH, REPO_GL = "gabrielmf1998/Agents-Web", "gabriel17166/agents-web"
+REPO_GH, REPO_GL = "Kxinha/Agents-Web", "kxinha/agents-web"
 INSTALADORES = {"github": f"https://raw.githubusercontent.com/{REPO_GH}/main/install.sh",
                 "gitlab": f"https://gitlab.com/{REPO_GL}/-/raw/main/install.sh"}
 # tests point this at a fake GitHub API (a /releases/latest JSON with its assets)

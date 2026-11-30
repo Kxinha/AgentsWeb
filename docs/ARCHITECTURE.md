@@ -398,7 +398,7 @@ Every copy knows how it was installed from the `install-kind` file next to `serv
 checkout) or `windows`. Copies from 1.8 and older have no such file and count as `script`. A git checkout has
 none and is never updated.
 
-`vigia_atualizacoes` reads `api.github.com/repos/gabrielmf1998/Agents-Web/releases/latest` (or the GitLab
+`vigia_atualizacoes` reads `api.github.com/repos/Kxinha/Agents-Web/releases/latest` (or the GitLab
 `releases/permalink/latest` endpoint when the `source` file says `gitlab`) two minutes after start and then every
 12 hours, unless Settings says Off. The release must have the file for this kind and machine (for example
 `agents-web-2.0.0-linux-x86_64.tar.gz` or `agents-web_2.0.0_amd64.deb`). Releases are built for x86_64 only, so

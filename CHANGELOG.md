@@ -154,7 +154,7 @@ New
   the right package for you.
 - **Windows 10 and 11.** `AgentsWeb-Setup-<version>.exe` installs for your user without administrator rights,
   with its own Python, a tray icon (Open, Pair phone, Restart, Start on login, Quit), a Start menu entry and an
-  entry in Apps. In PowerShell, `irm https://raw.githubusercontent.com/gabrielmf1998/Agents-Web/main/install.ps1 | iex`
+  entry in Apps. In PowerShell, `irm https://raw.githubusercontent.com/Kxinha/Agents-Web/main/install.ps1 | iex`
   downloads it, checks its SHA256 and installs it.
 - **Automatic updates.** Agents Web looks for a new release two minutes after it starts and then twice a day.
   The per user install, the AppImage and Windows install it by themselves when no reply has run for 10 minutes;
