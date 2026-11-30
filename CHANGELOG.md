@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.6.0 (2026-11-30)
+
+Better on the phone
+
+- **Cleaner chat header.** Once a chat has messages, the agent tabs step aside on small screens and the title
+  gets the room. Starting a chat with another agent, Duplicate and Delete live in the chat menu (the dots
+  button). Buttons are bigger on touch screens, and the send button says **Queue** while a reply is running.
+- **Full access stands out.** The permission chip turns amber when the AI may act without asking.
+- **New chat.** Tap anywhere on an account row to start; whether the account is signed in shows next to its
+  name.
+- **Search.** A clear button, late answers for older words never replace the current list, and a search that
+  failed on a network blip runs again.
+
+Fixed
+
+- **Attachments stay with their chat.** A file you attach in one chat no longer goes along with a message you
+  send in another. Each chat keeps its own pending files, even while they upload.
+- **A slow send keeps what you type next.** When the server answers late, only the text and files that were
+  sent get cleared, not what you typed after pressing Send or the draft of a chat you switched to.
+- **Deleting a chat with its files keeps shared files.** A fork, or a message waiting in another chat's queue,
+  can use the same file. Those files now stay. A chat file damaged by a crash still protects the files it
+  names and no longer stops other files from being freed.
+- **Safer deletes.** A chat that starts a reply while it is being deleted keeps its CLI sessions, a queued
+  message whose send fails goes back to the queue, and a file locked by another program no longer turns a
+  finished delete into an error.
+- **Installs and updates come from Kxinha/Agents-Web** (and kxinha/agents-web on GitLab). The old account
+  names only worked through redirects that could stop at any time.
+
 ## 2.5.0 (2026-11-27)
 
 New
