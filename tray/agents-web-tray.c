@@ -41,30 +41,81 @@ static char base[1024], script[1100], autostart[1100], arqlog[1200], exe[1024], 
 static char python[1100] = "/usr/bin/python3";
 static const char *home;
 
-/* ------------------------------------------------------------ icon */
-#define T1 32
-#define T2 64
-static unsigned char pix1[T1 * T1 * 4], pix2[T2 * T2 * 4];
+/* ------------------------------------------------------------ icon (matches data/agents-web.svg) */
+#define T0 22
+#define T1 24
+#define T2 32
+#define T3 64
+static unsigned char pix0[T0 * T0 * 4], pix1[T1 * T1 * 4], pix2[T2 * T2 * 4], pix3[T3 * T3 * 4];
+
+static double sdf_rrect(double x, double y, double cx, double cy, double hx, double hy, double r) {
+    double dx = fabs(x - cx) - (hx - r), dy = fabs(y - cy) - (hy - r);
+    return hypot(fmax(dx, 0.0), fmax(dy, 0.0)) + fmin(fmax(dx, dy), 0.0) - r;
+}
+
+static double seg_d2(double px, double py, double ax, double ay, double bx, double by) {
+    double vx = bx - ax, vy = by - ay;
+    double t = ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy);
+    t = fmin(1.0, fmax(0.0, t));
+    double dx = px - (ax + t * vx), dy = py - (ay + t * vy);
+    return dx * dx + dy * dy;
+}
 
 static void desenha(unsigned char *p, int n) {
-    unsigned r, g, b;
-    switch (estado) {
-    case OK: if (tarefas) { r = 255; g = 255; b = 255; } else { r = 0x6f; g = 0xdb; b = 0x7f; } break;
-    case INICIANDO: r = 0xe8; g = 0xc6; b = 0x6a; break;
-    default: r = 0xff; g = 0x55; b = 0x55;
-    }
-    double c = n / 2.0, R = n * 0.47, anel = n * 0.075, miolo = n * (tarefas && estado == OK ? 0.24 : 0.20);
+    int badge = 0;
+    double br = 0, bg = 0, bb = 0, dim = 1.0;
+    if (estado == OK && tarefas) { badge = 1; br = 0x6f; bg = 0xdb; bb = 0x7f; }
+    else if (estado == INICIANDO) { badge = 1; br = 0xe8; bg = 0xc6; bb = 0x6a; }
+    else if (estado != OK) { badge = 1; br = 0xff; bg = 0x55; bb = 0x55; dim = 0.55; }
+
+    const int ss = 4;
+    const double inv = 1.0 / (ss * ss), esc = 64.0 / n, r2 = 1.6 * 1.6;
     for (int y = 0; y < n; y++)
         for (int x = 0; x < n; x++) {
-            double d = hypot(x + 0.5 - c, y + 0.5 - c);
-            double af = fmin(1, fmax(0, R - d + 0.5));           /* black disc */
-            double aa = fmin(1, fmax(0, anel / 2 - fabs(d - (R - anel / 2)) + 0.5)); /* white ring */
-            double am = fmin(1, fmax(0, miolo - d + 0.5));       /* state dot */
-            double cr = 10, cg = 10, cb = 10;
-            cr = cr * (1 - aa) + 235 * aa; cg = cg * (1 - aa) + 235 * aa; cb = cb * (1 - aa) + 235 * aa;
-            cr = cr * (1 - am) + r * am; cg = cg * (1 - am) + g * am; cb = cb * (1 - am) + b * am;
+            double sr = 0, sg = 0, sb = 0, sa = 0;
+            for (int sy = 0; sy < ss; sy++) {
+                double v = (y + (sy + 0.5) / ss) * esc;
+                for (int sx = 0; sx < ss; sx++) {
+                    double u = (x + (sx + 0.5) / ss) * esc;
+                    if (badge) {
+                        double bd = hypot(u - 51.0, v - 51.0);
+                        if (bd <= 7.8) { sr += br; sg += bg; sb += bb; sa += 1.0; continue; }
+                        if (bd <= 11.0) { sr += 20.0; sg += 22.0; sb += 28.0; sa += 1.0; continue; }
+                    }
+                    if (sdf_rrect(u, v, 32.0, 32.0, 30.0, 30.0, 14.0) > 0.0) continue;
+                    double cr, cg, cb;
+                    int bolha = sdf_rrect(u, v, 32.0, 31.0, 22.0, 14.0, 5.0) <= 0.0
+                        || (u >= 21.0 && v >= 45.0 && 7.0 * (u - 21.0) + 9.0 * (v - 45.0) <= 63.0);
+                    if (bolha) {
+                        int glifo = seg_d2(u, v, 20.0, 27.0, 26.0, 31.0) <= r2
+                            || seg_d2(u, v, 26.0, 31.0, 20.0, 35.0) <= r2
+                            || seg_d2(u, v, 30.0, 36.0, 42.0, 36.0) <= r2;
+                        if (glifo) { cr = 255.0; cg = 255.0; cb = 255.0; }
+                        else { cr = 20.0; cg = 22.0; cb = 28.0; }
+                    } else {
+                        double t = fmin(1.0, fmax(0.0, ((u - 2.0) + (v - 2.0)) / 120.0));
+                        cr = 217.0 * (1.0 - t) + 107.0 * t;
+                        cg = 119.0 * (1.0 - t) + 108.0 * t;
+                        cb =  87.0 * (1.0 - t) + 255.0 * t;
+                    }
+                    if (dim < 1.0) {
+                        double lum = 0.299 * cr + 0.587 * cg + 0.114 * cb;
+                        cr = cr * 0.35 + lum * 0.65 * dim;
+                        cg = cg * 0.35 + lum * 0.65 * dim;
+                        cb = cb * 0.35 + lum * 0.65 * dim;
+                    }
+                    sr += cr; sg += cg; sb += cb; sa += 1.0;
+                }
+            }
             unsigned char *q = p + (y * n + x) * 4; /* ARGB32 in network byte order */
-            q[0] = (unsigned char)(af * 255); q[1] = (unsigned char)cr; q[2] = (unsigned char)cg; q[3] = (unsigned char)cb;
+            if (sa > 0.0) {
+                q[0] = (unsigned char)(sa * inv * 255.0 + 0.5);
+                q[1] = (unsigned char)(sr / sa + 0.5);
+                q[2] = (unsigned char)(sg / sa + 0.5);
+                q[3] = (unsigned char)(sb / sa + 0.5);
+            } else {
+                q[0] = q[1] = q[2] = q[3] = 0;
+            }
         }
 }
 
@@ -87,7 +138,7 @@ static void sinal_sni(const char *nome) {
 static void muda(int novo, int ntar) {
     if (novo == estado && ntar == tarefas) return;
     estado = novo; tarefas = ntar;
-    desenha(pix1, T1); desenha(pix2, T2);
+    desenha(pix0, T0); desenha(pix1, T1); desenha(pix2, T2); desenha(pix3, T3);
     sinal_sni("NewIcon"); sinal_sni("NewToolTip"); sinal_sni("NewStatus");
     revisao++;
     sd_bus_emit_signal(bus, "/MenuBar", "com.canonical.dbusmenu", "LayoutUpdated", "ui", revisao, 0);
@@ -264,16 +315,18 @@ static int p_menu(sd_bus *b, const char *path, const char *itf, const char *prop
     (void)b; (void)path; (void)itf; (void)prop; (void)u; (void)e;
     return sd_bus_message_append(r, "o", "/MenuBar");
 }
+static void add_pix(sd_bus_message *r, int n, const unsigned char *buf, size_t tam) {
+    sd_bus_message_open_container(r, 'r', "iiay");
+    sd_bus_message_append(r, "ii", n, n);
+    sd_bus_message_append_array(r, 'y', buf, tam);
+    sd_bus_message_close_container(r);
+}
 static int poe_pix(sd_bus_message *r) {
     sd_bus_message_open_container(r, 'a', "(iiay)");
-    sd_bus_message_open_container(r, 'r', "iiay");
-    sd_bus_message_append(r, "ii", T1, T1);
-    sd_bus_message_append_array(r, 'y', pix1, sizeof pix1);
-    sd_bus_message_close_container(r);
-    sd_bus_message_open_container(r, 'r', "iiay");
-    sd_bus_message_append(r, "ii", T2, T2);
-    sd_bus_message_append_array(r, 'y', pix2, sizeof pix2);
-    sd_bus_message_close_container(r);
+    add_pix(r, T0, pix0, sizeof pix0);
+    add_pix(r, T1, pix1, sizeof pix1);
+    add_pix(r, T2, pix2, sizeof pix2);
+    add_pix(r, T3, pix3, sizeof pix3);
     return sd_bus_message_close_container(r);
 }
 static int p_pix(sd_bus *b, const char *path, const char *itf, const char *prop, sd_bus_message *r, void *u, sd_bus_error *e) {

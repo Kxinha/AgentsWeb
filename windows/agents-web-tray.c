@@ -43,15 +43,29 @@ static ULONGLONG janela;
 static wchar_t base[MAX_PATH], pythonw[MAX_PATH], script[MAX_PATH], arqlog[MAX_PATH], exe[MAX_PATH],
     dados[MAX_PATH], motivo[160];
 
-/* ------------------------------------------------------------ icon (the same drawing as on Linux) */
+/* ------------------------------------------------------------ icon (matches data/agents-web.svg, same as Linux) */
 #define T 32
+
+static double sdf_rrect(double x, double y, double cx, double cy, double hx, double hy, double r) {
+    double dx = fabs(x - cx) - (hx - r), dy = fabs(y - cy) - (hy - r);
+    return hypot(fmax(dx, 0.0), fmax(dy, 0.0)) + fmin(fmax(dx, dy), 0.0) - r;
+}
+
+static double seg_d2(double px, double py, double ax, double ay, double bx, double by) {
+    double vx = bx - ax, vy = by - ay;
+    double t = ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy);
+    t = fmin(1.0, fmax(0.0, t));
+    double dx = px - (ax + t * vx), dy = py - (ay + t * vy);
+    return dx * dx + dy * dy;
+}
+
 static HICON desenha(void) {
-    unsigned r, g, b;
-    switch (estado) {
-    case OK: if (tarefas) { r = 255; g = 255; b = 255; } else { r = 0x6f; g = 0xdb; b = 0x7f; } break;
-    case INICIANDO: r = 0xe8; g = 0xc6; b = 0x6a; break;
-    default: r = 0xff; g = 0x55; b = 0x55;
-    }
+    int badge = 0;
+    double br = 0, bg = 0, bb = 0, dim = 1.0;
+    if (estado == OK && tarefas) { badge = 1; br = 0x6f; bg = 0xdb; bb = 0x7f; }
+    else if (estado == INICIANDO) { badge = 1; br = 0xe8; bg = 0xc6; bb = 0x6a; }
+    else if (estado != OK) { badge = 1; br = 0xff; bg = 0x55; bb = 0x55; dim = 0.55; }
+
     BITMAPV5HEADER bi = {0};
     bi.bV5Size = sizeof bi; bi.bV5Width = T; bi.bV5Height = -T; bi.bV5Planes = 1; bi.bV5BitCount = 32;
     bi.bV5Compression = BI_BITFIELDS;
@@ -61,19 +75,54 @@ static HICON desenha(void) {
     HBITMAP cor = CreateDIBSection(dc, (BITMAPINFO *)&bi, DIB_RGB_COLORS, (void **)&p, NULL, 0);
     ReleaseDC(NULL, dc);
     if (!cor) return NULL;
-    double c = T / 2.0, R = T * 0.47, anel = T * 0.075, miolo = T * (tarefas && estado == OK ? 0.24 : 0.20);
+    const int ss = 4;
+    const double inv = 1.0 / (ss * ss), esc = 64.0 / T, r2 = 1.6 * 1.6;
     for (int y = 0; y < T; y++)
         for (int x = 0; x < T; x++) {
-            double d = hypot(x + 0.5 - c, y + 0.5 - c);
-            double af = fmin(1, fmax(0, R - d + 0.5));
-            double aa = fmin(1, fmax(0, anel / 2 - fabs(d - (R - anel / 2)) + 0.5));
-            double am = fmin(1, fmax(0, miolo - d + 0.5));
-            double cr = 10, cg = 10, cb = 10;
-            cr = cr * (1 - aa) + 235 * aa; cg = cg * (1 - aa) + 235 * aa; cb = cb * (1 - aa) + 235 * aa;
-            cr = cr * (1 - am) + r * am; cg = cg * (1 - am) + g * am; cb = cb * (1 - am) + b * am;
+            double sr = 0, sg = 0, sb = 0, sa = 0;
+            for (int sy = 0; sy < ss; sy++) {
+                double v = (y + (sy + 0.5) / ss) * esc;
+                for (int sx = 0; sx < ss; sx++) {
+                    double u = (x + (sx + 0.5) / ss) * esc;
+                    if (badge) {
+                        double bd = hypot(u - 51.0, v - 51.0);
+                        if (bd <= 7.8) { sr += br; sg += bg; sb += bb; sa += 1.0; continue; }
+                        if (bd <= 11.0) { sr += 20.0; sg += 22.0; sb += 28.0; sa += 1.0; continue; }
+                    }
+                    if (sdf_rrect(u, v, 32.0, 32.0, 30.0, 30.0, 14.0) > 0.0) continue;
+                    double cr, cg, cb;
+                    int bolha = sdf_rrect(u, v, 32.0, 31.0, 22.0, 14.0, 5.0) <= 0.0
+                        || (u >= 21.0 && v >= 45.0 && 7.0 * (u - 21.0) + 9.0 * (v - 45.0) <= 63.0);
+                    if (bolha) {
+                        int glifo = seg_d2(u, v, 20.0, 27.0, 26.0, 31.0) <= r2
+                            || seg_d2(u, v, 26.0, 31.0, 20.0, 35.0) <= r2
+                            || seg_d2(u, v, 30.0, 36.0, 42.0, 36.0) <= r2;
+                        if (glifo) { cr = 255.0; cg = 255.0; cb = 255.0; }
+                        else { cr = 20.0; cg = 22.0; cb = 28.0; }
+                    } else {
+                        double t = fmin(1.0, fmax(0.0, ((u - 2.0) + (v - 2.0)) / 120.0));
+                        cr = 217.0 * (1.0 - t) + 107.0 * t;
+                        cg = 119.0 * (1.0 - t) + 108.0 * t;
+                        cb =  87.0 * (1.0 - t) + 255.0 * t;
+                    }
+                    if (dim < 1.0) {
+                        double lum = 0.299 * cr + 0.587 * cg + 0.114 * cb;
+                        cr = cr * 0.35 + lum * 0.65 * dim;
+                        cg = cg * 0.35 + lum * 0.65 * dim;
+                        cb = cb * 0.35 + lum * 0.65 * dim;
+                    }
+                    sr += cr; sg += cg; sb += cb; sa += 1.0;
+                }
+            }
             unsigned char *q = p + (y * T + x) * 4; /* BGRA, premultiplied */
-            q[0] = (unsigned char)(cb * af); q[1] = (unsigned char)(cg * af); q[2] = (unsigned char)(cr * af);
-            q[3] = (unsigned char)(af * 255);
+            if (sa > 0.0) {
+                q[0] = (unsigned char)(sb * inv + 0.5);
+                q[1] = (unsigned char)(sg * inv + 0.5);
+                q[2] = (unsigned char)(sr * inv + 0.5);
+                q[3] = (unsigned char)(sa * inv * 255.0 + 0.5);
+            } else {
+                q[0] = q[1] = q[2] = q[3] = 0;
+            }
         }
     HBITMAP masc = CreateBitmap(T, T, 1, 1, NULL);
     ICONINFO ii = {TRUE, 0, 0, masc, cor};
