@@ -26,6 +26,11 @@ tserver() { for d in /proc/[0-9]*; do [ "$(stat -c %u "$d" 2>/dev/null)" = 1000 
 if command -v apt-get >/dev/null; then F=deb; elif command -v zypper >/dev/null; then F=suse
 elif command -v dnf >/dev/null; then F=dnf; else F=arch; fi
 
+# Fetch Tumbleweed metadata and packages from the same CDN during rolling repository updates.
+if [ "$ID" = opensuse-tumbleweed ]; then
+    sed -i 's|http://download.opensuse.org/tumbleweed/repo/|https://cdn.opensuse.org/tumbleweed/repo/|g' /etc/zypp/repos.d/*.repo
+fi
+
 step "base tools"
 case $F in
     deb) apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq sudo curl ca-certificates dbus >/dev/null ;;
