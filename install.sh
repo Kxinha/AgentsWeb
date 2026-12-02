@@ -291,7 +291,7 @@ do_install() {
 }
 
 after_install() { # $1: launcher, $2: tray
-    check_clis
+    say "Set up the agents you want in Agents Web. For Ollama, install the service and download a model separately."
     case ":$PATH:" in *":$(dirname "$1"):"*) ;; *) warn "$(dirname "$1") is not in your PATH: open 'Agents' from the app menu or run $1";; esac
     if command -v firewall-cmd >/dev/null && firewall-cmd --state >/dev/null 2>&1; then
         echo "   firewalld is active. If your phone cannot reach the page, open the port on your LAN:"
@@ -342,19 +342,6 @@ do_package() {
     fi
     say "Installed Agents Web ${TAG#v} ($(basename "$ASSET"))"
     after_install /usr/bin/agents-web "$SYS_APP/agents-web-tray"
-}
-
-check_clis() {
-    local ok=0
-    if command -v claude >/dev/null || [ -x "$HOME/.local/bin/claude" ]; then ok=1
-    else
-        warn "Claude Code CLI not found. Install it with:  curl -fsSL https://claude.ai/install.sh | bash"
-    fi
-    if command -v agy >/dev/null || [ -x "$HOME/.local/bin/agy" ]; then ok=1
-    else
-        warn "Antigravity CLI (agy) not found. Install it with:  curl -fsSL https://antigravity.google/cli/install.sh | bash"
-    fi
-    [ "$ok" = 1 ] || warn "Agents Web needs at least one of the two CLIs, signed in."
 }
 
 do_uninstall() {

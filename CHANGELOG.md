@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.9.0 (2026-12-02)
+## 2.9.1 (2026-12-02)
 
 New
 
@@ -8,6 +8,8 @@ New
   Ollama into another chat. Agents Web packages include the integration. Install Ollama and download your
   chosen model separately. The setup dialog checks service and model availability. You can use a smaller
   model on a CPU when there is enough RAM.
+- **Setup on Linux and Windows.** The installer explains that agent setup is optional and that Ollama
+  and its models are installed separately.
 
 Included from 2.8.1
 

@@ -53,6 +53,4 @@ try {
     Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 }
 Say "Installed in $env:LOCALAPPDATA\Programs\Agents Web. Open 'Agents Web' from the Start menu: http://127.0.0.1:47830/"
-if (-not (Get-Command claude -ErrorAction SilentlyContinue) -and -not (Test-Path "$HOME\.local\bin\claude.exe")) {
-    Write-Host "!! Claude Code CLI not found. Install it with:  irm https://claude.ai/install.ps1 | iex" -ForegroundColor Yellow
-}
+Say "Set up the agents you want in Agents Web. For Ollama, install the service and download a model separately."
