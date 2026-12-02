@@ -13,12 +13,14 @@
 body[data-tema=claude]{--bg:#1a1917;--p1:rgba(33,32,30,.94);--p2:#262523;--p3:#302e2b;--bd:#363430;--bd2:#4a4741;--tx:#f3f0e8;--mu:#a9a397;--mu2:#77736a;--ac:#d97757;--acs:#e3896a;--actx:#fff;--tint:rgba(217,119,87,.14);--raio:14px}
 body[data-tema=agy]{--bg:#05060a;--p1:rgba(10,12,20,.92);--p2:#10132a;--p3:#181c38;--bd:#1f2546;--bd2:#2f3863;--tx:#e9ecfa;--mu:#8e97be;--mu2:#5c6590;--ac:linear-gradient(100deg,#4285f4,#8b6cff 55%,#c46bff);--acs:#86a6ff;--actx:#fff;--tint:rgba(110,140,255,.14);--raio:12px}
 body[data-tema=codex]{--bg:#060a09;--p1:rgba(10,16,14,.92);--p2:#0d1613;--p3:#14201c;--bd:#1a2924;--bd2:#284038;--tx:#e6f2ed;--mu:#8ca59a;--mu2:#5a7067;--ac:linear-gradient(100deg,#0f9e7b,#19c39b 55%,#4cc9f0);--acs:#3dd6ab;--actx:#fff;--tint:rgba(16,163,127,.14);--raio:12px}
+body[data-tema=ollama]{--bg:#0b0906;--p1:rgba(18,15,10,.92);--p2:#17130c;--p3:#221c12;--bd:#2c2417;--bd2:#423622;--tx:#f5efe4;--mu:#aa9d86;--mu2:#706553;--ac:linear-gradient(100deg,#d97706,#f59e0b 55%,#fbbf24);--acs:#fbbf24;--actx:#1a1204;--tint:rgba(245,158,11,.14);--raio:12px}
 *{box-sizing:border-box}
 :root{color-scheme:dark}
 body.claro{color-scheme:light;--ok:#24834a;--er:#c33d36;--am:#946a00;--sh:rgba(40,35,20,.16);--brilho:#111;--hk:#8839ef;--hs:#2f8a2f;--hc:#8b8f9c;--hn:#d2550a;--hf:#1e60e0;--ht:#a86a00;--hl:#c4310f;--hv:#0b7ea0;--hd:#d20f39}
 body.claro[data-tema=claude]{--bg:#faf9f5;--p1:rgba(243,241,235,.94);--p2:#fff;--p3:#ebe8df;--bd:#e3dfd4;--bd2:#d0cbbe;--tx:#27251f;--mu:#6b675c;--mu2:#9a958a;--ac:#c96442;--acs:#bf5b38;--actx:#fff;--tint:rgba(201,100,66,.1);--code:#f3f1ea;--code2:#f3f1ea}
 body.claro[data-tema=agy]{--bg:#f6f7fc;--p1:rgba(255,255,255,.88);--p2:#fff;--p3:#edf0fa;--bd:#dfe3f2;--bd2:#cad1ea;--tx:#191d30;--mu:#5a6283;--mu2:#8a91ad;--ac:linear-gradient(100deg,#3b78e7,#7c5cf5 55%,#b65cf0);--acs:#4769dc;--actx:#fff;--tint:rgba(71,105,220,.1);--code:#f2f4fb;--code2:#f2f4fb}
 body.claro[data-tema=codex]{--bg:#f4faf7;--p1:rgba(255,255,255,.9);--p2:#fff;--p3:#e8f3ee;--bd:#d8e7e0;--bd2:#c2d7ce;--tx:#0f1f19;--mu:#4c6258;--mu2:#84998f;--ac:linear-gradient(100deg,#0c8a6a,#10a37f 55%,#1592b8);--acs:#0c8a6a;--actx:#fff;--tint:rgba(12,138,106,.1);--code:#eef6f2;--code2:#eef6f2}
+body.claro[data-tema=ollama]{--bg:#fbf8f2;--p1:rgba(255,255,255,.92);--p2:#fff;--p3:#f4ede0;--bd:#e7dcc7;--bd2:#d6c5a7;--tx:#241c0e;--mu:#6d5f47;--mu2:#9c8d73;--ac:linear-gradient(100deg,#b45309,#d97706 55%,#f59e0b);--acs:#b45309;--actx:#fff;--tint:rgba(217,119,6,.1);--code:#f7f2e7;--code2:#f7f2e7}
 body[data-tema=duo]{--bg:#100e13;--p1:rgba(24,21,29,.93);--p2:#1b1820;--p3:#25212c;--bd:#302b38;--bd2:#453e50;--tx:#f1eef7;--mu:#a69fb5;--mu2:#6f6882;--ac:linear-gradient(100deg,#d97757,#c46bff 55%,#4285f4);--acs:#c08cff;--actx:#fff;--tint:rgba(170,120,255,.13);--raio:13px}
 body.claro[data-tema=duo]{--bg:#f8f6fb;--p1:rgba(255,255,255,.9);--p2:#fff;--p3:#efebf5;--bd:#e3ddeb;--bd2:#cfc7dc;--tx:#221d2b;--mu:#625a70;--mu2:#958da3;--ac:linear-gradient(100deg,#c96442,#9a5cf0 55%,#3b78e7);--acs:#8b52e0;--actx:#fff;--tint:rgba(139,82,224,.1);--code:#f4f1f8;--code2:#f4f1f8}
 /* a joined chat with Codex blends the two colors of that pair */
@@ -71,7 +73,9 @@ a{color:var(--acs)}
 body[data-tema=claude] #fundo .fc,body[data-tema=agy] #fundo .fa{opacity:1}
 body[data-tema=duo] #fundo .fc{opacity:.8}body[data-tema=duo] #fundo .fa{opacity:.6}
 body[data-tema=codex] #fundo .fx{opacity:1}body[data-tema=duo][data-par*=codex] #fundo .fx{opacity:.75}
-body[data-tema=duo][data-par*=codex]:not([data-par*=agy]) #fundo .fa,body[data-tema=duo][data-par*=codex]:not([data-par*=claude]) #fundo .fc{opacity:0}
+body[data-tema=ollama] #fundo .fl{opacity:1}body[data-tema=duo][data-par*=ollama] #fundo .fl{opacity:.75}
+body[data-tema=duo][data-par*=codex]:not([data-par*=agy]) #fundo .fa,body[data-tema=duo][data-par*=codex]:not([data-par*=claude]) #fundo .fc,
+body[data-tema=duo][data-par*=ollama]:not([data-par*=agy]) #fundo .fa,body[data-tema=duo][data-par*=ollama]:not([data-par*=claude]) #fundo .fc{opacity:0}
 .fc{background:radial-gradient(ellipse at 75% 80%,rgba(217,119,87,.10),transparent 60%)}
 .clawd-w{position:absolute;right:5vw;bottom:13vh;width:min(44vw,520px)}
 .clawd-p{animation:boia 3.6s ease-in-out infinite}
@@ -158,6 +162,22 @@ body.trabalhando .cx-p{opacity:.3}
 body.trabalhando .cx-p .cx-o{animation:roda 2.2s cubic-bezier(.5,.1,.4,.9) infinite}
 body.trabalhando .cx-halo{animation-duration:1.7s}
 body.claro .fx>.cx-m{opacity:.45}body.claro .cx-p{opacity:.1}body.claro .cx-glifos i{color:#0c8a6a}body.claro .cx-grade{background-image:radial-gradient(rgba(12,138,106,.22) 1px,transparent 1.6px)}
+/* Ollama: warm amber local mark and ambient glow */
+svg.ol{flex:none;overflow:visible;--olc:#fbbf24}
+body.claro svg.ol{--olc:#b45309}
+svg.ol .ol-b{fill:none;stroke:url(#olg);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+svg.ol .ol-e{fill:var(--olc)}
+svg.ol.lento{animation:ol-resp 5s ease-in-out infinite}
+svg.ol.vivo{animation:ol-vivo 1.3s ease-in-out infinite}
+@keyframes ol-resp{50%{transform:translateY(-.6px)}}
+@keyframes ol-vivo{0%,100%{transform:scale(.92)}50%{transform:scale(1.08)}}
+.fl{background:radial-gradient(ellipse at 76% 78%,rgba(245,158,11,.13),transparent 58%),radial-gradient(ellipse at 18% 20%,rgba(251,191,36,.07),transparent 52%)}
+.ol-w{position:absolute;right:6vw;bottom:14vh;width:min(26vw,300px);aspect-ratio:1}
+.ol-p{width:100%;height:100%;opacity:.14;animation:flutua 7.5s ease-in-out infinite;transition:opacity 1s}
+.ol-p svg{width:100%;height:100%;display:block}
+.ol-halo{position:absolute;inset:-28%;background:radial-gradient(closest-side,rgba(245,158,11,.2),rgba(251,191,36,.05) 60%,transparent);animation:pulsa 7.5s ease-in-out infinite}
+body.trabalhando .ol-p{opacity:.28}body.trabalhando .ol-halo{animation-duration:1.7s}
+body.claro .ol-p{opacity:.1}
 /* Claude spark mark */
 svg.spark{flex:none;overflow:visible}
 svg.spark g{stroke:#d97757;stroke-width:2.4;stroke-linecap:round;transform-origin:12px 12px}
@@ -172,6 +192,7 @@ svg.spark.vivo line{animation:raio 1.6s ease-in-out infinite;animation-delay:cal
 .onda.claude{background:radial-gradient(circle at var(--x) var(--y),rgba(217,119,87,.55),rgba(217,119,87,.18) 35%,rgba(27,26,24,0) 70%)}
 .onda.duo{background:radial-gradient(circle at var(--x) var(--y),rgba(217,119,87,.5),rgba(196,107,255,.32) 30%,rgba(66,133,244,.16) 50%,rgba(16,14,19,0) 72%)}
 .onda.codex{background:radial-gradient(circle at var(--x) var(--y),rgba(61,214,171,.5),rgba(76,201,240,.18) 35%,rgba(6,10,9,0) 70%)}
+.onda.ollama{background:radial-gradient(circle at var(--x) var(--y),rgba(251,191,36,.5),rgba(245,158,11,.18) 35%,rgba(11,9,6,0) 70%)}
 .onda.agy{background:radial-gradient(circle at var(--x) var(--y),rgba(134,166,255,.55),rgba(139,108,255,.2) 35%,rgba(5,6,10,0) 70%)}
 @keyframes onda{from{clip-path:circle(0 at var(--x) var(--y));opacity:1}60%{opacity:.85}to{clip-path:circle(150vmax at var(--x) var(--y));opacity:0}}
 body.troca main{animation:entra .55s ease-out}
@@ -185,6 +206,7 @@ body.void,body.void[data-tema]{color-scheme:dark;--bg:#000;--p1:#000;--p2:#000;-
 body.void[data-tema=claude]{--ac:#d97757;--acs:#e5906f;--actx:#fff;--tint:rgba(217,119,87,.07);--vf:#d9775740}
 body.void[data-tema=agy]{--ac:linear-gradient(100deg,#4285f4,#8b6cff 55%,#c46bff);--acs:#8fa9ff;--actx:#fff;--tint:rgba(110,140,255,.07);--vf:#7b8cff40}
 body.void[data-tema=codex]{--ac:linear-gradient(100deg,#0f9e7b,#19c39b 55%,#4cc9f0);--acs:#3dd6ab;--actx:#fff;--tint:rgba(16,163,127,.07);--vf:#3dd6ab40}
+body.void[data-tema=ollama]{--ac:linear-gradient(100deg,#d97706,#f59e0b 55%,#fbbf24);--acs:#fbbf24;--actx:#1a1204;--tint:rgba(245,158,11,.07);--vf:#fbbf2440}
 body.void[data-tema=duo]{--ac:linear-gradient(100deg,#d97757,#c46bff 55%,#4285f4);--acs:#c08cff;--actx:#fff;--tint:rgba(170,120,255,.06);--vf:#c08cff40}
 body.void #fundo>div{opacity:0}body.void #fundo .fv{opacity:1}
 body.void #comp,body.void #barra,body.void header,body.void aside,body.void #trilho{background:#000}body.void #barra{border-top-color:transparent}
@@ -199,17 +221,18 @@ body.void .menu-ctx,body.void .toast,body.void #pmenu{background:#000;border-col
 body.void .corpo pre{border-color:#161616}
 body.void .btn.pri{box-shadow:none}
 /* hidden layers stop moving */
-body:not([data-tema=agy]):not([data-tema=duo]) #fundo .fa *,body:not([data-tema=claude]):not([data-tema=duo]) #fundo .fc *,body:not([data-tema=codex]):not([data-tema=duo]) #fundo .fx *,
-body.void #fundo .fc *,body.void #fundo .fa *,body.void #fundo .fx *,body:not(.void) #fundo .fv *{animation-play-state:paused!important}
+body:not([data-tema=agy]):not([data-tema=duo]) #fundo .fa *,body:not([data-tema=claude]):not([data-tema=duo]) #fundo .fc *,body:not([data-tema=codex]):not([data-tema=duo]) #fundo .fx *,body:not([data-tema=ollama]):not([data-tema=duo]) #fundo .fl *,
+body.void #fundo .fc *,body.void #fundo .fa *,body.void #fundo .fx *,body.void #fundo .fl *,body:not(.void) #fundo .fv *{animation-play-state:paused!important}
 .fv{background:#000}
 #vCeu{position:absolute;inset:0;width:100%;height:100%}
 .v-tw i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:0;animation:v-tw var(--d) ease-in-out infinite;animation-delay:var(--dl)}
 @keyframes v-tw{0%,100%{opacity:0;transform:scale(.5)}50%{opacity:var(--o);transform:scale(1)}}
 /* the mascots, weightless, one per AI of the chat */
-.v-cl,.v-ag,.v-cx{display:none}
+.v-cl,.v-ag,.v-cx,.v-ol{display:none}
 body[data-tema=claude] .v-cl,body[data-par*=claude] .v-cl,body[data-tema=duo][data-par=""] .v-cl{display:block}
 body[data-tema=agy] .v-ag,body[data-par*=agy] .v-ag,body[data-tema=duo][data-par=""] .v-ag{display:block}
 body[data-tema=codex] .v-cx,body[data-par*=codex] .v-cx{display:block}
+body[data-tema=ollama] .v-ol,body[data-par*=ollama] .v-ol{display:block}
 .v-cl{position:absolute;right:var(--vgd,8vw);top:16vh;width:clamp(70px,min(8.5vw,calc(var(--vgw,200px)*.62)),128px);transform:translateX(50%)}
 .v-clp{animation:v-deriva 21s ease-in-out infinite;will-change:transform}
 #fundo .fv .clawd{fill:#d97757;opacity:var(--vc);transition:opacity 1s}
@@ -221,10 +244,11 @@ body.void.trabalhando #fundo .fv .clawd{opacity:calc(var(--vc) + .1)}
 body.void.trabalhando .v-agp{opacity:calc(var(--va) + .1)}
 body.void.trabalhando .v-agp .agl i{animation:levita2 1.05s ease-in-out infinite;animation-delay:calc(var(--c)*-.09s)}
 .v-cx{position:absolute;right:var(--vgd,8vw);top:18vh;width:clamp(54px,min(6.5vw,calc(var(--vgw,200px)*.5)),100px);transform:translateX(50%)}
-body[data-par*=claude] .v-cx{right:auto;top:auto;left:var(--vge,30vw);bottom:30vh;transform:translateX(-50%)}
-.v-cxp{animation:v-deriva2 24s ease-in-out infinite;opacity:var(--vx);transition:opacity 1s;will-change:transform}
-.v-cxp svg{width:100%;height:auto;display:block}
-body.void.trabalhando .v-cxp{opacity:calc(var(--vx) + .1)}
+.v-ol{position:absolute;right:var(--vgd,8vw);top:18vh;width:clamp(54px,min(6.5vw,calc(var(--vgw,200px)*.5)),100px);transform:translateX(50%)}
+body[data-par*=claude] .v-cx,body[data-par*=claude] .v-ol{right:auto;top:auto;left:var(--vge,30vw);bottom:30vh;transform:translateX(-50%)}
+.v-cxp,.v-olp{animation:v-deriva2 24s ease-in-out infinite;opacity:var(--vx);transition:opacity 1s;will-change:transform}
+.v-cxp svg,.v-olp svg{width:100%;height:auto;display:block}
+body.void.trabalhando .v-cxp,body.void.trabalhando .v-olp{opacity:calc(var(--vx) + .1)}
 body.void.trabalhando .v-cxp .cx-o{animation:roda 2.2s linear infinite}
 @keyframes v-deriva{0%,100%{transform:translate(0,0) rotate(-8deg)}30%{transform:translate(-14px,-20px) rotate(3deg)}65%{transform:translate(10px,-8px) rotate(10deg)}}
 @keyframes v-deriva2{0%,100%{transform:translate(0,0) rotate(6deg)}40%{transform:translate(16px,-14px) rotate(-5deg)}75%{transform:translate(-8px,10px) rotate(2deg)}}
@@ -790,11 +814,19 @@ kbd{display:inline-block;font:600 11px/1 var(--mono);padding:4px 6px;min-width:2
 body.claro #agSeg button.on[data-a=codex]{color:#0b7a5e}
 .m.a.lado.codex{--gc:linear-gradient(180deg,#10a37f,#4cc9f0);--gt:#5fdcb8;--gb:rgba(61,214,171,.45)}
 body.claro .m.a.lado.codex{--gt:#0c8a6a}
-body[data-tema=codex] .vazio h2{background:var(--ac);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
+#agSeg button.on[data-a=ollama]{background:rgba(245,158,11,.18);color:#fde68a}
+body.claro #agSeg button.on[data-a=ollama]{color:#92400e}
+.m.a.lado.ollama{--gc:linear-gradient(180deg,#d97706,#fbbf24);--gt:#fcd34d;--gb:rgba(251,191,36,.45)}
+body.claro .m.a.lado.ollama{--gt:#b45309}
+body[data-tema=codex] .vazio h2,body[data-tema=ollama] .vazio h2{background:var(--ac);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
 body[data-tema=codex] .shimmer{background-image:linear-gradient(90deg,#5f8f80 0%,#5f8f80 30%,#7ff0cc 45%,#c4f4ff 53%,#5f8f80 68%,#5f8f80 100%)}
 body.claro[data-tema=codex] .shimmer{background-image:linear-gradient(90deg,#3f6f62 0%,#3f6f62 30%,#10a37f 45%,#1592b8 53%,#3f6f62 68%,#3f6f62 100%)}
+body[data-tema=ollama] .shimmer{background-image:linear-gradient(90deg,#9b8560 0%,#9b8560 30%,#fcd34d 45%,#fef3c7 53%,#9b8560 68%,#9b8560 100%)}
+body.claro[data-tema=ollama] .shimmer{background-image:linear-gradient(90deg,#7c694a 0%,#7c694a 30%,#d97706 45%,#f59e0b 53%,#7c694a 68%,#7c694a 100%)}
 body[data-tema=codex] .caixa:focus-within{box-shadow:0 0 0 1px #3dd6ab44,0 0 28px rgba(16,163,127,.22)}
 body.claro[data-tema=codex] .caixa:focus-within{box-shadow:0 0 0 3px rgba(12,138,106,.14)}
+body[data-tema=ollama] .caixa:focus-within{box-shadow:0 0 0 1px #fbbf2444,0 0 28px rgba(245,158,11,.22)}
+body.claro[data-tema=ollama] .caixa:focus-within{box-shadow:0 0 0 3px rgba(180,83,9,.14)}
 .duo-m .mais{background:var(--dg,linear-gradient(100deg,#d97757,#c46bff,#4285f4));-webkit-background-clip:text;background-clip:text}
 .av.duo.g{background:linear-gradient(var(--p3),var(--p3)) padding-box,var(--dg,linear-gradient(100deg,#d97757,#c46bff,#4285f4)) border-box}
 /* motion: chats and dialogs glide in, the open chat gets an accent bar */
@@ -838,7 +870,7 @@ body.trabalhando .loop-b .lp-roda{animation-duration:1.4s}
 .escolha-conta:disabled{opacity:.6;cursor:default}
 .conta-info{flex:1;min-width:0}.conta-info b,.conta-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .conta-info small{color:var(--mu)}.iniciar-conta{font-size:12px;color:var(--acs);font-weight:600}
-body:not(.void):not(.com-mensagens) #fundo :is(.clawd-w,.ag-w,.cx-w){display:none}
+body:not(.void):not(.com-mensagens) #fundo :is(.clawd-w,.ag-w,.cx-w,.ol-w){display:none}
 .chip-sel.acesso-total{color:var(--am);border-color:var(--am)}
 .chip-sel.acesso-total select{color:inherit}
 #novoAgenteBtn{display:none}
@@ -887,12 +919,13 @@ header{container-type:inline-size;position:relative;z-index:2}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="cxg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10a37f"/><stop offset=".55" stop-color="#3dd6ab"/><stop offset="1" stop-color="#4cc9f0"/></linearGradient></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="cxg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10a37f"/><stop offset=".55" stop-color="#3dd6ab"/><stop offset="1" stop-color="#4cc9f0"/></linearGradient><linearGradient id="olg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d97706"/><stop offset=".55" stop-color="#f59e0b"/><stop offset="1" stop-color="#fde047"/></linearGradient></defs></svg>
 <div id="fundo" aria-hidden="true">
  <div class="fc"><div class="brilhos" id="brilhos"></div><div class="clawd-w"><div class="clawd-p"><svg class="clawd" id="clawd" viewBox="0 -1 18 7" shape-rendering="crispEdges"></svg></div><div class="clawd-s"></div></div></div>
  <div class="fa"><div class="aur a1"></div><div class="aur a2"></div><div class="aur a3"></div><div class="orbs" id="orbs"></div><div class="ag-w"><div class="ag-g"></div><div class="ag-p" id="agFundo"></div><div class="ag-s"></div></div></div>
  <div class="fx"><div class="cx-m m1"></div><div class="cx-m m2"></div><div class="cx-m m3"></div><div class="cx-grade"></div><div class="cx-glifos" id="cxGlifos"></div><div class="cx-w"><div class="cx-halo"></div><div class="cx-p" id="cxFundo"></div></div></div>
- <div class="fv"><canvas id="vCeu"></canvas><div class="v-tw" id="vTw"></div><div class="v-cl"><div class="v-clp"><svg class="clawd" id="vClawd" viewBox="0 -1 18 7" shape-rendering="crispEdges"></svg></div></div><div class="v-ag"><div class="v-agp" id="vAg"></div></div><div class="v-cx"><div class="v-cxp" id="vCx"></div></div></div>
+ <div class="fl"><div class="ol-w"><div class="ol-halo"></div><div class="ol-p" id="olFundo"></div></div></div>
+ <div class="fv"><canvas id="vCeu"></canvas><div class="v-tw" id="vTw"></div><div class="v-cl"><div class="v-clp"><svg class="clawd" id="vClawd" viewBox="0 -1 18 7" shape-rendering="crispEdges"></svg></div></div><div class="v-ag"><div class="v-agp" id="vAg"></div></div><div class="v-cx"><div class="v-cxp" id="vCx"></div></div><div class="v-ol"><div class="v-olp" id="vOl"></div></div></div>
 </div>
 <div id="app">
 <nav id="trilho" aria-label="Compact sidebar">
@@ -908,11 +941,11 @@ header{container-type:inline-size;position:relative;z-index:2}
  <button class="btn" id="tAjustes" title="Settings (Ctrl+,)"></button>
 </nav>
 <aside id="lado">
- <div class="marca"><div class="logo" id="marcaLogo"></div><div><b>Agents</b><small>Claude Code · Antigravity · Codex</small></div><button class="btn ghost ic sm recolhe" id="recolheBtn" title="Hide the chat list (Ctrl+B)"></button></div>
+ <div class="marca"><div class="logo" id="marcaLogo"></div><div><b>Agents</b><small>Claude · Antigravity · Codex · Ollama</small></div><button class="btn ghost ic sm recolhe" id="recolheBtn" title="Hide the chat list (Ctrl+B)"></button></div>
  <div class="lado-acoes">
   <button class="btn pri" id="novoBtn"></button>
   <div class="busca" role="search"><span id="buscaIc" aria-hidden="true"></span><input type="text" id="busca" placeholder="Search chats and messages" title="Ctrl+K" aria-label="Search chats and messages" aria-keyshortcuts="Control+K" aria-controls="lista" autocomplete="off" spellcheck="false" enterkeyhint="search"><kbd class="busca-k" id="buscaK" aria-hidden="true">Ctrl K</kbd><button type="button" class="busca-x" id="buscaX" title="Clear search" aria-label="Clear search" hidden></button></div>
-  <div class="seg" id="filtros"><button data-f="" class="on">All</button><button data-f="claude">Claude</button><button data-f="agy">Antigravity</button><button data-f="codex">Codex</button></div>
+  <div class="seg" id="filtros"><button data-f="" class="on">All</button><button data-f="claude">Claude</button><button data-f="agy">Agy</button><button data-f="codex">Codex</button><button data-f="ollama">Ollama</button></div>
  </div>
  <div class="lista-cab"><span class="lbl">Chats</span><button class="btn ghost sm" id="selBtn" title="Select chats to delete"></button></div>
  <div id="lista"></div>
@@ -932,7 +965,7 @@ header{container-type:inline-size;position:relative;z-index:2}
    <button class="btn ghost ic" id="menuBtn" title="Chats"></button>
    <div class="av g" id="cabAv"></div>
    <input id="titulo" aria-label="Chat title" type="text" value="" placeholder="Agents" disabled spellcheck="false">
-   <div class="seg" id="agSeg" role="group" aria-label="Choose an agent"><button data-a="claude" aria-label="Claude Code"></button><button data-a="agy" aria-label="Antigravity"></button><button data-a="codex" aria-label="Codex"></button></div>
+   <div class="seg" id="agSeg" role="group" aria-label="Choose an agent"><button data-a="claude" aria-label="Claude Code"></button><button data-a="agy" aria-label="Antigravity"></button><button data-a="codex" aria-label="Codex"></button><button data-a="ollama" aria-label="Ollama"></button></div>
    <button hidden class="btn sm" id="chamaBtn" aria-label="Call another AI" title="Call another AI into this chat: it reads the conversation and replies here, once or in a debate"></button>
    <details id="chatAcoes" hidden>
     <summary class="btn ghost ic" aria-label="Chat actions" title="Chat actions"></summary>
@@ -1030,6 +1063,12 @@ function orbita(px,cls){
  d.innerHTML=`<svg class="cx ${cls||""}" viewBox="0 0 24 24" ${t}><g class="cx-o"><circle class="cx-r" cx="12" cy="12" r="9.6" pathLength="100"/><circle class="cx-s" cx="19.2" cy="5.6" r="1.45"/></g><path class="cx-c" d="M8.3 9.1l3 2.9-3 2.9"/><path class="cx-u" d="M13 15h3.5"/></svg>`;
  return d.firstChild;
 }
+/* Ollama's mark: a clean geometric llama head in warm amber */
+function lhama(px,cls){
+ const d=document.createElement("span"),t=px?`width="${px}" height="${px}"`:"";
+ d.innerHTML=`<svg class="ol ${cls||""}" viewBox="0 0 24 24" ${t}><path class="ol-b" d="M7.5 10.5V4.5c0-.8 1.2-1 1.7-.3L11 7h2l1.8-2.8c.5-.7 1.7-.5 1.7.3v6c1.5 1 2.2 2.7 2.2 4.6 0 3.1-2.5 5.4-6.7 5.4s-6.7-2.3-6.7-5.4c0-1.9.7-3.6 2.2-4.6z"/><circle class="ol-e" cx="9.6" cy="13.2" r="1.15"/><circle class="ol-e" cx="14.4" cy="13.2" r="1.15"/><path class="ol-b" d="M10.4 16.5c.8.7 2.4.7 3.2 0"/></svg>`;
+ return d.firstChild;
+}
 /* ---------- animated background ---------- */
 const LOGO_AG=[[0,5,"#ee902f"],[0,6,"#ec7036"],
  [1,4,"#d7ad31"],[1,5,"#f59030"],[1,6,"#f1733a"],[1,7,"#ee563e"],
@@ -1047,16 +1086,16 @@ function logoAg(b,classe,soltos){
  for(let i=0;i<(soltos||0);i++){const[r,c,k]=LOGO_AG[(i*7+3)%LOGO_AG.length];w.append(el("b",{style:`--r:${r};--c:${c};--k:${k};--d:${7+(i*3)%6}s;--dl:-${(i*2.7)%9}s`}))}
  return w;
 }
-const marcaUm=(ag,px)=>ag==="claude"?spark(px,"lento"):ag==="codex"?orbita(px,"lento"):logoAg((px/11).toFixed(2)+"px");
+const marcaUm=(ag,px)=>ag==="claude"?spark(px,"lento"):ag==="codex"?orbita(px,"lento"):ag==="ollama"?lhama(px,"lento"):logoAg((px/11).toFixed(2)+"px");
 /* the joined mark and border take the two colors of the pair */
-const COR_AG={claude:"#d97757",agy:"#8b6cff",codex:"#19c39b"};
-const gradDuo=(a,b)=>a!=="codex"&&b!=="codex"?"":`--dg:linear-gradient(100deg,${COR_AG[a]||"#d97757"},${COR_AG[b]||"#4285f4"})`;
+const COR_AG={claude:"#d97757",agy:"#8b6cff",codex:"#19c39b",ollama:"#f59e0b"};
+const gradDuo=(a,b)=>a!=="codex"&&b!=="codex"&&a!=="ollama"&&b!=="ollama"?"":`--dg:linear-gradient(100deg,${COR_AG[a]||"#d97757"},${COR_AG[b]||"#4285f4"})`;
 function marcaDuo(px,a,b){a=a||"claude";b=b||"agy";return el("span",{class:"duo-m",style:gradDuo(a,b)||null},marcaUm(a,px),el("span",{class:"mais"},"+"),marcaUm(b,px))}
-function avatarDuo(grande,a,b){const m=x=>x==="claude"?spark(grande?14:10):x==="codex"?orbita(grande?14:10):logoAg(grande?"1.15px":"0.85px","parado");const d=el("div",{class:"av duo"+(grande?" g":""),style:gradDuo(a,b)||null});d.append(m(a),m(b));return d}
+function avatarDuo(grande,a,b){const m=x=>x==="claude"?spark(grande?14:10):x==="codex"?orbita(grande?14:10):x==="ollama"?lhama(grande?14:10):logoAg(grande?"1.15px":"0.85px","parado");const d=el("div",{class:"av duo"+(grande?" g":""),style:gradDuo(a,b)||null});d.append(m(a),m(b));return d}
 /* two different AIs in one chat get the joined theme; two Claudes keep Claude's */
 const temaDe=c=>c&&c.duo&&c.convidado&&c.convidado.agente!==c.agente?"duo":(c?c.agente:"claude");
 const avatarDe=c=>c.duo?avatarDuo(false,c.agente,c.duo):avatar(c.agente);
-const avatar=(ag,grande)=>{const a=el("div",{class:"av"+(grande?" g":"")});a.append(ag==="claude"?spark(grande?20:15):ag==="codex"?orbita(grande?20:15):logoAg(grande?"1.75px":"1.3px","parado"));return a};
+const avatar=(ag,grande)=>{const a=el("div",{class:"av"+(grande?" g":"")});a.append(ag==="claude"?spark(grande?20:15):ag==="codex"?orbita(grande?20:15):ag==="ollama"?lhama(grande?20:15):logoAg(grande?"1.75px":"1.3px","parado"));return a};
 function pintaClawd(svg){
  const mapa=["000111111111111000","000110111111011000","011111111111111110","000111111111111000","000010100001010000"];
  const ns="http://www.w3.org/2000/svg";
@@ -1078,6 +1117,7 @@ function pintaClawd(svg){
  $("#agFundo").append(logoAg(null,"",6));
  $("#vAg").append(logoAg(null,"",4));
  $("#cxFundo").append(orbita(null,"lento"));$("#vCx").append(orbita(null,"lento"));
+ $("#olFundo").append(lhama(null,"lento"));$("#vOl").append(lhama(null,"lento"));
  const G=$("#cxGlifos"),gs=[">_","{ }","</>","=>","fn()","[ ]","&&","::","#!","λ","$ git","++"];
  for(let i=0;i<12;i++)G.append(el("i",{style:`--x:${(i*41+9)%94}%;--s:${11+(i*5)%9}px;--o:${.07+(i%4)*.035};--d:${26+(i*7)%22}s;--dl:-${(i*5.3)%40}s`},gs[i]));
  const T=$("#vTw");for(let i=0;i<12;i++)T.append(el("i",{style:`--x:${(i*61+13)%97}%;--y:${(i*37+5)%74}%;--s:${1.2+(i%3)*.4}px;--o:${.18+(i%4)*.08};--d:${6+(i*7)%9}s;--dl:-${(i*1.9)%9}s`}));
@@ -1108,7 +1148,7 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>requestAnimationFrame(
 const APAR={modo:LS.get("ag.modo","escuro"),largura:LS.get("ag.largura","normal"),fonte:LS.get("ag.fonte","m")};
 const MQCLARO=matchMedia("(prefers-color-scheme: light)");
 const claro=()=>APAR.modo==="claro"||(APAR.modo==="sistema"&&MQCLARO.matches);
-function corMeta(){document.querySelector('meta[name=theme-color]').content=APAR.modo==="void"?"#000000":claro()?({agy:"#f6f7fc",duo:"#f8f6fb",codex:"#f4faf7"}[TEMA]||"#faf9f5"):({agy:"#05060a",duo:"#100e13",codex:"#060a09"}[TEMA]||"#1a1917")}
+function corMeta(){document.querySelector('meta[name=theme-color]').content=APAR.modo==="void"?"#000000":claro()?({agy:"#f6f7fc",duo:"#f8f6fb",codex:"#f4faf7",ollama:"#fbf8f2"}[TEMA]||"#faf9f5"):({agy:"#05060a",duo:"#100e13",codex:"#060a09",ollama:"#0b0906"}[TEMA]||"#1a1917")}
 function aplicaAparencia(redesenha){
  const antes=document.body.classList.contains("claro"),agora=claro(),r=document.documentElement.style;
  document.body.classList.toggle("claro",agora);
@@ -1120,8 +1160,8 @@ function aplicaAparencia(redesenha){
 }
 if(MQCLARO.addEventListener)MQCLARO.addEventListener("change",()=>aplicaAparencia(true));
 let TEMA="";
-const marcaPeq=(ag,tl)=>ag==="claude"?spark(tl?11:10,"lento"):ag==="codex"?orbita(tl?11:10,"lento"):logoAg(tl?"0.95px":"0.85px");
-const marcaMed=(ag,tl)=>ag==="claude"?spark(tl?20:18,"lento"):ag==="codex"?orbita(tl?20:18,"lento"):logoAg(tl?"1.8px":"1.6px");
+const marcaPeq=(ag,tl)=>ag==="claude"?spark(tl?11:10,"lento"):ag==="codex"?orbita(tl?11:10,"lento"):ag==="ollama"?lhama(tl?11:10,"lento"):logoAg(tl?"0.95px":"0.85px");
+const marcaMed=(ag,tl)=>ag==="claude"?spark(tl?20:18,"lento"):ag==="codex"?orbita(tl?20:18,"lento"):ag==="ollama"?lhama(tl?20:18,"lento"):logoAg(tl?"1.8px":"1.6px");
 function setTema(t,origem){
  /* a joined chat also says which two AIs it joins, for the colors of that pair */
  const par=t==="duo"&&CHAT&&CHAT.convidado?CHAT.agente+"+"+CHAT.convidado.agente:"";
@@ -1169,11 +1209,11 @@ $("#baixo").innerHTML=ic("chev",18);
 $("#tExp").innerHTML=ic("painel",19);$("#tNovo").innerHTML=ic("plus",19);$("#tBusca").innerHTML=ic("search",18);$("#tChats").innerHTML=ic("chats",18);
 $("#tUso").innerHTML=ic("chart",18);$("#tContas").innerHTML=ic("users",18);$("#tCel").innerHTML=ic("phone",18);$("#tAjustes").innerHTML=ic("gear",18);
 $("#recolheBtn").innerHTML=ic("painel",16);$("#promBtn").innerHTML=ic("bolt",18);
-{const[b1,b2,b3]=$("#agSeg").children;b1.append(spark(14),el("span",{},"Claude Code"));b2.append(logoAg("1.2px","parado"),el("span",{},"Antigravity"));b3.append(orbita(14),el("span",{},"Codex"))}
+{const[b1,b2,b3,b4]=$("#agSeg").children;b1.append(spark(14),el("span",{},"Claude"));b2.append(logoAg("1.2px","parado"),el("span",{},"Antigravity"));b3.append(orbita(14),el("span",{},"Codex"));b4.append(lhama(14),el("span",{},"Ollama"))}
 if(LS.get("semanim","0")==="1")document.body.classList.add("sem-anim");
 $("#animBtn").title="Animations, alerts, voice";
 aplicaAparencia(false);
-setTema(["claude","agy","duo","codex"].includes(LS.get("tema"))?LS.get("tema"):"claude");
+setTema(["claude","agy","duo","codex","ollama"].includes(LS.get("tema"))?LS.get("tema"):"claude");
 
 /* ---------- syntax highlighting (small, no dependencies) ---------- */
 const HLK={
@@ -1353,12 +1393,13 @@ document.addEventListener("click",e=>{
  if(b.classList.contains("cp"))copiar(pre.querySelector("code").textContent,b);else b.classList.toggle("on",pre.classList.toggle("quebra"))});
 
 /* ---------- state ---------- */
-let EST={contas:[],chats:[],limites:{}},CHAT=null,FILTRO="",ES=null,VIVO=null,MODELOS={claude:[],agy:[],codex:[]},USO=null,SEL=null;
+let EST={contas:[],chats:[],limites:{}},CHAT=null,FILTRO="",ES=null,VIVO=null,MODELOS={claude:[],agy:[],codex:[],ollama:[]},USO=null,SEL=null;
 const PERMS={claude:[["bypassPermissions","Full access"],["acceptEdits","Accept edits, ask for the rest"],["manual","Ask before each action"],["plan","Plan first, then approve"],["auto","Auto"],["dontAsk","Don't ask (deny)"]],
  agy:[["skip","Full access"],["accept-edits","Accept edits"],["auto","Auto"],["plan","Plan only"],["","Default (may hang)"]],
- codex:[["full","Full access"],["workspace-write","Edit in the folder"],["read-only","Read only"]]};
+ codex:[["full","Full access"],["workspace-write","Edit in the folder"],["read-only","Read only"]],
+ ollama:[["chat","Chat only"]]};
 const EFFORT=[["","Default effort"],["low","Low"],["medium","Medium"],["high","High"],["xhigh","Extra high"],["max","Max"]];
-const NIVEL={minimal:"Minimal",low:"Low",medium:"Medium",high:"High",xhigh:"Extra high",max:"Max",ultra:"Ultra"};
+const NIVEL={minimal:"Minimal",low:"Low",medium:"Medium",high:"High",xhigh:"Extra high",max:"Max",ultra:"Ultra",on:"Thinking on",off:"Thinking off"};
 /* Antigravity model ids end with their effort (gemini-4-neon-high). The server tells each one's family and
    level, so the page shows a Model chip (the family) and an Effort chip (the level) like for the other AIs,
    and joins the two back into the id the CLI takes */
@@ -1430,18 +1471,24 @@ function esforcosDe(ag,modelo,conta){
   const m=ms.find(x=>x.id===(modelo||""))||(modelo?ms.find(x=>x.id&&x.modelo===modelo):null);
   if(m&&m.niveis&&!m.niveis.length)return null;
   return[...def(m&&m.esforco),...(m&&m.niveis?m.niveis:EFFORT.slice(1).map(x=>x[0])).map(e=>[e,nomeNivel(e)])]}
+ if(ag==="ollama"){
+  const d=ms.find(x=>x.id==="")||{},m=ms.find(x=>x.id&&x.id===(modelo||d.modelo))||ms.find(x=>x.id);
+  if(m&&!m.thinking&&!(m.esforcos&&m.esforcos.length))return null;
+  const es=m&&m.esforcos&&m.esforcos.length?m.esforcos:["on","off"];
+  return[["",d.esforco?`Default (${nomeNivel(d.esforco)})`:"Default"],...es.map(e=>[e,nomeNivel(e)])];
+ }
  if(ag!=="codex")return null;
  const d=ms.find(x=>x.id==="")||{},m=ms.find(x=>x.id&&x.id===(modelo||d.modelo))||ms.find(x=>x.id);
  const es=m&&m.esforcos&&m.esforcos.length?m.esforcos:["low","medium","high","xhigh"];
  return[...def(d.esforco||(m&&m.padrao)),...es.map(e=>[e,nomeNivel(e)])];
 }
-const NOMEAG={claude:"Claude Code",agy:"Antigravity",codex:"Codex"},CURTO={claude:"Claude",agy:"Antigravity",codex:"Codex"};
+const NOMEAG={claude:"Claude Code",agy:"Antigravity",codex:"Codex",ollama:"Ollama"},CURTO={claude:"Claude",agy:"Antigravity",codex:"Codex",ollama:"Ollama"};
 const contaNome=id=>(EST.contas.find(c=>c.id===id)||{}).nome||id;
 function nomeModelo(m){
  if(!m)return"";
  /* the accounts' own lists first (fresher than the startup one); an exact id before a model some alias stands for,
     and an explicit entry (claude-opus-5) before an alias (opus) of the same model */
- const t=[...Object.values(MODC).flatMap(x=>x||[]),...(MODELOS.agy||[]),...(MODELOS.codex||[]),...(MODELOS.claude||[])];
+ const t=[...Object.values(MODC).flatMap(x=>x||[]),...(MODELOS.agy||[]),...(MODELOS.codex||[]),...(MODELOS.ollama||[]),...(MODELOS.claude||[])];
  const a=t.find(x=>x.id&&x.id===m)||t.find(x=>x.id&&x.id===x.modelo&&x.modelo===m)||t.find(x=>x.id&&x.modelo===m);if(a&&a.nome)return a.nome;
  return m.replace(/^claude-/,"").replace(/-\d{8}$/,"").replace(/-(\d+)-(\d+)$/," $1.$2").replace(/^./,c=>c.toUpperCase());
 }
@@ -1602,6 +1649,7 @@ function resumoConta(c){
   return{ls:[],erro:L?L.erro:null};
  }
  if(c.agente==="codex")return{ls:(L&&L.janelas||[]).filter(j=>j.usado!=null).map(j=>({n:j.nome,p:j.usado,z:j.reinicia})),erro:L?L.erro:null};
+ if(c.agente==="ollama")return{ls:[],erro:L?L.erro:null,local:true};
  if(L&&L.grupos&&L.grupos.length)return{ls:L.grupos.map(g=>{const b=[...g.linhas].sort((a,b)=>b.usado-a.usado)[0];return b&&{n:g.nome.replace(/ models$/i,"")+" · "+b.nome,p:b.usado,z:b.reinicia}}).filter(Boolean),erro:L.antigo?L.erro:null};
  return{ls:[],erro:L?L.erro:null};
 }
@@ -1614,6 +1662,7 @@ function desenharUso(){
  cab.innerHTML=`<span class="lbl">Usage limits</span>${ic("chev",14)}`;
  const corpo=el("div",{class:"uso-corpo"});
  for(const c of EST.contas){
+  if(c.agente==="ollama")continue;
   const r=resumoConta(c),s=c.status||{};
   if(!r.ls.length&&s.logado===false)continue;
   const m=el("div",{class:"medidor",style:"cursor:pointer",title:"Open usage details",onclick:()=>dlgUso("limites")});
@@ -1653,11 +1702,19 @@ function pintaLimites(B){
   const L=USO.limites[c.id]||{},s=c.status||{};
   const k=el("div",{class:"uso-cart"});
   if(c.agente==="codex"&&s.falta)continue;
-  const t=el("div",{class:"t"},el("b",{},`${c.nome}`),el("small",{},c.agente==="claude"?["Claude",s.plano&&cap(s.plano),s.email].filter(Boolean).join(" · "):c.agente==="codex"?["OpenAI · Codex",(L.plano||s.plano)&&cap(L.plano||s.plano),L.email||s.email].filter(Boolean).join(" · "):"Google · Antigravity"));
-  const ok=c.agente==="claude"?(L.linhas&&L.linhas.length):c.agente==="codex"?(L.janelas&&L.janelas.length):(L.grupos&&L.grupos.length);
-  k.append(el("div",{class:"topo"},avatar(c.agente,true),t,el("span",{class:"estado "+(ok&&!L.antigo?"ok":"nao")},ok?(L.antigo?"Last known":"Live"):"Unavailable")));
+  const t=el("div",{class:"t"},el("b",{},`${c.nome}`),el("small",{},c.agente==="claude"?["Claude",s.plano&&cap(s.plano),s.email].filter(Boolean).join(" · "):c.agente==="codex"?["OpenAI · Codex",(L.plano||s.plano)&&cap(L.plano||s.plano),L.email||s.email].filter(Boolean).join(" · "):c.agente==="ollama"?["Local · Ollama",L.versao&&"v"+L.versao,L.url||s.url].filter(Boolean).join(" · "):"Google · Antigravity"));
+  const ok=c.agente==="claude"?(L.linhas&&L.linhas.length):c.agente==="codex"?(L.janelas&&L.janelas.length):c.agente==="ollama"?!L.erro:(L.grupos&&L.grupos.length);
+  k.append(el("div",{class:"topo"},avatar(c.agente,true),t,el("span",{class:"estado "+(ok&&!L.antigo?"ok":"nao")},c.agente==="ollama"?(ok?"Local · Unlimited":"Offline"):ok?(L.antigo?"Last known":"Live"):"Unavailable")));
   if(L.erro)k.append(el("div",{class:"aviso",html:ic("alert",14)+"<span>"+esc(L.erro)+(L.antigo&&L.quando?` Showing values from ${esc(quando(L.quando))}.`:"")+"</span>"}));
-  if(c.agente==="claude"){
+  if(c.agente==="ollama"){
+   if(!L.erro){
+    const ch=el("div",{class:"chips-o"});
+    ch.append(el("span",{html:`Installed models <b>${L.modelos||0}</b>`}));
+    for(const m of L.carregados||[])ch.append(el("span",{html:`Loaded <b>${esc(m.nome)}</b> · ${m.gpu_pct}% GPU · ${tam(m.vram||m.tam)}${m.ctx?` · ${fmt(m.ctx)} ctx`:""}`}));
+    if(!(L.carregados||[]).length)ch.append(el("span",{html:"GPU <b>Idle</b>"}));
+    k.append(ch);
+   }
+  }else if(c.agente==="claude"){
    for(const x of L.linhas||[])k.append(linhaLim(x.nome,x.usado,x.reinicia,x.nota));
    if(!(L.linhas||[]).length){const l=EST.limites[c.id];if(l)for(const j of janelas(l.info))k.append(linhaLim(j.n,j.p,j.z,"","From the last chat run"))}
    const ch=el("div",{class:"chips-o"});
@@ -1823,14 +1880,18 @@ function desenharCab(){
  C.append(chipSel("cpu","Model",listaModelos(c.agente,c.conta),valorModelo(c.agente,c.modelo),v=>salvarCfg(c.agente!=="agy"?juntaModelo(c.agente,v,c.effort||"",c.conta):v?juntaModelo("agy",v,valorEsforco("agy",c.modelo)):{modelo:v})));
  {const es=esforcosDe(c.agente,c.modelo,c.conta);if(es)C.append(chipSel("gauge","Reasoning effort",es,valorEsforco(c.agente,c.modelo,c.effort),
    v=>salvarCfg(c.agente==="agy"?juntaModelo("agy",valorModelo("agy",c.modelo),v):{effort:v})))}
- const acesso=chipSel("shield","Permissions",PERMS[c.agente],c.perm||"",v=>salvarCfg("perm",v));
- acesso.classList.toggle("acesso-total",["full","skip","bypassPermissions"].includes(c.perm));
- C.append(acesso);
+ if(c.agente!=="ollama"){
+  const acesso=chipSel("shield","Permissions",PERMS[c.agente],c.perm||"",v=>salvarCfg("perm",v));
+  acesso.classList.toggle("acesso-total",["full","skip","bypassPermissions"].includes(c.perm));
+  C.append(acesso);
+ }
  if((c.permitidos||[]).length){const fb=el("button",{class:"chip-sel btnc forget",title:"Tools Claude may use in this chat without asking. Click to make it ask again"});fb.innerHTML=ic("check",14)+esc("Always allowed: "+c.permitidos.map(nomeFerr).join(", "));
   fb.onclick=async()=>{if(!confirm(`Make Claude ask again before using ${c.permitidos.map(nomeFerr).join(", ")} in this chat?`))return;try{const r=await api(`/api/chats/${c.id}/permitidos`,{});CHAT.permitidos=r.permitidos;desenharCab();toast("Claude will ask again")}catch(e){toast(cap(e.message))}};C.append(fb)}
- const travaPasta=trav&&c.agente!=="claude";
- const pb=el("button",{class:"chip-sel btnc",title:travaPasta?`${CURTO[c.agente]} keeps the folder where this conversation started`:trav?"Working folder (the conversation continues from the new folder)":"Working folder"});
- pb.innerHTML=ic("folder",14)+esc(curta(c.cwd));pb.disabled=travaPasta;pb.onclick=()=>pasta(c.cwd);C.append(pb);
+ if(c.agente!=="ollama"){
+  const travaPasta=trav&&c.agente!=="claude";
+  const pb=el("button",{class:"chip-sel btnc",title:travaPasta?`${CURTO[c.agente]} keeps the folder where this conversation started`:trav?"Working folder (the conversation continues from the new folder)":"Working folder"});
+  pb.innerHTML=ic("folder",14)+esc(curta(c.cwd));pb.disabled=travaPasta;pb.onclick=()=>pasta(c.cwd);C.append(pb);
+ }
  if(c.agente==="claude"){const on=chromeNoChat(c),cb=el("button",{class:"chip-sel btnc chrome-chip"+(on?" on":""),title:on?(EST.chrome?"Claude in Chrome is on: Claude can use your browser in this chat. Click to turn it off":"Chrome is on, but no browser is connected yet (/chrome shows how). Click to turn it off"):"Claude in Chrome is off. Click to let Claude use your browser in this chat"});
   cb.innerHTML=ic("globe",14)+"Chrome"+(on?`<i class="ponto${EST.chrome?" ok":""}"></i>`:"");cb.onclick=async()=>{await salvarCfg("chrome",!on);if(!on&&!EST.chrome)conectores("chrome")};C.append(cb)}
  if(g){
@@ -1844,7 +1905,7 @@ function desenharCab(){
   const sai=el("button",{class:"chip-sel btnc",title:`Take ${gn} out of this chat, ${CURTO[c.agente]} goes on alone`});sai.innerHTML=ic("x",14)+"Remove";sai.onclick=()=>sairDuo();C.append(sai)}
  C.scrollLeft=0;requestAnimationFrame(bordasChips);
  $("#dica").textContent=(c.sessao?`Session ${c.sessao.slice(0,8)} · `:"New session · ")+"/ commands · @ files · ! shell · ↑ past messages · Enter sends, Shift+Enter new line · drop or paste files";
- $("#txt").placeholder=g?`Message ${CURTO[c.agente]} and ${g.nome||CURTO[g.agente]}…`:c.agente==="claude"?"Message Claude…":c.agente==="codex"?"Ask Codex…":"Ask Antigravity…";
+ $("#txt").placeholder=g?`Message ${CURTO[c.agente]} and ${g.nome||CURTO[g.agente]}…`:c.agente==="claude"?"Message Claude…":c.agente==="codex"?"Ask Codex…":c.agente==="ollama"?"Message Ollama (local)…":"Ask Antigravity…";
  carregaCmds(c);
  if(g)$("#dica").textContent=`Both answer: ${CURTO[c.agente]} first, then ${g.nome||CURTO[g.agente]} builds on it · `+$("#dica").textContent;
 }
@@ -1874,19 +1935,20 @@ $("#titulo").onchange=e=>salvarCfg("titulo",e.target.value.trim()||"New chat");
 
 const SUGS={claude:[["folder","Explain what's in my home folder"],["search","Find the 10 largest files on this PC"],["gauge","Check CPU, RAM and disk health"]],
  agy:[["globe","Summarize a web page for me"],["terminal","Review the code in a folder"],["sparkles","Write a script to automate a task"]],
- codex:[["terminal","Run the tests in a folder and fix what fails"],["search","Explain how this project is organized"],["pencil","Refactor a file and show me the diff"]]};
+ codex:[["terminal","Run the tests in a folder and fix what fails"],["search","Explain how this project is organized"],["pencil","Refactor a file and show me the diff"]],
+ ollama:[["sparkles","Explique um conceito difícil de forma simples"],["pencil","Revise e melhore um texto meu"],["terminal","Escreva um script Python para automatizar uma tarefa"]]};
 function vazio(){
  const c=CHAT;
- if(!c){const v=el("div",{class:"vazio"}),mg=el("div",{class:"marca-g"});mg.append(TEMA==="agy"?logoAg("8px"):TEMA==="codex"?orbita(54,"lento"):spark(54,"lento"));v.append(mg,el("h2",{},"Agents"),el("p",{},"Pick up where you left off, or start a new chat."));const b=el("button",{class:"btn pri",onclick:()=>$("#novoBtn").click()});b.innerHTML=ic("plus")+"New chat";v.append(b);
+ if(!c){const v=el("div",{class:"vazio"}),mg=el("div",{class:"marca-g"});mg.append(TEMA==="agy"?logoAg("8px"):TEMA==="codex"?orbita(54,"lento"):TEMA==="ollama"?lhama(54,"lento"):spark(54,"lento"));v.append(mg,el("h2",{},"Agents"),el("p",{},"Pick up where you left off, or start a new chat."));const b=el("button",{class:"btn pri",onclick:()=>$("#novoBtn").click()});b.innerHTML=ic("plus")+"New chat";v.append(b);
   const rs=EST.chats.filter(x=>x.n).sort((a,b)=>b.atualizado-a.atualizado).slice(0,5);
   if(rs.length){const R=el("div",{class:"recentes"},el("div",{class:"lbl"},"Recent chats"));for(const x of rs){const r=el("button",{class:"rec",onclick:()=>abrir(x.id)});r.append(avatarDe(x),el("div",{class:"n"},el("div",{},x.titulo),el("small",{},[contaNome(x.conta),curta(x.cwd)!=="~"?curta(x.cwd):null,quando(x.atualizado)].filter(Boolean).join(" · "))));R.append(r)}v.append(R)}
   return v}
  const v=el("div",{class:"vazio"}),mg=el("div",{class:"marca-g"});
  if(c.duo&&c.convidado){const g=c.convidado,gn=g.nome||CURTO[g.agente];mg.append(marcaDuo(48,c.agente,g.agente));
   v.append(mg,el("h2",{},`${CURTO[c.agente]} + ${gn}`),el("p",{},`Every message goes to both. ${CURTO[c.agente]} answers first, then ${gn} builds on it.`));return v}
- mg.append(c.agente==="claude"?spark(54,"lento"):c.agente==="codex"?orbita(54,"lento"):logoAg("8px"));
- v.append(mg,el("h2",{},c.agente==="claude"?"How can I help you today?":c.agente==="codex"?"What should we build?":"Antigravity"),
-  el("p",{},`${contaNome(c.conta)} · ${curta(c.cwd)}`));
+ mg.append(c.agente==="claude"?spark(54,"lento"):c.agente==="codex"?orbita(54,"lento"):c.agente==="ollama"?lhama(54,"lento"):logoAg("8px"));
+ v.append(mg,el("h2",{},c.agente==="claude"?"How can I help you today?":c.agente==="codex"?"What should we build?":c.agente==="ollama"?"Local AI on your GPU":"Antigravity"),
+  el("p",{},c.agente==="ollama"?`${contaNome(c.conta)} · running locally`:`${contaNome(c.conta)} · ${curta(c.cwd)}`));
  const s=el("div",{class:"sugs"});
  for(const[i,t]of SUGS[c.agente]){const b=el("button",{class:"sug",onclick:()=>{$("#txt").value=t;ajusta();guardaRascunho();$("#txt").focus()}});b.innerHTML=ic(i,18);b.append(el("span",{},t));s.append(b)}
  v.append(s);
@@ -2346,12 +2408,13 @@ function rodando(s){const e=$("#envBtn");e.hidden=false;e.classList.toggle("enfi
 let SPIN=null;
 const VERBOS={claude:["Thinking","Pondering","Cogitating","Musing","Brewing","Percolating","Noodling","Synthesizing","Ruminating","Mulling"],
  agy:["Thinking","Planning","Reasoning","Exploring","Analyzing","Working"],
- codex:["Thinking","Reasoning","Reading the code","Coding","Checking","Working"]};
+ codex:["Thinking","Reasoning","Reading the code","Coding","Checking","Working"],
+ ollama:["Thinking","Reasoning","Generating","Working"]};
 function indicador(ag){
  const w=el("div",{class:"think"}),t0=Date.now(),vs=VERBOS[ag]||VERBOS.agy;
- const mk=el("div",{class:"tm"});mk.append(ag==="claude"?spark(26,"vivo"):ag==="codex"?orbita(26,"vivo"):logoAg("2.1px","rapido"));
+ const mk=el("div",{class:"tm"});mk.append(ag==="claude"?spark(26,"vivo"):ag==="codex"?orbita(26,"vivo"):ag==="ollama"?lhama(26,"vivo"):logoAg("2.1px","rapido"));
  const v=el("span",{class:"shimmer"},vs[0]+"…"),x=el("small",{},"0s");
- const tx=el("div",{class:"tt1"},el("div",{},v,ag==="agy"?el("span",{class:"pontos",html:'<i style="--n:0;--k:#4285f4"></i><i style="--n:1;--k:#ea4335"></i><i style="--n:2;--k:#fbbc04"></i><i style="--n:3;--k:#34a853"></i>'}):ag==="codex"?el("span",{class:"pontos",html:'<i style="--n:0;--k:#10a37f"></i><i style="--n:1;--k:#3dd6ab"></i><i style="--n:2;--k:#4cc9f0"></i>'}):null),x);
+ const tx=el("div",{class:"tt1"},el("div",{},v,ag==="agy"?el("span",{class:"pontos",html:'<i style="--n:0;--k:#4285f4"></i><i style="--n:1;--k:#ea4335"></i><i style="--n:2;--k:#fbbc04"></i><i style="--n:3;--k:#34a853"></i>'}):ag==="codex"?el("span",{class:"pontos",html:'<i style="--n:0;--k:#10a37f"></i><i style="--n:1;--k:#3dd6ab"></i><i style="--n:2;--k:#4cc9f0"></i>'}):ag==="ollama"?el("span",{class:"pontos",html:'<i style="--n:0;--k:#d97706"></i><i style="--n:1;--k:#f59e0b"></i><i style="--n:2;--k:#fde047"></i>'}):null),x);
  w.append(mk,tx);
  const sk=el("div",{class:"skel",html:"<i></i><i></i><i></i>"});
  let k=0,tk=0;
@@ -2720,7 +2783,7 @@ function dlgChamar(){
   if([...modelo.options].some(o=>o.value===mv)){modelo.value=mv;pintaEsf();if([...esf.options].some(o=>o.value===ev))esf.value=ev}};
  document.addEventListener("modelos",rp);dlg.addEventListener("close",()=>document.removeEventListener("modelos",rp),{once:true});
  for(const c of cs){const b=el("button",{class:"conv-op"+(c===sel?" on":""),type:"button"});
-  b.append(avatar(c.agente),el("div",{},el("b",{},CURTO[c.agente]),el("small",{},(c.nome===CURTO[c.agente]?({agy:"Google account",codex:"OpenAI account"}[c.agente]||"Claude account"):c.nome)+(c.id===CHAT.conta?" · this chat's account":""))));
+  b.append(avatar(c.agente),el("div",{},el("b",{},CURTO[c.agente]),el("small",{},(c.nome===CURTO[c.agente]?({agy:"Google account",codex:"OpenAI account",ollama:"Local GPU"}[c.agente]||"Claude account"):c.nome)+(c.id===CHAT.conta?" · this chat's account":""))));
   b.onclick=()=>{sel=c;L.querySelectorAll(".conv-op").forEach(x=>x.classList.toggle("on",x===b));pintaModelos();pinta()};L.append(b)}
  B.append(el("div",{class:"conv-l"},el("div",{class:"lbl"},"Model"),modelo,esf));
  let modo=CHAT.debate?"debate":CHAT.duo?"uma":"junto";
@@ -2829,16 +2892,16 @@ async function contas(forcar){
   const s=st[c.id]||{};
   const nome=el("input",{type:"text",value:c.nome,style:"width:140px;height:30px"});
   const n=el("div",{class:"n"});
-  n.append(el("div",{class:"t"},avatar(c.agente),{claude:"Claude",agy:"Google (Antigravity)",codex:"OpenAI (Codex)"}[c.agente],el("span",{class:"estado "+(s.logado?"ok":"nao")},s.falta?"Not installed":s.logado?"Signed in":s.logado===false?"Not signed in":"Unknown")),
-   el("small",{},s.falta?"Install the codex CLI (Arch: the openai-codex package), then check again":[s.email,s.plano&&cap(s.plano),s.expira&&"session until "+new Date(s.expira).toLocaleDateString("en-GB",{day:"numeric",month:"short"})].filter(Boolean).join(" · ")||" "),
-   el("small",{},c.dir||{claude:"~/.claude (CLI default)",agy:"~/.gemini (CLI default)",codex:"~/.codex (CLI default)"}[c.agente]));
+  n.append(el("div",{class:"t"},avatar(c.agente),{claude:"Claude",agy:"Google (Antigravity)",codex:"OpenAI (Codex)",ollama:"Local (Ollama)"}[c.agente],el("span",{class:"estado "+(s.logado?"ok":"nao")},c.agente==="ollama"?(s.logado?"Running":"Offline"):s.falta?"Not installed":s.logado?"Signed in":s.logado===false?"Not signed in":"Unknown")),
+   el("small",{},s.falta?(c.agente==="ollama"?"Start Ollama (`systemctl --user start ollama` or `ollama serve`), then check again":"Install the codex CLI (Arch: the openai-codex package), then check again"):[s.email,s.plano&&cap(s.plano),s.expira&&"session until "+new Date(s.expira).toLocaleDateString("en-GB",{day:"numeric",month:"short"})].filter(Boolean).join(" · ")||" "),
+   el("small",{},c.dir||{claude:"~/.claude (CLI default)",agy:"~/.gemini (CLI default)",codex:"~/.codex (CLI default)",ollama:"http://127.0.0.1:11434 (local service)"}[c.agente]));
   const acts=[nome,el("button",{class:"btn sm",onclick:async()=>{try{await api("/api/contas/editar",{id:c.id,nome:nome.value});await carregarEstado();toast("Saved")}catch(e){toast(cap(e.message))}}},"Rename")];
   const caixa=el("div",{style:"width:100%",hidden:""});
   if(c.agente==="codex"&&!s.falta){
    /* a link and a one-time code: signs in from the phone as well */
    const b=el("button",{class:"btn sm"+(s.logado?"":" pri"),onclick:()=>{caixa.hidden=false;loginCodigo(c,caixa)}});b.innerHTML=ic("login",14)+(s.logado?"Sign in again":"Sign in with a code");acts.push(b)}
-  if(LOCAL&&!s.falta){const b=el("button",{class:"btn sm"+(s.logado||c.agente==="codex"?"":" pri"),onclick:async()=>{try{await api("/api/contas/login",{id:c.id});toast(c.agente==="codex"?"Sign-in page opened in the PC browser":"Sign-in window opened on the PC")}catch(e){toast(cap(e.message))}}});b.innerHTML=ic(c.agente==="codex"?"globe":"login",14)+(c.agente==="codex"?"Browser on the PC":s.logado?"Re-authenticate":"Sign in");acts.push(b)}
-  if(c.id!=="claude1"&&c.id!=="google"&&c.id!=="openai")acts.push(el("button",{class:"btn sm perigo",onclick:async()=>{if(!confirm(`Remove ${c.nome} from the list? Its sign-in folder stays on disk.`))return;try{await api("/api/contas/editar",{id:c.id,remover:true});await carregarEstado();contas()}catch(e){toast(cap(e.message))}}},"Remove"));
+  if(LOCAL&&!s.falta&&c.agente!=="ollama"){const b=el("button",{class:"btn sm"+(s.logado||c.agente==="codex"?"":" pri"),onclick:async()=>{try{await api("/api/contas/login",{id:c.id});toast(c.agente==="codex"?"Sign-in page opened in the PC browser":"Sign-in window opened on the PC")}catch(e){toast(cap(e.message))}}});b.innerHTML=ic(c.agente==="codex"?"globe":"login",14)+(c.agente==="codex"?"Browser on the PC":s.logado?"Re-authenticate":"Sign in");acts.push(b)}
+  if(c.id!=="claude1"&&c.id!=="google"&&c.id!=="openai"&&c.id!=="ollama")acts.push(el("button",{class:"btn sm perigo",onclick:async()=>{if(!confirm(`Remove ${c.nome} from the list? Its sign-in folder stays on disk.`))return;try{await api("/api/contas/editar",{id:c.id,remover:true});await carregarEstado();contas()}catch(e){toast(cap(e.message))}}},"Remove"));
   B.append(el("div",{class:"cart"},n,...acts,caixa));
  }
  const nn=el("input",{type:"text",placeholder:"New account name",style:"flex:1;min-width:140px"}),qual=el("select",{class:"campo"});
@@ -2939,7 +3002,7 @@ const CLI_DE={claude:"Claude Code",codex:"Codex",agy:"Antigravity"};
 const MCPEST={ok:["ok","Connected"],login:["nao","Needs sign in"],erro:["err","Failed"],desligado:["nao","Off"],pendente:["nao","Waiting for approval"]};
 function chromeNoChat(c){return!!c&&c.agente==="claude"&&!!c.chrome}
 async function conectores(aba){
- abreDlg("Connectors","largo","mcp");const B=$("#dlgB"),cs=EST.contas||[];
+ abreDlg("Connectors","largo","mcp");const B=$("#dlgB"),cs=(EST.contas||[]).filter(x=>x.agente!=="ollama");
  if(!cs.length){B.append(el("p",{class:"nota"},"Add an account first (Accounts)."));return}
  if(!aba)aba=CHAT&&cs.some(x=>x.id===CHAT.conta)?CHAT.conta:cs[0].id;
  const tabs=el("div",{class:"seg ajuste con-abas"}),corpo=el("div",{});
@@ -3212,6 +3275,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
  api("/api/modelos?agente=claude").then(m=>{MODELOS.claude=m;if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/modelos?agente=agy").then(m=>{MODELOS.agy=m;if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/modelos?agente=codex").then(m=>{MODELOS.codex=m;if(CHAT)desenharCab()}).catch(()=>{});
+ api("/api/modelos?agente=ollama").then(m=>{MODELOS.ollama=m;if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/contas/status").then(()=>carregarEstado()).catch(()=>{});
  carregarUso();
  const h=location.hash.match(/c=([a-f0-9]{12})/);
