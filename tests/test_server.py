@@ -252,6 +252,9 @@ FAKE_AGY = textwrap.dedent(f"""\
 FAKE_CODEX = textwrap.dedent(f"""\
     #!{sys.executable}
     import json, os, sys
+    from datetime import datetime, timezone
+    from pathlib import Path
+    import time
     args = sys.argv[1:]
     if args[:1] == ["mcp"]:
         os.execv(sys.executable, [sys.executable, os.path.dirname(os.path.abspath(__file__)) + "/fake-mcp", "codex"] + args[1:])
@@ -287,9 +290,16 @@ FAKE_CODEX = textwrap.dedent(f"""\
                 out({{"id": 7, "method": "account/chatgptAuthTokens/refresh", "params": {{}}}})
                 out({{"method": "account/updated", "params": {{}}}})
             elif d.get("method") == "account/rateLimits/read":
+                if os.path.exists(home + "/rate-limits-offline"):
+                    out({{"id": d["id"], "error": {{"message": "Usage endpoint offline"}}}})
+                    continue
+                pct = 12
+                if os.path.exists(home + "/rate-limits-percent"):
+                    with open(home + "/rate-limits-percent") as f:
+                        pct = int(f.read())
                 out({{"id": d["id"], "result": {{"ordinaryUsageAllowed": True, "rateLimits": {{
                     "limitId": "codex", "planType": "plus",
-                    "primary": {{"usedPercent": 12, "windowDurationMins": 300, "resetsAt": 1900000000}},
+                    "primary": {{"usedPercent": pct, "windowDurationMins": 300, "resetsAt": 1900000000}},
                     "secondary": {{"usedPercent": 40, "windowDurationMins": 10080, "resetsAt": 1900500000}}}}}}}})
             elif d.get("method") == "account/read":
                 out({{"id": d["id"], "result": {{"account": {{"type": "chatgpt", "email": "fake@example.com",
@@ -305,6 +315,17 @@ FAKE_CODEX = textwrap.dedent(f"""\
     ultima = linhas[-1] if linhas else ""
     out({{"type": "thread.started", "thread_id": tid}})
     out({{"type": "turn.started"}})
+    if ultima == "quota stream":
+        p = Path(home) / "sessions" / ("rollout-test-" + tid + ".jsonl")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps({{"timestamp": datetime.now(timezone.utc).isoformat(), "type": "event_msg",
+                     "payload": {{"type": "token_count", "rate_limits": {{"limit_id": "codex",
+                     "primary": {{"used_percent": 37, "window_minutes": 300, "resets_at": 1900000000}},
+                     "secondary": {{"used_percent": 41, "window_minutes": 10080, "resets_at": 1900500000}}}}}}}}) + "\\n")
+        for _ in range(100):
+            if (Path(home) / "quota-stream-finish").exists():
+                break
+            time.sleep(.05)
     if "fail" in ultima:
         out({{"type": "error", "message": "Reconnecting... 1/5"}})
         out({{"type": "turn.failed", "error": {{"message": "the fake model failed"}}}})
@@ -1926,6 +1947,59 @@ class TestServidor(unittest.TestCase):
                 break
             time.sleep(0.1)
         self.assertEqual(zumbis(), [])
+
+    def test_codex_uso_independente_e_ultima_leitura(self):
+        conta = self.s.api("/api/contas/nova", {"agente": "codex", "nome": "Usage test"})
+        cid = conta["id"]
+        url = f"/api/uso/codex?conta={cid}"
+        antes = len(self.args_codex())
+        inicial = self.s.api(url)
+        self.assertEqual(inicial["janelas"][0]["usado"], 12)
+        args = self.args_codex()[antes:]
+        self.assertEqual([a["args"] for a in args], [["app-server"]])
+        pasta = Path(args[0]["codex_home"])
+        pct, falha = pasta / "rate-limits-percent", pasta / "rate-limits-offline"
+        try:
+            pct.write_text("28")
+            self.assertEqual(self.s.api(url)["janelas"][0]["usado"], 12)
+            falha.touch()
+            ultimo = self.s.api(url + "&forcar=1")
+            self.assertTrue(ultimo["antigo"])
+            self.assertEqual(ultimo["quando"], inicial["quando"])
+            self.assertEqual(ultimo["janelas"], inicial["janelas"])
+            falha.unlink()
+            atual = self.s.api(url + "&forcar=1")
+            self.assertEqual(atual["janelas"][0]["usado"], 28)
+            self.assertFalse(atual.get("antigo", False))
+            geral = self.s.api("/api/uso?sem_codex=1")
+            self.assertNotIn(cid, geral["limites"])
+            self.assertIn(cid, geral["tokens"])
+        finally:
+            pct.unlink(missing_ok=True)
+            falha.unlink(missing_ok=True)
+            self.s.api("/api/contas/editar", {"id": cid, "remover": True})
+
+    def test_codex_uso_durante_resposta_le_a_cota_da_sessao(self):
+        conta = self.s.api("/api/contas/nova", {"agente": "codex", "nome": "Usage stream"})
+        cid = conta["id"]
+        chat = self.chat_codex(conta=cid)
+        url = f"/api/uso/codex?conta={cid}"
+        self.assertEqual(self.s.api(url)["janelas"][0]["usado"], 12)
+        pasta = Path(self.args_codex()[-1]["codex_home"])
+        try:
+            self.s.api(f"/api/chats/{chat['id']}/enviar", {"texto": "quota stream"})
+            fim = time.monotonic() + 3
+            while not any(p.stat().st_size for p in (pasta / "sessions").glob("*.jsonl")) and time.monotonic() < fim:
+                time.sleep(.02)
+            antes = sum(a["args"] == ["app-server"] for a in self.args_codex())
+            uso = self.s.api(url)
+            self.assertEqual([(j["minutos"], j["usado"]) for j in uso["janelas"]], [(300, 37), (10080, 41)])
+            self.assertEqual(sum(a["args"] == ["app-server"] for a in self.args_codex()), antes)
+            self.assertTrue(self.s.api(f"/api/chats/{chat['id']}")["rodando"])
+        finally:
+            (pasta / "quota-stream-finish").touch()
+            self.s.espera_parado(chat["id"])
+            self.s.api("/api/contas/editar", {"id": cid, "remover": True})
 
     # ---------------------------------------------------------------- slash commands
     def test_comandos_da_lista(self):

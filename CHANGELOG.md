@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.8.1 (2026-12-02)
+
+Fixed
+
+- **Live Codex usage.** The **5 hours** limit above the message box animates while checking and when the
+  percentage changes. During a reply, the visible tab checks every four seconds and uses quota snapshots
+  the Codex session already recorded. It reads the account's quota when needed and refreshes again when the
+  reply ends. These checks send no prompts and use no generation tokens.
+- **Usage stays readable when a check fails.** The Codex meter keeps the last confirmed value and marks it
+  as stale. Codex usage loads independently of the other agents. The meter respects reduced-motion settings.
+
 ## 2.8.0 (2026-11-30)
 
 New

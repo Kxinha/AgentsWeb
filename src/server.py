@@ -8,7 +8,7 @@ import shutil, uuid, urllib.parse, http.server, socketserver, html, mimetypes, p
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.8.0"
+VERSAO = "2.8.1"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -3897,14 +3897,19 @@ def app_server_codex(conta, metodos, timeout=25):
 
 
 def limites_codex(conta):
-    st = status_codex(conta)
-    if not st.get("logado"):
-        return {"erro": "not signed in" if not st.get("falta") else st.get("erro", ""), "logado": False}
-    r = app_server_codex(conta, [("account/rateLimits/read", {}), ("account/read", {})])
+    try:
+        r = app_server_codex(conta, [("account/rateLimits/read", None),
+                                    ("account/read", {"refreshToken": False})], timeout=10)
+    except OSError:
+        return {"erro": "Could not start Codex"}
     rl = r.get("account/rateLimits/read") or {}
-    if rl.get("erro") or not rl:
-        return {"erro": rl.get("erro") or "Codex did not answer", "email": st.get("email"), "plano": st.get("plano")}
-    snaps = dict(rl.get("rateLimitsByLimitId") or {}) or {"codex": rl.get("rateLimits") or {}}
+    ac = r.get("account/read") or {}
+    principal = rl.get("rateLimits") or {}
+    snaps = rl.get("rateLimitsByLimitId") or ({"codex": principal} if principal else {})
+    if not snaps:
+        if "account" in ac and ac["account"] is None:
+            return {"erro": "Not signed in", "logado": False}
+        return {"erro": rl.get("erro") or "Codex did not return usage limits"}
     janelas = []
     for lid, sn in snaps.items():
         nome = sn.get("limitName") or ("" if lid == "codex" else lid)
@@ -3916,11 +3921,11 @@ def limites_codex(conta):
             jan = ("5 hours" if mins == 300 else "Weekly" if mins == 10080 else
                    f"{mins // 60} h" if mins and mins % 60 == 0 else f"{mins} min" if mins else qual)
             janelas.append({"nome": (nome + " · " if nome else "") + jan, "usado": w.get("usedPercent"),
-                            "reinicia": w.get("resetsAt"), "minutos": mins})
-    ac = (r.get("account/read") or {}).get("account") or {}
-    return {"janelas": janelas, "permitido": rl.get("ordinaryUsageAllowed"),
-            "plano": (rl.get("rateLimits") or {}).get("planType") or ac.get("planType") or st.get("plano"),
-            "email": ac.get("email") or st.get("email"), "creditos": (rl.get("rateLimits") or {}).get("credits")}
+                            "reinicia": w.get("resetsAt"), "minutos": mins, "limite": lid})
+    ac = ac.get("account") or {}
+    return {"janelas": janelas, "permitido": rl.get("ordinaryUsageAllowed"), "quando": time.time(),
+            "plano": principal.get("planType") or ac.get("planType"),
+            "email": ac.get("email"), "creditos": principal.get("credits")}
 
 
 LOGIN_DISP = {}   # account id -> the running `codex login --device-auth`, with the link and code it printed
@@ -4371,6 +4376,7 @@ except Exception:
 _uso_cache = {}
 _uso_trava = threading.Lock()
 _uso_salva = threading.Lock()
+_uso_codex_travas = {}
 _transc = {}
 
 
@@ -4387,6 +4393,86 @@ def _em_cache(chave, ttl, forcar, fn):
     v = fn()
     _uso_cache[chave] = {"t": time.time(), "v": v}
     return v
+
+
+def _uso_codex_sessao(conta, execucao, desde):
+    sid = execucao.chat.get("sessao") or ""
+    if not SID_RE.fullmatch(sid):
+        return None
+    arquivo = getattr(execucao, "_arquivo_uso_codex", None)
+    try:
+        if arquivo is None or not arquivo.name.endswith(sid + ".jsonl"):
+            pasta = codex_home(conta) / "sessions"
+            arquivo = next(pasta.rglob(f"rollout-*-{sid}.jsonl"), None)
+            if arquivo is None:
+                return None
+            execucao._arquivo_uso_codex = arquivo
+        with arquivo.open("rb") as f:
+            inicio = max(0, f.seek(0, os.SEEK_END) - 256 * 1024)
+            f.seek(inicio)
+            dados = f.read(256 * 1024)
+    except OSError:
+        return None
+    # Skip partial JSON lines at the edges of the tail, including a record still being written.
+    linhas = dados.split(b"\n")[bool(inicio):-1]
+    for linha in reversed(linhas):
+        if b'"rate_limits"' not in linha or b'"token_count"' not in linha:
+            continue
+        try:
+            evento = json.loads(linha)
+        except (ValueError, UnicodeError):
+            continue
+        p = evento.get("payload") if isinstance(evento, dict) else None
+        if not isinstance(p, dict) or p.get("type") != "token_count":
+            continue
+        r = p.get("rate_limits")
+        if not isinstance(r, dict) or r.get("limit_id") not in (None, "codex"):
+            continue
+        quando = _ts(evento.get("timestamp"))
+        if not quando or quando <= max(desde, execucao.inicio, time.time() - 12):
+            return None
+        janelas = []
+        for chave, minutos, nome in (("primary", 300, "5 hours"), ("secondary", 10080, "Weekly")):
+            janela = r.get(chave)
+            if not isinstance(janela, dict):
+                continue
+            usado = janela.get("used_percent")
+            if janela.get("window_minutes") == minutos and type(usado) in (int, float) and 0 <= usado < float("inf"):
+                janelas.append({"nome": nome, "usado": usado, "reinicia": janela.get("resets_at"),
+                                "minutos": minutos, "limite": "codex"})
+        if any(j["minutos"] == 300 for j in janelas):
+            return quando, janelas
+    return None
+
+
+def uso_codex(conta, forcar=False):
+    cid = conta["id"]
+    chave = "cdx:" + cid
+    with _uso_codex_travas.setdefault(cid, threading.Lock()):
+        anterior = _uso_cache.get(chave, {}).get("v", {})
+        ativas = [ex for ex in EXECS.copy().values() if not ex.acabou and
+                  ex.chat["agente"] == "codex" and ex.chat["conta"] == cid]
+        if not forcar:
+            # A running CLI records quota snapshots sent with its ordinary model responses.
+            eventos = [_uso_codex_sessao(conta, ex, anterior.get("quando") or 0) for ex in ativas]
+            evento = max((e for e in eventos if e), key=lambda e: e[0], default=None)
+            if evento:
+                quando, janelas = evento
+                atual = {k: v for k, v in anterior.items() if k not in ("erro", "antigo", "logado")}
+                medidas = {(j["limite"], j["minutos"]): j for j in anterior.get("janelas", [])}
+                medidas.update({(j["limite"], j["minutos"]): j for j in janelas})
+                atual.update(janelas=list(medidas.values()), quando=quando)
+                _uso_cache[chave] = {"t": quando, "v": atual}
+                return atual
+
+        def ler():
+            atual = limites_codex(conta)
+            if atual.get("erro") and atual.get("logado") is not False and anterior.get("janelas"):
+                return {**anterior, **atual, "antigo": True}
+            return atual
+
+        ttl = 8 if ativas and not anterior.get("erro") else 25
+        return _em_cache(chave, ttl, forcar, ler)
 
 
 def _ts(iso):
@@ -4585,7 +4671,7 @@ def tokens_web(conta):
     return out
 
 
-def uso_geral(forcar=""):
+def uso_geral(forcar="", sem_codex=False):
     """forcar: "1" atualiza tudo, ou o id de uma conta para atualizar so ela."""
     with _uso_trava:
         tarefas = {}
@@ -4594,7 +4680,8 @@ def uso_geral(forcar=""):
                 if c["agente"] == "claude":
                     tarefas[c["id"]] = ex.submit(_em_cache, "lim:" + c["id"], 90, forcar in ("1", c["id"]), lambda c=c: limites_claude(c))
                 elif c["agente"] == "codex":
-                    tarefas[c["id"]] = ex.submit(_em_cache, "cdx:" + c["id"], 120, forcar in ("1", c["id"]), lambda c=c: limites_codex(c))
+                    if not sem_codex:
+                        tarefas[c["id"]] = ex.submit(uso_codex, c, forcar in ("1", c["id"]))
                 else:
                     tarefas[c["id"]] = ex.submit(_em_cache, "agy:" + c["id"], 120, forcar in ("1", c["id"]), lambda c=c: cota_agy(c))
             tok = {}
@@ -5981,7 +6068,12 @@ class H(http.server.BaseHTTPRequestHandler):
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
             return self.resp(200, {"url": f"https://{host}:{PORTA}/?passe={code}"})
         if partes == ["uso"]:
-            return self.resp(200, uso_geral(self.q.get("forcar", [""])[0]))
+            return self.resp(200, uso_geral(self.q.get("forcar", [""])[0], self.q.get("sem_codex") == ["1"]))
+        if partes == ["uso", "codex"] and metodo == "GET":
+            conta = conta_por_id(self.q.get("conta", [""])[0])
+            if not conta or conta["agente"] != "codex":
+                return self.resp(404, {"erro": "Codex account not found"})
+            return self.resp(200, uso_codex(conta, self.q.get("forcar") == ["1"]))
         if partes == ["chats", "apagar"] and metodo == "POST":
             d = self.corpo_json()
             return self.resp(200, apagar_chats(d.get("ids") or [], bool(d.get("arquivos")), bool(d.get("sessoes"))))
