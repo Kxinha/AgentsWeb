@@ -490,7 +490,7 @@ FAKE_MCP = textwrap.dedent(f"""\
 class Servidor:
     """The real server, started in a temporary HOME."""
 
-    def __init__(self, preparar=None):
+    def __init__(self, preparar=None, env_extra=None):
         self.tmp = Path(tempfile.mkdtemp(prefix="agents-web-test-"))
         self.home = self.tmp / "home"
         binarios = self.home / ".local/bin"
@@ -514,8 +514,11 @@ class Servidor:
         self.porta = porta_livre()
         env = {"HOME": str(self.home), "PATH": f"{binarios}:/usr/bin:/bin", "XDG_RUNTIME_DIR": str(run),
                "AGENTS_WEB_PORT": str(self.porta), "LANG": "C.UTF-8",
+               "OLLAMA_HOST": "http://127.0.0.1:1",
                # never ask GitHub for releases: an installed copy under test would really update itself
                "AGENTS_WEB_RELEASES_API": (self.tmp / "no-release.json").as_uri()}
+        if env_extra:
+            env.update(env_extra)
         self.log = open(self.tmp / "server.log", "w")
         self.proc = subprocess.Popen([sys.executable, "-I", "-u", str(SERVIDOR)], env=env, cwd=str(self.tmp),
                                      stdout=self.log, stderr=subprocess.STDOUT)
@@ -2688,6 +2691,193 @@ class TestCron(unittest.TestCase):
             self.assertEqual(out["bad"], "error")
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestOllama(unittest.TestCase):
+    """Local Ollama integration: streaming, thinking, history, /clear, /effort, stop, usage and Call another AI."""
+
+    @classmethod
+    def setUpClass(cls):
+        import http.server, socketserver, threading
+        cls.requisicoes = []
+        cls.catalogo = "ready"
+
+        class FakeOllama(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _json(self, code, obj):
+                b = json.dumps(obj).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+            def do_GET(self):
+                if self.path == "/api/version":
+                    if cls.catalogo == "offline":
+                        return self._json(503, {"error": "service offline"})
+                    return self._json(200, {"version": "0.40.17"})
+                if self.path == "/api/tags":
+                    if cls.catalogo == "empty":
+                        return self._json(200, {"models": []})
+                    if cls.catalogo == "error":
+                        return self._json(503, {"error": "model catalog unavailable"})
+                    return self._json(200, {"models": [
+                        {"name": "qwen3:8b", "model": "qwen3:8b", "size": 5225388164,
+                         "details": {"parameter_size": "8.2B", "quantization_level": "Q4_K_M", "context_length": 40960},
+                         "capabilities": ["completion", "tools", "thinking"]},
+                        {"name": "gemma3:4b", "model": "gemma3:4b", "size": 3300000000,
+                         "details": {"parameter_size": "4.3B", "quantization_level": "Q4_K_M", "context_length": 8192},
+                         "capabilities": ["completion", "vision"]},
+                    ]})
+                if self.path == "/api/ps":
+                    return self._json(200, {"models": [
+                        {"name": "qwen3:8b", "size": 5600000000, "size_vram": 5600000000, "context_length": 8192}
+                    ]})
+                self._json(404, {"error": "not found"})
+
+            def do_POST(self):
+                if self.path != "/api/chat":
+                    return self._json(404, {"error": "not found"})
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(n).decode())
+                cls.requisicoes.append(body)
+                ultimo = (body.get("messages") or [{}])[-1].get("content", "")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson")
+                self.end_headers()
+
+                def envia(obj):
+                    self.wfile.write((json.dumps(obj) + "\n").encode())
+                    self.wfile.flush()
+
+                if "SLOW_STREAM" in ultimo:
+                    for i in range(40):
+                        try:
+                            envia({"model": body["model"], "message": {"role": "assistant", "content": f"tick{i} "}, "done": False})
+                            time.sleep(0.15)
+                        except OSError:
+                            return
+                    envia({"model": body["model"], "message": {"role": "assistant", "content": ""}, "done": True,
+                           "prompt_eval_count": 10, "eval_count": 40})
+                    return
+
+                if body.get("think") is not False:
+                    envia({"model": body["model"], "message": {"role": "assistant", "content": "", "thinking": "step 1. "}, "done": False})
+                    envia({"model": body["model"], "message": {"role": "assistant", "content": "", "thinking": "step 2."}, "done": False})
+                envia({"model": body["model"], "message": {"role": "assistant", "content": "local: "}, "done": False})
+                envia({"model": body["model"], "message": {"role": "assistant", "content": ultimo[:80]}, "done": False})
+                envia({"model": body["model"], "message": {"role": "assistant", "content": ""}, "done": True,
+                       "prompt_eval_count": 25, "prompt_eval_cached_count": 10, "eval_count": 12})
+
+        class _Srv(socketserver.ThreadingMixIn, http.server.HTTPServer):
+            daemon_threads = True
+
+        cls.ollama_porta = porta_livre()
+        cls.ollama_srv = _Srv(("127.0.0.1", cls.ollama_porta), FakeOllama)
+        threading.Thread(target=cls.ollama_srv.serve_forever, daemon=True).start()
+        cls.s = Servidor(env_extra={"OLLAMA_HOST": f"http://127.0.0.1:{cls.ollama_porta}"})
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.s.parar()
+        cls.ollama_srv.shutdown()
+        cls.ollama_srv.server_close()
+
+    def test_ollama_modelos_status_e_uso(self):
+        st = self.s.api("/api/contas/status?forcar=1")
+        self.assertTrue(st["ollama"]["logado"])
+        self.assertEqual(st["ollama"]["versao"], "0.40.17")
+        ms = self.s.api("/api/modelos?agente=ollama&forcar=1")
+        self.assertEqual(ms[0]["id"], "")
+        self.assertEqual(ms[0]["modelo"], "qwen3:8b")
+        self.assertEqual([m["id"] for m in ms[1:]], ["qwen3:8b", "gemma3:4b"])
+        self.assertTrue(ms[1]["thinking"])
+        uso = self.s.api("/api/uso?forcar=ollama")
+        lim = uso["limites"]["ollama"]
+        self.assertTrue(lim["local"])
+        self.assertEqual(lim["carregados"][0]["gpu_pct"], 100)
+
+    def test_ollama_status_distingue_servico_sem_modelos_e_falha_de_catalogo(self):
+        url = "/api/contas/status?conta=ollama&forcar=1"
+        try:
+            status = self.s.api(url)
+            self.assertEqual(list(status), ["ollama"])
+            self.assertTrue(status["ollama"]["modelos"])
+            type(self).catalogo = "offline"
+            s = self.s.api(url)["ollama"]
+            self.assertFalse(s["logado"])
+            self.assertIn("not reachable", s["erro"])
+            type(self).catalogo = "error"
+            s = self.s.api(url)["ollama"]
+            self.assertTrue(s["logado"])
+            self.assertEqual(s["modelos"], [])
+            self.assertIn("catalog", s["erro"])
+            type(self).catalogo = "empty"
+            s = self.s.api(url)["ollama"]
+            self.assertTrue(s["logado"])
+            self.assertEqual(s["modelos"], [])
+            self.assertNotIn("erro", s)
+        finally:
+            type(self).catalogo = "ready"
+            self.s.api(url)
+
+    def test_ollama_chat_streaming_thinking_historico_clear_e_effort(self):
+        self.requisicoes.clear()
+        c = self.s.api("/api/chats", {"agente": "ollama"})
+        self.assertEqual(c["conta"], "ollama")
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "ola qwen"})
+        evs = self.s.eventos(c["id"])
+        tipos = [e["t"] for e in evs]
+        self.assertIn("pensando", tipos)
+        self.assertIn("texto", tipos)
+        self.assertIn("fim", tipos)
+        chat = self.s.api(f"/api/chats/{c['id']}")
+        m = chat["mensagens"][-1]
+        self.assertEqual(m["modelo"], "qwen3:8b")
+        self.assertEqual(m["pensamento"], "step 1. step 2.")
+        self.assertEqual(m["texto"], "local: ola qwen")
+        self.assertEqual(m["uso"]["entrada"], 15)
+        self.assertEqual(m["uso"]["cache_l"], 10)
+        self.assertEqual(m["uso"]["saida"], 12)
+        # second turn includes prior conversation history
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/effort off"})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "segunda pergunta"})
+        self.s.eventos(c["id"])
+        req2 = self.requisicoes[-1]
+        self.assertIs(req2.get("think"), False)
+        papeis = [x["role"] for x in req2["messages"]]
+        self.assertEqual(papeis, ["system", "user", "assistant", "user"])
+        chat = self.s.api(f"/api/chats/{c['id']}")
+        self.assertEqual(chat["mensagens"][-1]["pensamento"], "")
+        # /clear starts fresh history
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/clear"})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "depois do clear"})
+        self.s.eventos(c["id"])
+        req3 = self.requisicoes[-1]
+        self.assertEqual([x["role"] for x in req3["messages"]], ["system", "user"])
+
+    def test_ollama_parar_e_convidar(self):
+        c = self.s.api("/api/chats", {"agente": "ollama"})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "SLOW_STREAM"})
+        time.sleep(0.35)
+        self.s.api(f"/api/chats/{c['id']}/parar", {})
+        evs = self.s.eventos(c["id"], limite=10)
+        self.assertEqual(evs[-1]["t"], "fim")
+        chat = self.s.api(f"/api/chats/{c['id']}")
+        self.assertIn("(stopped)", chat["mensagens"][-1]["erro"])
+        # Call Ollama into a Claude chat
+        cl = self.s.api("/api/chats", {"agente": "claude"})
+        self.s.api(f"/api/chats/{cl['id']}/enviar", {"texto": "hello claude"})
+        self.s.eventos(cl["id"])
+        self.s.api(f"/api/chats/{cl['id']}/convidar", {"agente": "ollama", "conta": "ollama", "modo": "uma"})
+        evs2 = self.s.eventos(cl["id"])
+        self.assertEqual(evs2[-1]["t"], "fim")
+        cl = self.s.api(f"/api/chats/{cl['id']}")
+        self.assertEqual(cl["mensagens"][-1]["convidado"]["agente"], "ollama")
+        self.assertTrue(cl["mensagens"][-1]["texto"].startswith("local: "))
 
 
 if __name__ == "__main__":

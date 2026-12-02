@@ -4,11 +4,11 @@
 # local network (zt*, docker, VPN and similar interfaces are left out). Phones pair with a PIN.
 # https://github.com/Kxinha/Agents-Web (MIT license)
 import json, os, sys, time, threading, subprocess, signal, secrets, re, ipaddress, errno
-import shutil, uuid, urllib.parse, http.server, socketserver, html, mimetypes, platform
+import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html, mimetypes, platform
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.8.1"
+VERSAO = "2.9.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -41,8 +41,9 @@ def _cli(nome):
 CLAUDE = _cli("claude")
 AGY = _cli("agy")
 CODEX = _cli("codex")
-AGENTES = ("claude", "agy", "codex")
-COM_EFFORT = ("claude", "codex")   # agy model ids carry their effort, so only these two take --effort / -c
+OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").strip()
+AGENTES = ("claude", "agy", "codex", "ollama")
+COM_EFFORT = ("claude", "codex", "ollama")   # agy model ids carry their effort; ollama toggles thinking (on/off)
 
 for d in (CFG_DIR, CHATS, UPLOADS, CFG_DIR / "contas"):
     d.mkdir(parents=True, exist_ok=True)
@@ -120,12 +121,16 @@ def carregar_config():
         {"id": "claude1", "agente": "claude", "nome": "Claude", "dir": ""},
         {"id": "google", "agente": "agy", "nome": "Antigravity", "dir": ""},
         {"id": "openai", "agente": "codex", "nome": "Codex", "dir": ""},
+        {"id": "ollama", "agente": "ollama", "nome": "Ollama", "dir": ""},
     ])
     if not any(c.get("agente") == "codex" for c in cfg["contas"]):
         # 2.4.0 added Codex (OpenAI's CLI, the ChatGPT login): copies from before get its default account
         cfg["contas"].append({"id": "openai", "agente": "codex", "nome": "Codex", "dir": ""})
+    if not any(c.get("agente") == "ollama" for c in cfg["contas"]):
+        cfg["contas"].append({"id": "ollama", "agente": "ollama", "nome": "Ollama", "dir": ""})
     cfg.setdefault("padrao", {"cwd": str(HOME), "perm_claude": "bypassPermissions", "perm_agy": "skip"})
     cfg["padrao"].setdefault("perm_codex", "full")
+    cfg["padrao"].setdefault("perm_ollama", "chat")
     # 2.4.0: Claude compacts a conversation once it reaches this many tokens of context (Claude Code's own
     # autoCompactWindow, at least 100k). Every message re-reads the whole context, so a smaller window spends
     # fewer tokens per message in long chats. "" leaves each account's own setting.
@@ -166,7 +171,7 @@ def env_conta(conta):
 
 
 def perm_padrao(agente):
-    return CFG["padrao"].get("perm_" + agente) or {"claude": "bypassPermissions", "agy": "skip", "codex": "full"}[agente]
+    return CFG["padrao"].get("perm_" + agente) or {"claude": "bypassPermissions", "agy": "skip", "codex": "full", "ollama": "chat"}[agente]
 
 
 def dir_claude(conta):
@@ -844,6 +849,13 @@ DICA = ("You reply in the user's web chat for this PC (maybe on their phone), no
         "--ag-text, --ag-muted, --ag-surface, --ag-surface-2, --ag-border, --ag-accent, --ag-ok, --ag-warn, --ag-err, "
         "--ag-radius and --ag-c1 to --ag-c4. Skip it otherwise, it costs tokens. An absolute file path in backticks "
         "(`/tmp/a.png`) shows that image, video, audio, PDF or .html file inline.")
+DICA_OLLAMA = ("You are a local AI assistant running via Ollama in the user's Agents Web chat. "
+               "Markdown renders (including tables and fenced code blocks). Reply clearly and directly in the user's language. "
+               "You do not have shell or file editing tools in this chat.")
+OLLAMA_IMG_TIPOS = {"image/png", "image/jpeg", "image/webp", "image/gif"}
+OLLAMA_TXT_EXTS = {".txt", ".md", ".py", ".js", ".ts", ".tsx", ".jsx", ".json", ".yaml", ".yml", ".toml", ".ini",
+                   ".cfg", ".sh", ".bash", ".zsh", ".c", ".h", ".cpp", ".hpp", ".rs", ".go", ".java", ".kt", ".html",
+                   ".htm", ".css", ".sql", ".xml", ".csv", ".log", ".diff", ".patch"}
 DICA_PK = ("Commands that need root: run them with plain `pkexec` (never sudo) and give that shell call a 10 minute "
            "timeout, because the user approves each one from this interface, maybe on the phone.")
 
@@ -1225,6 +1237,7 @@ class Execucao:
         self.cond = threading.Condition()
         self.acabou = False
         self.proc = None
+        self._http = None
         self.parado = False
         self.texto = texto
         self.anexos = anexos
@@ -1364,6 +1377,8 @@ class Execucao:
     def _rodar(self):
         c = self.chat
         conta = conta_por_id(c["conta"])
+        if c["agente"] == "ollama":
+            return self._rodar_ollama(conta)
         if c["agente"] == "claude":
             try:
                 unir_memorias(c.get("cwd") or str(HOME))
@@ -1752,6 +1767,152 @@ class Execucao:
                 self.emite({"t": "aviso", "s": m[:500]})
                 self.erro_codex = m
 
+    def _mensagens_ollama(self, visao=False):
+        c = self.chat
+        msgs = []
+        if CFG["padrao"].get("dica", True):
+            msgs.append({"role": "system", "content": DICA_OLLAMA})
+        texto_atual = self.prompt()
+        if not self.conv and not self.oculta:
+            inicio = 0
+            for d in c.get("divisores") or []:
+                if d.get("tipo") in ("limpo", "compacto"):
+                    inicio = max(inicio, int(d.get("i") or 0))
+            if c.get("resumo_ctx") and inicio > 0 and c.get("sessao"):
+                msgs.append({"role": "system", "content": "[Summary of this chat before compaction]\n" + c["resumo_ctx"]})
+            hist = (c.get("mensagens") or [])[inicio:-1]
+            for m in hist:
+                papel = m.get("papel")
+                t = (m.get("texto") or "").strip()
+                if papel == "usuario":
+                    if m.get("shell"):
+                        s = m["shell"].get("saida") or ""
+                        t = f"$ {t[1:].strip()}\n{s[:SHELL_CTX]}"
+                    if t:
+                        msgs.append({"role": "user", "content": t})
+                elif papel == "assistente":
+                    if not t and m.get("erro"):
+                        continue
+                    if t:
+                        if m.get("convidado"):
+                            gn = m["convidado"].get("nome") or NOME_AG.get(m["convidado"].get("agente", ""), "Other AI")
+                            msgs.append({"role": "user", "content": f"[{gn} replied]:\n{t}"})
+                        else:
+                            msgs.append({"role": "assistant", "content": t})
+        # inline small text attachments so local chat models can read uploaded code/notes
+        extras, imagens = [], []
+        for a in self.anexos or []:
+            cam = a.get("caminho") or ""
+            if not cam or not os.path.isfile(cam):
+                continue
+            tipo = a.get("tipo") or ""
+            tam = int(a.get("tam") or 0)
+            if visao and tipo in OLLAMA_IMG_TIPOS and tam <= 15 << 20:
+                try:
+                    imagens.append(base64.b64encode(Path(cam).read_bytes()).decode("ascii"))
+                except OSError:
+                    pass
+            elif tam <= 64 << 10 and (tipo.startswith("text/") or tipo in ("application/json", "application/xml")
+                                      or Path(cam).suffix.lower() in OLLAMA_TXT_EXTS):
+                try:
+                    conteudo = Path(cam).read_text(errors="replace")
+                    extras.append(f"\n\n[Attached file: {a.get('nome') or Path(cam).name}]\n```\n{conteudo}\n```")
+                except OSError:
+                    pass
+        if extras:
+            texto_atual += "".join(extras)
+        um = {"role": "user", "content": texto_atual}
+        if imagens:
+            um["images"] = imagens
+        msgs.append(um)
+        return msgs
+
+    def _rodar_ollama(self, conta):
+        c = self.chat
+        url = ollama_url(conta)
+        ms = modelos_ollama(conta)
+        modelo = c.get("modelo") or modelo_ollama_padrao(conta, ms)
+        if not modelo:
+            raise RuntimeError(f"No Ollama models found at {url}. Open Ollama setup to check the service, "
+                               "then download a model you choose with `ollama pull <model>`.")
+        info = next((x for x in ms if x["id"] == modelo), None) or {}
+        visao = bool(info.get("visao"))
+        self.iniciou = True
+        self.chat["sessao"] = self.chat.get("sessao") or f"ollama-{self.chat['id']}"
+        self.msg["modelo"] = modelo
+        self.emite({"t": "sistema", "modelo": modelo, "sessao": self.chat["sessao"], "perm": c.get("perm", "chat")})
+        payload = {
+            "model": modelo,
+            "messages": self._mensagens_ollama(visao=visao),
+            "stream": True,
+            "options": {"num_ctx": int(CFG["padrao"].get("ollama_ctx") or 8192)},
+        }
+        esf = esforco_ok("ollama", c.get("effort"))
+        if esf == "off":
+            payload["think"] = False
+        elif esf == "on":
+            payload["think"] = True
+        u = urllib.parse.urlparse(url)
+        conn_cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+        conn = conn_cls(u.hostname or "127.0.0.1", u.port or (443 if u.scheme == "https" else 11434), timeout=600)
+        self._http = conn
+        try:
+            conn.request("POST", (u.path.rstrip("/") or "") + "/api/chat",
+                         body=json.dumps(payload).encode("utf-8"),
+                         headers={"Content-Type": "application/json", "Accept": "application/x-ndjson"})
+            resp = conn.getresponse()
+            if resp.status >= 400:
+                corpo = resp.read(4000).decode(errors="replace")
+                try:
+                    err = json.loads(corpo).get("error") or corpo
+                except ValueError:
+                    err = corpo or f"HTTP {resp.status}"
+                self.msg["erro"] = f"Ollama error ({resp.status}): {err}"[:3000]
+                self.emite({"t": "erro", "s": self.msg["erro"]})
+                return
+            while not self.parado:
+                linha = resp.readline()
+                if not linha:
+                    break
+                linha = linha.strip()
+                if not linha:
+                    continue
+                try:
+                    d = json.loads(linha)
+                except ValueError:
+                    continue
+                if d.get("error"):
+                    self.msg["erro"] = str(d["error"])[:3000]
+                    self.emite({"t": "erro", "s": self.msg["erro"]})
+                    break
+                m = d.get("message") or {}
+                if m.get("thinking"):
+                    self.msg["pensamento"] += m["thinking"]
+                    self.emite({"t": "pensando", "s": m["thinking"]})
+                if m.get("content"):
+                    self.msg["texto"] += m["content"]
+                    self.emite({"t": "texto", "s": m["content"]})
+                if d.get("done"):
+                    pe = int(d.get("prompt_eval_count") or 0)
+                    cache_l = int(d.get("prompt_eval_cached_count") or 0)
+                    ev = int(d.get("eval_count") or 0)
+                    self.msg["uso"] = {"entrada": max(0, pe - cache_l), "saida": ev, "cache_l": cache_l,
+                                       "cache_e": 0, "pensamento": 0}
+                    if pe or ev:
+                        self.msg["contexto"]["usado"] = pe + ev
+                        self.emite({"t": "ctx", "usado": self.msg["contexto"]["usado"]})
+                    break
+        except (OSError, http.client.HTTPException) as e:
+            if not self.parado and not self.msg["erro"]:
+                self.msg["erro"] = f"Ollama unreachable at {url}: {e}"[:3000]
+                self.emite({"t": "erro", "s": self.msg["erro"]})
+        finally:
+            self._http = None
+            try:
+                conn.close()
+            except Exception:
+                pass
+
     def troca_automatica(self):
         """The reply stopped at the account's usage limit: move the chat to the Claude account with the most
         room left and continue there. Each account is tried once until you send a message yourself."""
@@ -1781,6 +1942,17 @@ class Execucao:
 
     def parar(self):
         self.parado = True
+        conn = self._http
+        if conn:
+            try:
+                if getattr(conn, "sock", None):
+                    conn.sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            try:
+                conn.close()
+            except Exception:
+                pass
         if self.proc and self.proc.poll() is None and self.escreve(
                 {"type": "control_request", "request_id": "stop-" + secrets.token_hex(4), "request": {"subtype": "interrupt"}}):
             # a clean interrupt keeps the CLI session consistent, like Esc in the terminal
@@ -2615,13 +2787,15 @@ def comandos(agente, conta):
     web += [{"nome": "loop", "args": "[5m|1h] <prompt>",
              "desc": "Keep working by itself: the prompt runs again every 5m, 1h... or at the AI's own pace. "
                      "/loop stop ends it", "fonte": "web" if agente != "claude" else "cli"},
-            {"nome": "model", "args": "<model>", "desc": "Model of this chat", "fonte": "web"},
-            {"nome": "mcp", "desc": "MCP servers of this AI: state, sign in (Notion...), add and remove", "fonte": "web"}]
+            {"nome": "model", "args": "<model>", "desc": "Model of this chat", "fonte": "web"}]
+    if agente != "ollama":
+        web.append({"nome": "mcp", "desc": "MCP servers of this AI: state, sign in (Notion...), add and remove", "fonte": "web"})
     if agente == "claude":
         web.append({"nome": "chrome", "args": "[on|off]", "desc": "Claude in Chrome: let Claude use your browser in this chat",
                     "fonte": "web"})
-    web.append({"nome": "effort", "args": "<level>", "desc": "Thinking effort of this chat"
-                + (" (the same model at another level)" if agente == "agy" else ""), "fonte": "web"})
+    web.append({"nome": "effort", "args": "<on|off>" if agente == "ollama" else "<level>",
+                "desc": ("Thinking mode of this chat (on or off)" if agente == "ollama" else "Thinking effort of this chat"
+                         + (" (the same model at another level)" if agente == "agy" else "")), "fonte": "web"})
     web += [{"nome": "usage", "desc": "Open the Usage page", "fonte": "ui"},
             {"nome": "new", "desc": "Start a new chat", "fonte": "ui"}]
     nomes = {c["nome"] for c in web}
@@ -2727,7 +2901,8 @@ def tratar_comando(cid, texto, substitui=None):
             elif esforco_ok(ag, e):
                 c["effort"] = e
             else:
-                raise ValueError("effort levels: " + ", ".join(ESFORCOS if ag == "claude" else ESFORCOS_CODEX))
+                niveis = ESFORCOS if ag == "claude" else ESFORCOS_OLLAMA if ag == "ollama" else ESFORCOS_CODEX
+                raise ValueError("effort levels: " + ", ".join(niveis))
             c["ajustado"] = True
             gravar_chat(c)
             return {"ok": True, "aviso": f"Effort set to {c['effort'] or 'default'}", "chat": True}
@@ -3048,18 +3223,20 @@ def vigia_loops():
 # message. A debate goes back and forth by itself, for a set number of replies or until you stop it, and
 # each AI only gets the other's reply (no instructions about debating). Keep only swaps the two: the guest
 # becomes the chat's own AI and gets, once, the part of the chat its session never saw.
-NOME_AG = {"claude": "Claude", "agy": "Antigravity", "codex": "Codex"}
+NOME_AG = {"claude": "Claude", "agy": "Antigravity", "codex": "Codex", "ollama": "Ollama"}
 CONV_MAX = 60_000     # characters of conversation passed along in one go (the newest part wins)
 CONV_MSG = 8_000      # characters of one message
 DEBATE_MAX = 10       # rounds (one reply from each AI)
 ESFORCOS = ("low", "medium", "high", "xhigh", "max")
 ESFORCOS_CODEX = ("minimal", "low", "medium", "high", "xhigh", "max", "ultra")
+ESFORCOS_OLLAMA = ("off", "on")
 AGY_NIVEIS = ESFORCOS_CODEX   # the levels an Antigravity model name may end with, "Gemini 4 Neon (XHigh)"
 
 
 def esforco_ok(agente, e):
     """e when that CLI takes it as an effort level, else "" (agy model ids carry their own)."""
-    return e if isinstance(e, str) and e in {"claude": ESFORCOS, "codex": ESFORCOS_CODEX}.get(agente, ()) else ""
+    return e if isinstance(e, str) and e in {"claude": ESFORCOS, "codex": ESFORCOS_CODEX,
+                                             "ollama": ESFORCOS_OLLAMA}.get(agente, ()) else ""
 
 
 def mesmo_convidado(a, b):
@@ -3164,13 +3341,14 @@ EQUIPE = ("[You and {h} are a team in this chat. Each message of the user goes t
 def texto_convidado(c, conv, pedido, db, duo=False):
     h, g = nomes_ias(c, conv)
     msgs = c["mensagens"][:-1] if pedido else c["mensagens"]
-    novo = not conv.get("sessao")
+    novo = not conv.get("sessao") or conv.get("agente") == "ollama"
     i = -1 if novo else _ultimo(msgs, lambda m: mesmo_convidado(m.get("convidado"), conv))
     conversa = transcricao(msgs[i + 1:], h)
     if novo:
+        ferr = "" if conv.get("agente") == "ollama" else " Your tools work on this PC as usual."
         t = (f"[Agents Web: the user is chatting with {h} in a web interface on their PC and called you, {g}, "
-             f"into the conversation as a second AI. {h} reads what you write. Your tools work on this PC as "
-             f"usual. The conversation so far:]\n\n<conversation>\n{conversa or '(nothing yet)'}\n</conversation>")
+             f"into the conversation as a second AI. {h} reads what you write.{ferr} "
+             f"The conversation so far:]\n\n<conversation>\n{conversa or '(nothing yet)'}\n</conversation>")
     else:
         t = (f"[Agents Web: new messages in the chat since your last reply:]\n\n<conversation>\n{conversa}\n"
              "</conversation>") if conversa else ""
@@ -3237,6 +3415,10 @@ PERM_PAR = {   # the chat's permission mode -> the same strictness on the other 
 def perm_convidado(c, agente):
     if agente == c["agente"]:
         return c.get("perm", "")
+    if agente == "ollama":
+        return "chat"
+    if c["agente"] == "ollama":
+        return perm_padrao(agente)
     # modes without a match on the other CLI (ask before each action, don't ask) become plan only
     return PERM_PAR[(c["agente"], agente)].get(c.get("perm", ""), "read-only" if agente == "codex" else "plan")
 
@@ -3311,6 +3493,8 @@ def esforco_resposta(chat, modelo):
                 return m.group(1)
         return ""
     conta = conta_por_id(chat.get("conta", ""))
+    if chat.get("agente") == "ollama":
+        return esforco_ok("ollama", chat.get("effort"))
     if chat.get("agente") == "codex":
         return esforco_ok("codex", chat.get("effort")) or (esforco_codex_config(conta) if conta else "") or \
             modelos_codex_padrao(modelo or (modelo_codex_config(conta) if conta else ""))
@@ -3530,6 +3714,8 @@ def status_conta(conta, forcar=False):
                  "expira": j.get("loginExpiresAt", "")}
         elif conta["agente"] == "codex":
             s = status_codex(conta)
+        elif conta["agente"] == "ollama":
+            s = status_ollama(conta)
         else:
             r = subprocess.run([AGY, "models"], env=env_conta(conta), capture_output=True, text=True, timeout=30,
                                cwd=str(HOME), stdin=subprocess.DEVNULL)
@@ -3560,6 +3746,105 @@ def abrir_login(conta):
             return
     extra = f"CLAUDE_CONFIG_DIR={shlex.quote(conta['dir'])} " if conta["agente"] == "claude" and conta.get("dir") else ""
     raise ValueError(f"no terminal emulator found, run this in a terminal: {extra}{shlex.join(alvo)}")
+
+
+# ---------------------------------------------------------------- Ollama (local LLM server)
+_MODELOS_OLLAMA = {}   # url -> {"t", "v"}
+
+
+def ollama_url(conta=None):
+    raw = (conta.get("dir") if conta and isinstance(conta.get("dir"), str) else "").strip() or \
+        os.environ.get("OLLAMA_HOST", OLLAMA_HOST).strip() or "http://127.0.0.1:11434"
+    if not raw.startswith(("http://", "https://")):
+        raw = "http://" + raw
+    return raw.rstrip("/")
+
+
+def ollama_json(url, path, timeout=5):
+    req = urllib.request.Request(url + path, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as f:
+        return json.loads(f.read().decode("utf-8", errors="replace") or "{}")
+
+
+def status_ollama(conta=None):
+    url = ollama_url(conta)
+    try:
+        ver = (ollama_json(url, "/api/version", timeout=3) or {}).get("version") or ""
+    except (OSError, ValueError, AttributeError):
+        return {"logado": False, "email": url, "plano": "", "url": url, "modelos": [],
+                "erro": f"Ollama is not reachable at {url}. Open the Ollama app or run `ollama serve`."}
+    status = {"logado": True, "email": url, "plano": f"v{ver}" if ver else "Local",
+              "versao": ver, "modelos": [], "url": url}
+    try:
+        status["modelos"] = modelos_ollama(conta, forcar=True, tolerar_falha=False)
+    except (OSError, ValueError, AttributeError):
+        status["erro"] = "Ollama is running, but its model catalog could not be read."
+    else:
+        total = len(status["modelos"])
+        if total:
+            status["plano"] += f" · {total} model" + ("s" if total != 1 else "")
+    return status
+
+
+def modelos_ollama(conta=None, forcar=False, tolerar_falha=True):
+    url = ollama_url(conta)
+    c = _MODELOS_OLLAMA.get(url)
+    if c and not forcar and time.time() - c["t"] < 30:
+        return c["v"]
+    try:
+        raw = (ollama_json(url, "/api/tags", timeout=4) or {}).get("models") or []
+    except (OSError, ValueError, AttributeError):
+        if not tolerar_falha:
+            raise
+        return c["v"] if c else []
+    lista = []
+    for x in raw:
+        mid = x.get("name") or x.get("model") or ""
+        if not mid:
+            continue
+        det = x.get("details") or {}
+        caps = set(x.get("capabilities") or [])
+        pensar = "thinking" in caps or any(k in mid.lower() for k in ("qwen3", "deepseek-r1", "qwq"))
+        visao = "vision" in caps
+        param = det.get("parameter_size") or ""
+        quant = det.get("quantization_level") or ""
+        extra = " · ".join(p for p in (param, quant) if p)
+        nome = f"{mid} ({extra})" if extra else mid
+        item = {"id": mid, "nome": nome, "tam": int(x.get("size") or 0), "thinking": pensar, "visao": visao,
+                "ctx": int(det.get("context_length") or 0)}
+        if pensar:
+            item["esforcos"] = list(ESFORCOS_OLLAMA)
+            item["padrao"] = "on"
+        lista.append(item)
+    _MODELOS_OLLAMA[url] = {"t": time.time(), "v": lista}
+    return lista
+
+
+def modelo_ollama_padrao(conta=None, ms=None):
+    ms = modelos_ollama(conta) if ms is None else ms
+    return ms[0]["id"] if ms else ""
+
+
+def limites_ollama(conta=None):
+    url = ollama_url(conta)
+    try:
+        ver = (ollama_json(url, "/api/version", timeout=3) or {}).get("version") or ""
+        ps = (ollama_json(url, "/api/ps", timeout=3) or {}).get("models") or []
+        ms = modelos_ollama(conta, forcar=True)
+        carregados = []
+        for m in ps:
+            tot = int(m.get("size") or 0)
+            vram = int(m.get("size_vram") or 0)
+            carregados.append({
+                "nome": m.get("name") or m.get("model") or "",
+                "tam": tot,
+                "vram": vram,
+                "gpu_pct": round(vram * 100 / tot) if tot else 0,
+                "ctx": int(m.get("context_length") or 0),
+            })
+        return {"local": True, "url": url, "versao": ver, "modelos": len(ms), "carregados": carregados}
+    except Exception as e:
+        return {"local": True, "url": url, "erro": f"Ollama unreachable at {url}: {e}"}
 
 
 # ---------------------------------------------------------------- Codex (OpenAI's CLI)
@@ -4040,6 +4325,8 @@ def _mcp_ler(conta):
             out.append({"nome": nome, "alvo": alvo, "estado": _mcp_estado(st), "texto": st,
                         "origem": "claude.ai" if de_claude_ai else "cli", "remover": not de_claude_ai,
                         "login": ("(HTTP)" in alvo or "(SSE)" in alvo) and not de_claude_ai})
+    elif ag == "ollama":
+        return []
     elif ag == "codex":
         r = subprocess.run([CODEX, "mcp", "list", "--json"], env=env_conta(conta), capture_output=True, text=True,
                            timeout=60, cwd=str(HOME), stdin=subprocess.DEVNULL)
@@ -4100,6 +4387,8 @@ def mcp_adicionar(conta, d):
     if url.startswith("http://") and urllib.parse.urlparse(url).hostname not in ("localhost", "127.0.0.1", "::1"):
         raise ValueError("the address must start with https:// (or http:// for a server on this PC)")
     ag = conta["agente"]
+    if ag == "ollama":
+        raise ValueError("MCP is not supported for Ollama")
     if ag == "claude":
         if url:
             cmd = [CLAUDE, "mcp", "add", "-s", "user", "-t", "http", nome, url] + [x for h in cab for x in ("-H", h)]
@@ -4132,6 +4421,8 @@ def mcp_acao(conta, nome, acao):
     if not isinstance(nome, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_. -]{0,119}", nome):
         raise ValueError("server not found")
     ag = conta["agente"]
+    if ag == "ollama":
+        raise ValueError("MCP is not supported for Ollama")
     exe = {"claude": CLAUDE, "codex": CODEX, "agy": AGY}[ag]
     if acao == "remover":
         _mcp_rodar([exe, "mcp", "remove", nome], conta)
@@ -4666,7 +4957,7 @@ def tokens_web(conta):
             itens.append((m.get("modelo") or c.get("modelo") or "default", dia, u.get("entrada") or 0,
                           (u.get("saida") or 0) + (u.get("pensamento") or 0), u.get("cache_l") or 0, u.get("cache_e") or 0))
     out = _agrega(itens)
-    out["fonte"] = ("Chats run from this interface" if conta["agente"] == "codex" else
+    out["fonte"] = ("Chats run from this interface" if conta["agente"] in ("codex", "ollama") else
                     "Chats run from this interface (agy keeps no readable token log)")
     return out
 
@@ -4682,6 +4973,8 @@ def uso_geral(forcar="", sem_codex=False):
                 elif c["agente"] == "codex":
                     if not sem_codex:
                         tarefas[c["id"]] = ex.submit(uso_codex, c, forcar in ("1", c["id"]))
+                elif c["agente"] == "ollama":
+                    tarefas[c["id"]] = ex.submit(_em_cache, "olm:" + c["id"], 15, forcar in ("1", c["id"]), lambda c=c: limites_ollama(c))
                 else:
                     tarefas[c["id"]] = ex.submit(_em_cache, "agy:" + c["id"], 120, forcar in ("1", c["id"]), lambda c=c: cota_agy(c))
             tok = {}
@@ -4725,7 +5018,7 @@ def sessoes_cli(conta):
                 continue
             out.append({"id": p.stem, "titulo": titulo or "(untitled)", "cwd": cwd, "quando": p.stat().st_mtime,
                         "tam": p.stat().st_size})
-    else:
+    elif conta["agente"] == "agy":
         hist = HOME / ".gemini/antigravity-cli/history.jsonl"
         convs = {}
         if hist.exists():
@@ -5039,11 +5332,13 @@ def apagar_sessao(conta, sid):
         base = dir_claude(conta)
         alvos = list((base / "projects").glob(f"*/{sid}.jsonl")) + list((base / "projects").glob(f"*/{sid}"))
         alvos += [base / "file-history" / sid, base / "session-env" / sid]
-    else:
+    elif conta["agente"] == "agy":
         if any(x["sid"] == sid and x["ativo"] for x in lista_agy(conta)):
             raise ValueError("this conversation is running in Antigravity right now")
         alvos = [AGY_DIR / "conversations" / (sid + s) for s in (".db", ".db-wal", ".db-shm")]
         alvos += [AGY_DIR / "brain" / sid, AGY_DIR / "annotations" / (sid + ".pbtxt")]
+    else:
+        return 0
     for a in alvos:
         if a.exists() or a.is_symlink():
             livres += _remove(a)
@@ -6264,6 +6559,12 @@ class H(http.server.BaseHTTPRequestHandler):
             return self.resp(200, salvar_upload(self.q.get("nome", ["arquivo"])[0], n, self.rfile))
         if partes == ["contas", "status"]:
             forcar = self.q.get("forcar", ["0"])[0] == "1"
+            cid = self.q.get("conta", [""])[0]
+            if cid:
+                c = conta_por_id(cid)
+                if not c:
+                    raise ValueError("account not found")
+                return self.resp(200, {cid: status_conta(c, forcar)})
             res = {}
             ths = []
             for c in CFG["contas"]:
@@ -6314,6 +6615,8 @@ class H(http.server.BaseHTTPRequestHandler):
             c = conta_por_id(d.get("id"))
             if not c:
                 raise ValueError("account not found")
+            if c["agente"] == "ollama":
+                raise ValueError("Ollama runs locally and needs no sign in")
             if c["agente"] == "codex" and d.get("dispositivo"):
                 # a link and a code shown in the page: works from the phone too
                 _status_contas.pop(c["id"], None)
@@ -6342,7 +6645,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 raise ValueError("account not found")
             with trava:
                 if d.get("remover"):
-                    if c["id"] in ("claude1", "google", "openai"):
+                    if c["id"] in ("claude1", "google", "openai", "ollama"):
                         raise ValueError("this is the CLI default account and cannot be removed")
                     CFG["contas"].remove(c)
                 elif d.get("nome"):
@@ -6403,6 +6706,12 @@ class H(http.server.BaseHTTPRequestHandler):
                 ms = modelos_codex(c, forcar)   # first: with no config.toml model, Default is the first listed
                 return self.resp(200, [{"id": "", "nome": "Default", "modelo": modelo_codex_config(c),
                                         "esforco": esforco_codex_config(c)}] + ms)
+            if ag == "ollama":
+                ms = modelos_ollama(c, forcar)
+                pad = modelo_ollama_padrao(c, ms)
+                info = next((x for x in ms if x["id"] == pad), None) or {}
+                return self.resp(200, [{"id": "", "nome": "Default", "modelo": pad,
+                                        "esforco": "on" if info.get("thinking") else ""}] + ms)
             return self.resp(200, modelos_claude(c, forcar))
         if partes == ["celular", "pin"] and metodo == "POST":
             if not self.local:

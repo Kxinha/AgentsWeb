@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.9.0 (2026-12-02)
+
+New
+
+- **Optional local AI with Ollama.** Chat with models you make available on your Ollama service or bring
+  Ollama into another chat. Agents Web packages include the integration. Install Ollama and download your
+  chosen model separately. The setup dialog checks service and model availability. You can use a smaller
+  model on a CPU when there is enough RAM.
+
+Included from 2.8.1
+
+- **Live Codex usage.** The **5 hours** meter animates during checks and when its percentage changes.
+  It uses quota data during replies without sending extra prompts and keeps the last confirmed value
+  visible if a check fails.
+
 ## 2.8.1 (2026-12-02)
 
 Fixed

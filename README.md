@@ -14,7 +14,8 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 
 ## Features
 
-- **Three agents, one page.** Switch between Claude Code, Antigravity and Codex per chat, each with its own theme. Codex has an animated teal background and signs in with a one-time code from any device.
+- **Multiple agents, one page.** Switch between Claude Code, Antigravity, Codex and optional Ollama chats, each with its own theme. Codex has an animated teal background and signs in with a one-time code from any device.
+- **Optional local models through Ollama.** Install Ollama separately and make a model of your choice available to Agents Web. The Agents Web packages contain the integration, with model downloads handled by the user. See [Set up Ollama](#set-up-ollama-optional).
 - **Slash commands.** Type `/` in the message box for the commands of that AI, as in the terminal: `/clear`, `/compact`, `/loop`, `/model`, `/effort`, the Claude Code commands and skills of your CLI, and the `agy` commands. Arrows pick, Enter runs, Tab completes.
 - **Terminal habits.** Up and Down bring back what you sent, Shift+Tab switches the permission mode, Esc twice stops the reply, `@` picks a file of the chat's folder and `!command` runs a shell command there, with the output shown in the chat and passed to the AI with your next message.
 - **Loops that keep working.** `/loop 30m <task>` runs a task every 30 minutes, `/loop <task>` lets the AI pick its own pace and stop when done. For every AI, it survives the end of the CLI process and a restart of the service, with a bar that shows the next run, **Run now** and **Stop loop**.
@@ -44,7 +45,7 @@ you already use, so your existing subscriptions, settings and terminal sessions 
   Every release is installed, updated and removed in CI on Debian 12 and 13, Ubuntu 22.04 and 24.04, Fedora,
   AlmaLinux 9, openSUSE Leap 16.0 and Tumbleweed and Arch Linux. Ubuntu 20.04 is too old (systemd 245).
 - **Windows 10 or 11** (64 bit). Tested in CI on the Windows Server 2022 and 2025 runners of GitHub.
-- At least one of the CLIs installed and signed in:
+- To use a hosted agent, install and sign in to its CLI. For local models, follow the [Ollama setup](#set-up-ollama-optional).
   - Claude Code: `curl -fsSL https://claude.ai/install.sh | bash` (Windows PowerShell: `irm https://claude.ai/install.ps1 | iex`), then run `claude` once to sign in.
   - Antigravity CLI: `curl -fsSL https://antigravity.google/cli/install.sh | bash`, then run `agy` once to sign in.
   - Codex CLI: `curl -fsSL https://chatgpt.com/codex/install.sh | sh` or `npm install -g @openai/codex` (Windows PowerShell:
@@ -52,6 +53,20 @@ you already use, so your existing subscriptions, settings and terminal sessions 
     **Sign in with ChatGPT**.
 - On Linux the installer adds what is missing from: Python 3, curl, polkit, OpenSSL, qrencode, iproute2,
   util-linux and procps. The packages ask for the same ones. The AppImage brings its own Python.
+
+## Set up Ollama (optional)
+
+1. [Install Ollama](https://ollama.com/download) on the computer running Agents Web.
+2. Open the Ollama app or start the service with `ollama serve`.
+3. Pick a model from the [Ollama library](https://ollama.com/search) and download it with `ollama pull <model>`,
+   replacing `<model>` with its name.
+4. In Agents Web, open **New chat → Ollama** and select **Check again** if the setup dialog appears. Start the
+   chat and use the model picker to choose from the models available on your Ollama service.
+
+Ollama can run on a CPU with enough system RAM. Choose a smaller model for CPU-only use and expect slower
+replies. See [Ollama's CPU and GPU documentation](https://docs.ollama.com/faq#how-can-i-tell-if-my-model-was-loaded-onto-the-gpu).
+Agents Web connects to `http://127.0.0.1:11434` by default. Set `OLLAMA_HOST` in the Agents Web server's
+environment if you already run Ollama at a different reachable address.
 
 ## Install
 
