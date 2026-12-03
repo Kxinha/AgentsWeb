@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.4 (2026-12-03)
+
+Added
+
+- **Register one MCP server with multiple agents.** Select Claude Code, Antigravity and Codex accounts
+  in Connectors to add the same server in one submission. Each account shows its own result and sign-in flow.
+
 ## 2.9.3 (2026-12-03)
 
 Fixed
