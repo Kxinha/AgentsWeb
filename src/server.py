@@ -8,10 +8,25 @@ import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html,
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.9.2"
+VERSAO = "2.9.3"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
+if not WIN:
+    # glibc gives each thread a malloc arena of its own and, after the first big free, raises the size it maps
+    # straight from the system, so the big buffers of each request (a chat's JSON, a gzip body) land in arenas
+    # that never shrink: a few hours of use held 600 MB. Pinning the threshold at glibc's starting value (which
+    # also stops the trim threshold from moving) sends big buffers to mmap, handed back as soon as they are
+    # freed, and two arenas are plenty for a handful of request threads. glibc only; other C libraries keep
+    # their own behavior.
+    try:
+        import ctypes
+        _libc = ctypes.CDLL(None)
+        if hasattr(_libc, "gnu_get_libc_version") and hasattr(_libc, "mallopt"):
+            _libc.mallopt(-8, 2)            # M_ARENA_MAX
+            _libc.mallopt(-3, 128 * 1024)   # M_MMAP_THRESHOLD
+    except (ImportError, OSError, AttributeError):
+        pass
 if WIN:
     # The server runs windowless (pythonw): without this flag every CLI it starts would open a console window
     # of its own. Sign in asks for CREATE_NEW_CONSOLE, which Windows lets win over it.
@@ -4940,22 +4955,54 @@ def tokens_claude(conta):
     return out
 
 
-def tokens_web(conta):
+_tok_web = {}   # chat file name -> ((inode, mtime_ns, size), (agent, account, [(model, day or None, tokens...)]))
+
+
+def _uso_do_chat(p):
+    """The token counts of one chat file. The Usage tab asks every couple of minutes, once per account, and a
+    long chat takes a while to parse, so a file is read again only when it changed (saves replace the file, so
+    a new inode too). Claude chats are counted from the CLI's own logs and keep no rows here; a file that does
+    not read stays skipped until it changes."""
+    st = p.stat()
+    chave = (st.st_ino, st.st_mtime_ns, st.st_size)
+    r = _tok_web.get(p.name)
+    if r and r[0] == chave:
+        return r[1]
+    texto = p.read_text()   # a failed read is tried again next time
+    try:
+        c = json.loads(texto)
+        if not isinstance(c, dict):
+            raise ValueError("not a chat")
+    except ValueError:
+        _tok_web[p.name] = (chave, (None, None, []))
+        return _tok_web[p.name][1]
     itens = []
+    for m in [] if c.get("agente") == "claude" else c.get("mensagens", []):
+        u = m.get("uso") or {}
+        if m.get("papel") != "assistente" or not (u.get("entrada") or u.get("saida")):
+            continue
+        quando = m.get("ts") or c.get("criado")
+        dia = datetime.fromtimestamp(quando).date().isoformat() if quando else None   # None: counted as today
+        itens.append((m.get("modelo") or c.get("modelo") or "default", dia, u.get("entrada") or 0,
+                      (u.get("saida") or 0) + (u.get("pensamento") or 0), u.get("cache_l") or 0, u.get("cache_e") or 0))
+    v = (c.get("agente"), c.get("conta"), itens)
+    _tok_web[p.name] = (chave, v)
+    return v
+
+
+def tokens_web(conta):
+    itens, vistos, hoje = [], set(), date.today().isoformat()
     for p in CHATS.glob("*.json"):
+        vistos.add(p.name)
         try:
-            c = json.loads(p.read_text())
+            agente, dono, ls = _uso_do_chat(p)
         except Exception:
             continue
-        if c.get("agente") != conta["agente"] or c.get("conta") != conta["id"]:
+        if agente != conta["agente"] or dono != conta["id"]:
             continue
-        for m in c.get("mensagens", []):
-            u = m.get("uso") or {}
-            if m.get("papel") != "assistente" or not (u.get("entrada") or u.get("saida")):
-                continue
-            dia = datetime.fromtimestamp(m.get("ts") or c.get("criado") or time.time()).date().isoformat()
-            itens.append((m.get("modelo") or c.get("modelo") or "default", dia, u.get("entrada") or 0,
-                          (u.get("saida") or 0) + (u.get("pensamento") or 0), u.get("cache_l") or 0, u.get("cache_e") or 0))
+        itens += [(mod, dia or hoje, *resto) for mod, dia, *resto in ls]
+    for k in [k for k in _tok_web if k not in vistos]:
+        _tok_web.pop(k, None)
     out = _agrega(itens)
     out["fonte"] = ("Chats run from this interface" if conta["agente"] in ("codex", "ollama") else
                     "Chats run from this interface (agy keeps no readable token log)")
@@ -4976,7 +5023,9 @@ def uso_geral(forcar="", sem_codex=False):
                 elif c["agente"] == "ollama":
                     tarefas[c["id"]] = ex.submit(_em_cache, "olm:" + c["id"], 15, forcar in ("1", c["id"]), lambda c=c: limites_ollama(c))
                 else:
-                    tarefas[c["id"]] = ex.submit(_em_cache, "agy:" + c["id"], 120, forcar in ("1", c["id"]), lambda c=c: cota_agy(c))
+                    # each check starts agy twice (/usage, /credits): an idle page checks every 5 minutes, and the end of
+                    # an Antigravity reply asks for this account at once
+                    tarefas[c["id"]] = ex.submit(_em_cache, "agy:" + c["id"], 300, forcar in ("1", c["id"]), lambda c=c: cota_agy(c))
             tok = {}
             for c in CFG["contas"]:
                 if c["agente"] == "claude":

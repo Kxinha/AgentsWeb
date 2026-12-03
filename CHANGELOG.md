@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.9.3 (2026-12-03)
+
+Fixed
+
+- **Much lower memory use on Linux.** After a few hours the server could hold about 600 MB. The C library
+  kept the big buffers of each request (a long chat's JSON, a compressed reply) in per thread memory pools
+  that never shrank. Big buffers now go back to the system as soon as they are freed. With 162 real chats,
+  the same workload ended at 113 MB instead of 359 MB, with the same speed.
+- **Lighter usage refresh.** The token totals of Antigravity, Codex and Ollama no longer read every chat file
+  again, once per account, every two minutes. A chat is read again only when it changes, so the totals take
+  about 2 ms per account instead of about 110 ms.
+- **Fewer Antigravity quota checks.** Each check starts `agy` twice. An idle page now checks at most every
+  5 minutes instead of every 2. The end of an Antigravity reply and the **Refresh** button in **Usage** still
+  check right away.
+
 ## 2.9.2 (2026-12-02)
 
 New

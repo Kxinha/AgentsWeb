@@ -2800,6 +2800,45 @@ class TestOllama(unittest.TestCase):
         self.assertTrue(lim["local"])
         self.assertEqual(lim["carregados"][0]["gpu_pct"], 100)
 
+    def test_uso_de_tokens_relido_so_quando_o_chat_muda(self):
+        def hoje():
+            uso = self.s.api("/api/uso?forcar=ollama")
+            linhas = uso["tokens"]["ollama"]["janelas"]["today"]
+            return next(({"n": x["n"], "entrada": x["entrada"]} for x in linhas if x["modelo"] == "qwen3:8b"),
+                        {"n": 0, "entrada": 0})
+
+        antes = hoje()
+        c = self.s.api("/api/chats", {"agente": "ollama"})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "conta os tokens"})
+        self.s.eventos(c["id"])
+        depois = hoje()
+        self.assertEqual(depois["n"], antes["n"] + 1)
+        self.assertEqual(depois["entrada"], antes["entrada"] + 15)
+        self.assertEqual(hoje(), depois)
+        arq = self.s.home / ".local/share/agents-web/chats" / (c["id"] + ".json")
+        if os.geteuid() != 0:
+            # an unchanged file is not read again: with reading denied (same inode, time and size) it still counts
+            arq.chmod(0)
+            try:
+                self.assertEqual(hoje(), depois)
+            finally:
+                arq.chmod(0o600)
+        # a chat file changed on disk (another device, an edit) is read again
+        chat = json.loads(arq.read_text())
+        chat["mensagens"][-1]["uso"]["entrada"] += 1000
+        arq.write_text(json.dumps(chat))
+        self.assertEqual(hoje()["entrada"], depois["entrada"] + 1000)
+        # a chat with no timestamps counts as today, a broken one is skipped, a deleted one drops out
+        sem_data = {**chat, "id": "f0f0f0f0f0f0", "mensagens": [{**chat["mensagens"][-1], "ts": 0}]}
+        sem_data.pop("criado", None)
+        (arq.parent / "f0f0f0f0f0f0.json").write_text(json.dumps(sem_data))
+        (arq.parent / "0e0e0e0e0e0e.json").write_text("{not json")
+        self.assertEqual(hoje()["n"], depois["n"] + 1)
+        (arq.parent / "f0f0f0f0f0f0.json").unlink()
+        (arq.parent / "0e0e0e0e0e0e.json").unlink()
+        self.s.api("/api/chats/apagar", {"ids": [c["id"]]})
+        self.assertEqual(hoje(), antes)
+
     def test_ollama_status_distingue_servico_sem_modelos_e_falha_de_catalogo(self):
         url = "/api/contas/status?conta=ollama&forcar=1"
         try:
