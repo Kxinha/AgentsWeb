@@ -3186,22 +3186,27 @@ async function conectores(aba){
  abreDlg("Connectors","largo","mcp");const B=$("#dlgB"),cs=(EST.contas||[]).filter(x=>x.agente!=="ollama");
  if(!cs.length){B.append(el("p",{class:"nota"},"Add an account first (Accounts)."));return}
  if(!aba)aba=CHAT&&cs.some(x=>x.id===CHAT.conta)?CHAT.conta:cs[0].id;
- const tabs=el("div",{class:"seg ajuste con-abas"}),corpo=el("div",{});
- const ir=id=>{for(const b of tabs.children)b.classList.toggle("on",b.dataset.id===id);corpo.textContent="";
-  if(id==="chrome")painelChrome(corpo);else{const c=cs.find(x=>x.id===id);if(c)painelMcp(corpo,c,false)}};
+ const tabs=el("div",{class:"seg ajuste con-abas"}),painel=el("div",{});
+ const ir=id=>{
+  for(const b of tabs.children)b.classList.toggle("on",b.dataset.id===id);
+  const corpo=el("div",{});
+  painel.replaceChildren(corpo);
+  if(id==="chrome")painelChrome(corpo);
+  else{const c=cs.find(x=>x.id===id);if(c)painelMcp(corpo,c,false,cs)}
+ };
  const tb=(id,n,av)=>{const b=el("button",{"data-id":id});if(av)b.append(av);else b.innerHTML=ic("globe",14);b.append(n);b.onclick=()=>ir(id);tabs.append(b)};
  if(cs.some(x=>x.agente==="claude"))tb("chrome","Chrome");
  for(const c of cs)tb(c.id,c.nome,avatar(c.agente));
- B.append(el("div",{class:"con-topo"},tabs),corpo);
+ B.append(el("div",{class:"con-topo"},tabs),painel);
  ir(aba==="chrome"&&!cs.some(x=>x.agente==="claude")?cs[0].id:aba);
 }
 function pillEst(cls,t){return el("span",{class:"estado "+cls},t)}
-async function painelMcp(box,c,forcar){
+async function painelMcp(box,c,forcar,contas){
  box.textContent="";box.append(el("div",{class:"carregando",html:`${spark(20,"vivo").outerHTML}<span class="shimmer" style="font-size:13px">Asking ${esc(CLI_DE[c.agente])} for its MCP servers…</span>`}));
  let r;try{r=await api(`/api/mcp?conta=${encodeURIComponent(c.id)}${forcar?"&forcar=1":""}`)}
  catch(e){box.textContent="";box.append(el("div",{class:"aviso",html:ic("alert",14)+"<span>"+esc(cap(e.message))+"</span>"}));return}
  if(!box.isConnected)return;
- box.textContent="";const sv=r.servidores||[],volta=()=>painelMcp(box,c,true);
+ box.textContent="";const sv=r.servidores||[],volta=()=>painelMcp(box,c,true,contas);
  if(!sv.length)box.append(el("p",{class:"nota",style:"margin:4px 0 12px"},`No MCP servers on ${c.nome} yet. Add one below.`));
  for(const s of sv){
   const[cl,tx]=MCPEST[s.estado]||["",s.texto||""];
@@ -3234,17 +3239,74 @@ async function painelMcp(box,c,forcar){
  const cmd=el("input",{type:"text",placeholder:"Command and arguments (uvx some-mcp-server --flag)",style:"flex:2 1 240px;min-width:0",hidden:""});
  const env=el("textarea",{rows:2,placeholder:"Environment, one per line (API_KEY=…)",class:"campo con-ta",hidden:""});
  let porUrl=true;
- for(const[v,t]of[[true,"Address"],[false,"Command"]]){const b=el("button",{class:v?"on":null},t);b.onclick=()=>{porUrl=v;for(const x of modo.children)x.classList.toggle("on",x===b);url.hidden=cab.hidden=!v;cmd.hidden=env.hidden=v;if(c.agente==="codex")cab.hidden=true};modo.append(b)}
- if(c.agente==="codex")cab.hidden=true;
- const caixa=el("div",{class:"con-login",hidden:""});
+ for(const [porEndereco,titulo] of [[true,"Address"],[false,"Command"]]){
+  const botao=el("button",{class:porEndereco?"on":null},titulo);
+  botao.onclick=()=>{
+   porUrl=porEndereco;
+   for(const x of modo.children)x.classList.toggle("on",x===botao);
+   url.hidden=!porUrl;
+   cmd.hidden=env.hidden=porUrl;
+   atualizar();
+  };
+  modo.append(botao);
+ }
+ const destinos=el("fieldset",{style:"width:100%;min-width:0;border:0;padding:0;margin:0"},
+  el("legend",{class:"nota"},"Add to"));
+ const opcoes=contas.map(conta=>{
+  const escolha=el("input",{type:"checkbox",checked:conta.id===c.id?"":null});
+  destinos.append(el("label",{style:"display:inline-flex;align-items:center;gap:4px;margin-right:12px"},
+   escolha,conta.nome===CLI_DE[conta.agente]?conta.nome:`${conta.nome} (${CLI_DE[conta.agente]})`));
+  return {conta,escolha};
+ });
+ const resultados=el("div",{class:"con-login",role:"status",hidden:""});
  const add=el("button",{class:"btn"});add.innerHTML=ic("plus",14)+"Add";
+ const atualizar=()=>{
+  const selecionadas=opcoes.filter(x=>x.escolha.checked);
+  add.disabled=!selecionadas.length;
+  cab.hidden=!porUrl||!selecionadas.some(x=>x.conta.agente!=="codex");
+ };
+ for(const {escolha} of opcoes)escolha.onchange=atualizar;
+ atualizar();
  add.onclick=async()=>{
-  const d={conta:c.id,acao:"adicionar",nome:nome.value.trim()};
-  if(porUrl){d.url=url.value.trim();d.cabecalhos=cab.value.split("\n").map(x=>x.trim()).filter(Boolean)}
+  const selecionadas=opcoes.filter(x=>x.escolha.checked);
+  const d={acao:"adicionar",nome:nome.value.trim()};
+  if(porUrl){d.url=url.value.trim();d.cabecalhos=cab.hidden?[]:cab.value.split("\n").map(x=>x.trim()).filter(Boolean)}
   else{const a=partirArgs(cmd.value);d.comando=a.shift()||"";d.args=a;d.env=Object.fromEntries(env.value.split("\n").map(x=>x.trim()).filter(x=>x.includes("=")).map(x=>[x.slice(0,x.indexOf("=")).trim(),x.slice(x.indexOf("=")+1)]))}
+  if(d.cabecalhos?.length&&selecionadas.some(x=>x.conta.agente==="codex")){
+   toast("Codex cannot add custom HTTP headers here. Clear the headers or deselect Codex.");
+   return;
+  }
+  resultados.hidden=false;
+  // Keep earlier login boxes available while the user retries a different account.
+  const controles=[nome,url,cmd,cab,env,...modo.children,...opcoes.map(x=>x.escolha)];
+  for(const controle of controles)controle.disabled=true;
   add.disabled=true;
-  try{const x=await api("/api/mcp",d);if(x.janela){janelaPC(caixa);return}if(x.id){caixaLogin(c,x,caixa,volta);return}toast("Added "+d.nome);volta()}catch(e){toast(cap(e.message))}finally{add.disabled=false}};
- box.append(el("div",{class:"cart"},modo,nome,url,cmd,cab,env,el("div",{style:"display:flex;justify-content:flex-end;width:100%"},add),caixa));
+  try{
+   for(const {conta,escolha} of selecionadas){
+    if(!box.isConnected||!dlg.open)break;
+    const estado=el("p",{class:"nota"},`${conta.nome} · ${d.nome} · Adding…`);
+    const caixa=el("div",{class:"con-login",hidden:""});
+    resultados.append(estado,caixa);
+    try{
+     const x=await api("/api/mcp",{...d,conta:conta.id});
+     if(!box.isConnected||!dlg.open){
+      if(x.id)api(`/api/mcp/login/${x.id}`,{cancelar:true}).catch(()=>{});
+      break;
+     }
+     if(x.estado==="erro")throw new Error(x.erro||"Sign in failed");
+     estado.textContent=`${conta.nome} · ${d.nome} · ${x.janela||x.id&&x.estado!=="ok"?"Sign in required":"Added"}`;
+     escolha.checked=false;
+     if(x.janela)janelaPC(caixa);
+     else if(x.id)caixaLogin(conta,x,caixa,()=>{estado.textContent=`${conta.nome} · ${d.nome} · Added`});
+    }catch(e){estado.textContent=`${conta.nome} · ${d.nome} · ${cap(e.message)}`}
+   }
+  }finally{
+   for(const controle of controles)controle.disabled=false;
+   atualizar();
+  }
+ };
+ box.append(el("div",{class:"cart"},modo,nome,url,cmd,cab,env,destinos,
+  el("div",{style:"display:flex;justify-content:flex-end;width:100%"},add),resultados));
  const nota=el("p",{class:"nota"},`These are the servers ${CLI_DE[c.agente]} loads for ${c.nome} in the terminal too`+(c.agente==="claude"?" (your user scope and your claude.ai connectors)":"")+". Chats pick up a change on their next message. ");
  nota.append(el("a",{href:"#",onclick:e=>{e.preventDefault();volta()}},"Check again"));box.append(nota);
 }

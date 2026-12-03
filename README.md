@@ -320,8 +320,11 @@ servers that use OAuth, like the official Notion server: the page shows the sign
 the CLI saves the login. On the PC that ends by itself. On a phone the browser ends on a `localhost` address it
 cannot open: paste that address in the box and Agents Web hands it to the CLI. **Popular** adds Notion with one
 click (Claude and Codex), and **Add a server** takes an address with optional headers, or a command with its
-environment. Antigravity servers can be turned off and on, and claude.ai connectors link to claude.ai, where they
-are managed. Chats pick up a change on their next message.
+environment. Select the accounts under **Add to** to register the same server with Claude Code, Antigravity and
+Codex in one submission. The form shows a result for each account, and any sign-in uses that agent's own flow.
+For an address with custom headers, select Claude Code and Antigravity. Antigravity servers can be turned off
+and on, and claude.ai connectors link to claude.ai, where they are managed. Chats pick up a change on their next
+message.
 
 **Claude in Chrome** lets Claude open pages, click, type and read in your own browser, with your sign ins. Turn
 it on per chat with the **Chrome** chip or `/chrome on`, or for every new Claude chat in the Chrome tab of
