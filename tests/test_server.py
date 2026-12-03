@@ -2808,7 +2808,8 @@ class TestOllama(unittest.TestCase):
                         {"n": 0, "entrada": 0})
 
         antes = hoje()
-        c = self.s.api("/api/chats", {"agente": "ollama"})
+        # a title of its own: an automatic one would save the chat again at some point during the test
+        c = self.s.api("/api/chats", {"agente": "ollama", "titulo": "Token cache"})
         self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "conta os tokens"})
         self.s.eventos(c["id"])
         depois = hoje()
