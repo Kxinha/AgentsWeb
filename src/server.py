@@ -8,7 +8,7 @@ import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html,
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.9.4"
+VERSAO = "2.10.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -1955,6 +1955,21 @@ class Execucao:
             print(f"automatic account switch failed: {e!r}", flush=True)
             return False
 
+    def troca_loop(self):
+        """This loop run stopped at the usage limit and the loop may go on with another AI: the next one of
+        the list takes the chat over (like Keep only, with the whole conversation) and the loop runs again
+        right away on it."""
+        try:
+            r = loop_outra_ia(self.chat_id, self)
+        except Exception as e:
+            print(f"chat {self.chat_id}: loop switch to another AI failed: {e!r}", flush=True)
+            return False
+        if r:
+            self.msg["troca_loop"] = r
+            self.emite({"t": "troca_loop", **r})
+            print(f"chat {self.chat_id}: loop hit the limit, going on with {r['para']}", flush=True)
+        return bool(r)
+
     def parar(self):
         self.parado = True
         conn = self._http
@@ -1996,8 +2011,8 @@ class Execucao:
                     PEDIDOS.pop(k, None)
         self.msg["duracao"] = round(time.time() - self.inicio, 1)
         self.msg["texto"] = self.msg["texto"].strip()
-        if not self.conv and self.chat["agente"] != "claude":
-            # a web /loop on agy or Codex: the reply ends with <<loop next=N>> or <<loop stop>>
+        if not self.conv and (self.chat["agente"] != "claude" or (self.chat.get("loop") or {}).get("fonte") == "web"):
+            # a web /loop on agy or Codex (or a loop another AI handed to Claude): the reply ends with <<loop next=N>> or <<loop stop>>
             m = LOOP_MARCA.search(self.msg["texto"])
             if m:
                 self.msg["texto"] = (self.msg["texto"][:m.start()] + self.msg["texto"][m.end():]).strip()
@@ -2082,6 +2097,12 @@ class Execucao:
                     or seguir_debate(self.chat_id, self)
             except Exception as e:
                 print(f"chat {self.chat_id}: next turn failed: {e!r}", flush=True)
+        elif existe and not self.parado and not self.conv and self.msg.get("loop_rodada") and limite_no_erro(self):
+            # a loop run at the usage limit: another account of the same AI first (Claude, when that is on),
+            # then the next AI of the loop's list
+            if not (self.chat["agente"] == "claude" and CFG["padrao"].get("troca_auto") and LIMITE_RE.search(self.msg["erro"])
+                    and self.troca_automatica()):
+                self.troca_loop()
         elif (existe and not self.parado and not self.conv and self.chat["agente"] == "claude" and CFG["padrao"].get("troca_auto")
               and LIMITE_RE.search(self.msg["erro"])):
             self.troca_automatica()
@@ -3083,7 +3104,8 @@ def loop_aplica(atual, ex):
     if ped:
         novo = dict(lp or {})
         if not lp or lp.get("modo") != ped["modo"] or (ped.get("prompt") and ped.get("prompt") != lp.get("prompt")):
-            novo = {"inicio": agora, "expira": agora + LOOP_DIAS * 86400, "voltas": (lp or {}).get("voltas", 1)}
+            novo = {"inicio": agora, "expira": agora + LOOP_DIAS * 86400, "voltas": (lp or {}).get("voltas", 1),
+                    **{k: lp[k] for k in ("reserva", "tentadas_ia") if lp and k in lp}}
         novo.update({k: v for k, v in ped.items() if k != "atraso"})
         novo.setdefault("prompt", (lp or {}).get("prompt", ""))
         novo["erros"] = 0
@@ -3124,6 +3146,138 @@ def loop_aplica(atual, ex):
         LOOPS.pop(cid, None)
         atual["ultimo_loop"] = {"voltas": lp.get("voltas", 0), "fim": agora, "prompt": lp.get("prompt", "")[:300],
                                 "motivo": "you stopped a run" if ex.parado else "the AI did not schedule another run"}
+
+
+# Keep the loop going with another AI: when a loop run stops at the usage limit, the next AI of a list you
+# pick (account, model, effort; Settings, Loops) takes the chat over with the whole conversation and the
+# loop goes on there. Per loop it can be turned off or on from the loop bar.
+LIMITE_LOOP_RE = re.compile(LIMITE_RE.pattern + r"|quota|resource.?exhausted|rate.?limit|too many requests|\b429\b"
+                            r"|(no|insufficient|out of) credits", re.I)
+RESERVA_HORAS = 5   # an AI that hit its limit is skipped for this long (Claude's and Codex's windows are 5 h)
+
+
+def limite_no_erro(ex):
+    if LIMITE_LOOP_RE.search(ex.msg.get("erro") or ""):
+        return True
+    return ex.chat["agente"] == "claude" and _bloqueada(ex.chat.get("conta", ""))
+
+
+def lista_reserva():
+    """The AIs a loop goes on with, in order: [{agente, conta ("" = any of that AI), modelo, effort}]."""
+    lr = CFG["padrao"].get("loop_reserva") or {}
+    if isinstance(lr.get("lista"), list):
+        return lr["lista"]
+    return [{"agente": a, "conta": "", "modelo": "", "effort": "low"} for a in ("agy", "codex", "claude")]
+
+
+def reserva_ligada(c):
+    lp = c.get("loop") or {}
+    if isinstance(lp.get("reserva"), bool):
+        return lp["reserva"]
+    return bool((CFG["padrao"].get("loop_reserva") or {}).get("ativo"))
+
+
+def tarefa_loop(c, lp):
+    """What the loop asks for, as words another AI can work on: Claude's own loops keep "/loop 5m ..." or the
+    CLI's autonomous sentinel as their prompt."""
+    p = (lp.get("prompt") or "").strip()
+    if not p or p.startswith("<<"):
+        p = next((m.get("texto", "").strip() for m in reversed(c["mensagens"]) if m.get("papel") == "usuario"
+                  and m.get("texto", "").lstrip().startswith("/loop")), "")
+    m = re.match(r"/loop\b\s*(?:\d+\s*[smhd]\b\s*)?(.*)", p, re.S | re.I)
+    if m:
+        p = m.group(1).strip()
+    return p or "Go on with the task this loop was working on, from where the conversation stopped."
+
+
+def _alvo_reserva(c, tentadas):
+    """The first AI of the list that is not the chat's, did not hit its limit lately and has an account."""
+    for x in lista_reserva():
+        ag = x.get("agente")
+        if ag not in NOME_AG:
+            continue
+        contas = [conta_por_id(x["conta"])] if x.get("conta") else [a for a in CFG["contas"] if a["agente"] == ag]
+        for conta in contas:
+            if not conta or conta["agente"] != ag:
+                continue
+            k = f"{ag}:{conta['id']}"
+            if (ag == c["agente"] and conta["id"] == c.get("conta")) or k in tentadas:
+                continue
+            if ag == "claude" and _bloqueada(conta["id"]):
+                continue
+            modelo, effort = str(x.get("modelo") or ""), str(x.get("effort") or "")
+            if ag == "agy":
+                if effort and not modelo.lower().endswith("-" + effort.lower()):
+                    try:
+                        modelo = agy_com_nivel(conta, modelo, effort)
+                    except ValueError:
+                        pass
+                effort = ""
+            return {"agente": ag, "conta": conta["id"], "modelo": modelo, "effort": esforco_ok(ag, effort)}
+    return None
+
+
+def loop_outra_ia(cid, atual=None):
+    """Hand the chat and its loop to the next AI of the list. Returns what changed, or None."""
+    agora = time.time()
+    with trava:
+        c = ler_chat(cid)
+        lp = c.get("loop")
+        if not lp or not reserva_ligada(c):
+            return None
+        tentadas = {k: t for k, t in (lp.get("tentadas_ia") or {}).items() if agora - t < RESERVA_HORAS * 3600}
+        de = {"agente": c["agente"], "conta": c.get("conta", ""), "modelo": c.get("modelo", ""),
+              "effort": esforco_resposta(c, c.get("modelo", ""))}
+        tentadas[f"{de['agente']}:{de['conta']}"] = agora
+        lp["tentadas_ia"] = tentadas
+        gravar_chat(c)
+    while True:
+        alvo = _alvo_reserva(c, tentadas)
+        if not alvo:
+            return None
+        try:
+            assumir(cid, dict(alvo), atual=atual)
+            break
+        except ValueError as e:
+            print(f"chat {cid}: loop could not go on with {alvo['agente']}: {e}", flush=True)
+            tentadas[f"{alvo['agente']}:{alvo['conta']}"] = agora
+    nome = nome_reserva(alvo)
+    with trava:
+        c = ler_chat(cid)
+        lp = c.get("loop")
+        if not lp:
+            return None
+        if alvo["agente"] != "claude" or lp.get("fonte") == "web" or de["agente"] != "claude":
+            # Claude's own loop (ScheduleWakeup, CronCreate) becomes a web loop with <<loop ...>> markers
+            lp["prompt"] = tarefa_loop(c, lp)
+            lp["fonte"] = "web"
+            if lp.get("modo") == "cron" and lp.get("unica"):
+                lp["modo"] = "ritmo"
+        lp["tentadas_ia"] = tentadas
+        lp["erros"] = 0
+        lp["proximo"] = agora + 3
+        lp["voltas"] = max(0, int(lp.get("voltas") or 1) - 1)   # the run that failed is run again
+        LOOPS[cid] = lp["proximo"]
+        r = {"de": de, "para": {k: alvo[k] for k in ("agente", "conta", "modelo")},
+             "nome": nome, "ts": agora}
+        r["para"]["effort"] = esforco_resposta(c, alvo["modelo"])
+        if c["mensagens"] and c["mensagens"][-1].get("papel") == "assistente":
+            c["mensagens"][-1]["troca_loop"] = r
+        gravar_chat(c)
+    return r
+
+
+def nome_reserva(x):
+    """"Gemini 4 Neon (Low)", "GPT-6.2-Sol · Low", "claude-opus-5-5 · Low" for the note in the chat."""
+    ag, m, e = x["agente"], x.get("modelo") or "", x.get("effort") or ""
+    try:
+        if ag == "agy" and m:
+            m = next((y.get("nome") or m for y in modelos_agy(conta_por_id(x["conta"])) if y["id"] == m), m)
+        elif ag == "codex" and m:
+            m = next((y.get("nome") or m for y in modelos_codex(conta_por_id(x["conta"])) or [] if y["id"] == m), m)
+    except Exception:
+        pass
+    return " · ".join(p for p in (NOME_AG.get(ag, ag), m, e.capitalize() if e else "") if p)
 
 
 def disparar_loop(cid):
@@ -3179,7 +3333,9 @@ def disparar_loop(cid):
         real = tarefa
         if lp.get("fonte") == "web":
             real = (NOTA_LOOP_FIXO.format(n=n, cada=_fmt_intervalo(int(lp.get("intervalo") or 600)))
-                    if lp["modo"] == "intervalo" else NOTA_LOOP_RITMO.format(n=n)) + tarefa
+                    if lp["modo"] == "intervalo" else
+                    NOTA_LOOP_FIXO.format(n=n, cada=f"schedule {lp.get('cron', '')}") if lp["modo"] == "cron" else
+                    NOTA_LOOP_RITMO.format(n=n)) + tarefa
         try:
             enviar(cid, tarefa, [], auto=True, prompt_real=real, loop=n)
         except Exception as e:
@@ -3565,13 +3721,13 @@ def config_convidado(cid, d):
         return c
 
 
-def assumir(cid, d):
+def assumir(cid, d, atual=None):
     """Keep only the other AI: it becomes the chat's own AI (its account, model, permissions and session) and
     the one that had the chat becomes the guest, out of the chat, so Call another AI can bring it back where it
     left off. With an AI that is not in the chat yet (from the dialog), it takes over with the whole chat."""
     with trava:
         ex = EXECS.get(cid)
-        if ex and not ex.acabou:
+        if ex and not ex.acabou and ex is not atual:
             raise ValueError("wait for the current reply to finish")
         c = ler_chat(cid)
         if d.get("agente"):
@@ -3611,7 +3767,7 @@ def assumir(cid, d):
         j = _ultimo(msgs, lambda m: mesmo_convidado(m.get("convidado"), conv) and not m.get("erro")) if sid else -1
         ponto = (msgs[j].get("uuid") or "") if j >= 0 else ""
         velho = {"agente": c["agente"], "conta": c.get("conta", ""), "modelo": c.get("modelo", ""),
-                 "effort": c.get("effort", "") if c["agente"] == "claude" else "", "perm": c.get("perm", ""),
+                 "effort": esforco_ok(c["agente"], c.get("effort", "")), "perm": c.get("perm", ""),
                  "permitidos": list(c.get("permitidos") or []),
                  # a fork that never replied still shares its parent's session: that one stays the parent's
                  "sessao": "" if c.get("fork") else c.get("sessao", "")}
@@ -3632,7 +3788,7 @@ def assumir(cid, d):
                 m["convidado"] = {"agente": velho["agente"], "conta": velho["conta"], "nome": ""}
                 m["anfitriao"] = True   # written while it was the chat's own AI
         c.update(agente=conv["agente"], conta=conv["conta"], modelo=conv.get("modelo", ""),
-                 effort=conv.get("effort", "") if conv["agente"] == "claude" else "", perm=conv.get("perm", ""),
+                 effort=esforco_ok(conv["agente"], conv.get("effort", "")), perm=conv.get("perm", ""),
                  permitidos=list(conv.get("permitidos") or []), sessao=sid, antigas=[], duo=False)
         for k in ("fork", "debate", "renomear_cli", "tentadas"):
             c.pop(k, None)
@@ -5696,7 +5852,19 @@ def checar_atualizacao(forcar=False):
     try:
         j = _baixa_json(url)
     except Exception as e:
-        raise ValueError(f"could not reach {'GitLab' if o == 'gitlab' else 'GitHub'}: {e}")
+        if API_RELEASES:
+            raise ValueError(f"could not reach {'GitLab' if o == 'gitlab' else 'GitHub'}: {e}")
+        # GitHub's API allows 60 calls an hour per address, and many homes share one (CGNAT): read the release
+        # from the website instead, then try the other site
+        j = None
+        for jeito in ((_release_site_github, _release_gitlab) if o != "gitlab" else (_release_gitlab, _release_site_github)):
+            try:
+                j = jeito()
+                break
+            except Exception as e2:
+                print(f"update check: {jeito.__name__} failed: {e2!r}", flush=True)
+        if not j:
+            raise ValueError(f"could not reach {'GitLab' if o == 'gitlab' else 'GitHub'}: {e}")
     tag = str(j.get("tag_name") or "")
     # GitHub lists assets with their download URL, GitLab as release links
     assets = {a["name"]: {"url": a.get("browser_download_url"), "digest": a.get("digest") or ""}
@@ -5713,6 +5881,39 @@ def checar_atualizacao(forcar=False):
              "senha": tipo in ("deb", "rpm", "pacman"), "maquina": maquina()}
     ATUALIZA.update(quando=time.time(), dados=dados, assets=assets)
     return dados
+
+
+def _release_gitlab():
+    return _baixa_json(f"https://gitlab.com/api/v4/projects/{urllib.parse.quote(REPO_GL, safe='')}/releases/permalink/latest")
+
+
+def _release_site_github():
+    """The latest GitHub release without the API: the /releases/latest page redirects to its tag, and the
+    release's SHA256SUMS names every file. Same shape as the API's answer."""
+    req = urllib.request.Request(f"https://github.com/{REPO_GH}/releases/latest", method="HEAD",
+                                 headers={"User-Agent": "agents-web"})
+    with urllib.request.urlopen(req, timeout=20) as f:
+        fim = f.geturl()
+    m = re.search(r"/releases/tag/(v?\d+\.\d+\.\d+[^/?#]*)$", fim)
+    if not m:
+        raise ValueError(f"no release tag in {fim}")
+    tag = urllib.parse.unquote(m.group(1))
+    base = f"https://github.com/{REPO_GH}/releases/download/{tag}/"
+    req = urllib.request.Request(base + "SHA256SUMS", headers={"User-Agent": "agents-web"})
+    with urllib.request.urlopen(req, timeout=30) as f:
+        somas = f.read(200_000).decode(errors="replace")
+    nomes = [p[1].lstrip("*") for p in (l.split() for l in somas.splitlines()) if len(p) == 2]
+    if not nomes:
+        raise ValueError("the release has an empty SHA256SUMS")
+    notas = ""
+    try:
+        gl = _release_gitlab()
+        if str(gl.get("tag_name") or "") == tag:   # GitLab may still be on the release before
+            notas = str(gl.get("description") or "")
+    except Exception:
+        pass
+    return {"tag_name": tag, "html_url": fim, "body": notas,
+            "assets": [{"name": n, "browser_download_url": base + n} for n in ["SHA256SUMS"] + nomes]}
 
 
 def _pode_escrever():
@@ -6395,6 +6596,16 @@ class H(http.server.BaseHTTPRequestHandler):
                 if "compactar" in d:
                     v = d["compactar"]
                     CFG["padrao"]["compactar"] = int(v) if str(v).isdigit() and 100_000 <= int(v) <= 1_000_000 else ""
+                if isinstance(d.get("loop_reserva"), dict):
+                    lr, novo = d["loop_reserva"], dict(CFG["padrao"].get("loop_reserva") or {})
+                    if "ativo" in lr:
+                        novo["ativo"] = bool(lr["ativo"])
+                    if isinstance(lr.get("lista"), list):
+                        novo["lista"] = [{"agente": x["agente"], "conta": str(x.get("conta") or "")[:100],
+                                          "modelo": str(x.get("modelo") or "")[:200],
+                                          "effort": str(x.get("effort") or "")[:20]}
+                                         for x in lr["lista"][:10] if isinstance(x, dict) and x.get("agente") in NOME_AG]
+                    CFG["padrao"]["loop_reserva"] = novo
                 for k in ("perm_claude", "perm_agy", "perm_codex"):
                     if isinstance(d.get(k), str) and len(d[k]) < 40:
                         CFG["padrao"][k] = d[k]
@@ -6469,6 +6680,14 @@ class H(http.server.BaseHTTPRequestHandler):
                 d = self.corpo_json()
                 if d.get("parar"):
                     return self.resp(200, {"ok": para_loop(cid, "stopped from the page")})
+                if isinstance(d.get("reserva"), bool):
+                    with trava:
+                        c = ler_chat(cid)
+                        if not c.get("loop"):
+                            raise ValueError("no loop is running in this chat")
+                        c["loop"]["reserva"] = d["reserva"]
+                        gravar_chat(c)
+                    return self.resp(200, {"ok": True, "reserva": d["reserva"]})
                 if d.get("agora"):
                     with trava:
                         c = ler_chat(cid)

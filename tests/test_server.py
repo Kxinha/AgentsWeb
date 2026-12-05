@@ -2246,6 +2246,57 @@ class TestServidor(unittest.TestCase):
         self.assertNotIn("loop", chat)
         self.assertIn("did not schedule", chat["ultimo_loop"]["motivo"])
 
+    def test_loop_segue_com_outra_ia_no_limite(self):
+        limitado = self.s.dir_conta("claude1") / "limitado"
+        self.s.api("/api/preferencias", {"troca_auto": False, "loop_reserva": {"ativo": True, "lista": [
+            {"agente": "claude", "conta": "claude1", "modelo": "", "effort": "low"},   # the one at its limit: skipped
+            {"agente": "codex", "conta": "", "modelo": "gpt-fake-1", "effort": "low"}]}})
+        try:
+            # this loop is set to wait: it stays on Claude
+            c0 = self.novo_chat()
+            self.s.api(f"/api/chats/{c0['id']}/enviar", {"texto": "schedule wakeup please"})
+            self.s.espera_parado(c0["id"])
+            self.assertEqual(self.s.api(f"/api/chats/{c0['id']}/loop", {"reserva": False})["reserva"], False)
+            c = self.novo_chat()
+            self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "schedule wakeup please"})
+            self.assertEqual(self.s.espera_parado(c["id"])["loop"]["fonte"], "claude")
+            self.s.dir_conta("claude1").mkdir(parents=True, exist_ok=True)
+            limitado.write_text("")
+            self.s.api(f"/api/chats/{c0['id']}/loop", {"agora": True})
+            self.s.api(f"/api/chats/{c['id']}/loop", {"agora": True})
+            fim = time.time() + 40
+            while time.time() < fim and self.s.api(f"/api/chats/{c['id']}")["agente"] != "codex":
+                time.sleep(0.2)
+            fim = time.time() + 40   # then the loop runs again, on Codex, within its 15 s check
+            while time.time() < fim and not self.s.api(f"/api/chats/{c['id']}")["mensagens"][-1]["texto"].startswith("codex"):
+                time.sleep(0.3)
+            chat = self.s.espera_parado(c["id"])
+            self.assertEqual((chat["agente"], chat["conta"], chat["modelo"], chat["effort"]),
+                             ("codex", "openai", "gpt-fake-1", "low"))
+            falhou = next(m for m in chat["mensagens"] if m.get("troca_loop"))
+            self.assertIn("5-hour limit", falhou["erro"])
+            t = falhou["troca_loop"]
+            self.assertEqual((t["de"]["agente"], t["de"]["conta"], t["para"]["agente"], t["para"]["effort"]),
+                             ("claude", "claude1", "codex", "low"))
+            self.assertIn("GPT Fake 1", t["nome"])
+            # Codex got the whole chat and the task without Claude's "/loop", as a web loop run
+            p = self.prompts_codex()[-1]
+            self.assertIn("<conversation>", p)
+            self.assertIn("Agents Web loop, run 2", p)
+            self.assertTrue(p.rstrip().endswith("check the build"))
+            self.assertNotIn("/loop check", p.split("<conversation>")[0])
+            a = self.execs_codex()[-1]
+            self.assertIn('model_reasoning_effort="low"', a)
+            self.assertEqual(chat["mensagens"][-2]["loop"], 2)
+            self.assertEqual(chat["convidado"]["agente"], "claude")   # Claude can come back with Keep only
+            # the loop that was set to wait did not move
+            c0 = self.s.espera_parado(c0["id"])
+            self.assertEqual(c0["agente"], "claude")
+            self.assertFalse(any(m.get("troca_loop") for m in c0["mensagens"]))
+        finally:
+            limitado.unlink(missing_ok=True)
+            self.s.api("/api/preferencias", {"loop_reserva": {"ativo": False}})
+
     def test_loop_cron_do_claude(self):
         c = self.novo_chat()
         self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "cron create"})

@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.10.0 (2026-12-05)
+
+Added
+
+- **Keep the loop going with another AI.** In Settings, Loops, turn it on and pick the AIs a loop may move to,
+  in order, each with its account, model and effort. When a loop run stops at the usage limit, the next AI
+  takes the chat over with the whole conversation and the loop runs again right away. The loop bar has an
+  **Other AI** button to turn it off or on for that loop, and the chat shows a note saying which AI took over.
+
+Fixed
+
+- **Update checks work when GitHub's API refuses.** GitHub allows 60 API calls an hour per internet address, and
+  many homes share one address, so the check often failed with HTTP 403. It now reads the latest release from
+  the GitHub website and its SHA256SUMS file, then tries GitLab, before it gives up.
+- **Keep only kept the effort of Codex and Ollama.** Switching a chat to Codex dropped the effort you picked.
+
 ## 2.9.4 (2026-12-03)
 
 Added

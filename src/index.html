@@ -462,6 +462,12 @@ body[data-tema=claude] .m.a .corpo{font-size:calc(15.5px*var(--fs));line-height:
 .troca-n{display:flex;gap:8px;align-items:center;margin:6px 0 10px 30px;padding:8px 11px;border-radius:9px;border:1px solid var(--bd);background:var(--p1);color:var(--mu);font-size:12.5px}
 .troca-n svg{color:var(--acs);flex:none}
 .troca-n b{color:var(--tx);font-weight:600}
+.lp-res.on{border-color:color-mix(in srgb,var(--acs) 60%,var(--bd));color:var(--acs)}
+.lres{margin:-2px 0 10px}
+.lres-l{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px;padding:8px;border:1px solid var(--bd);border-radius:10px;background:var(--p1)}
+.lres-l .num{color:var(--mu);font-size:12px;width:16px;text-align:center}
+.lres-l select{flex:1 1 130px;min-width:0;width:auto}
+.lres-l .btn{padding:5px 7px}
 .cab-m .auto{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--p3);color:var(--mu)}
 .pk.lim .ctx{display:block;margin-top:8px;color:var(--mu)}
 .pk.lim .auto-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;color:var(--mu);font-size:12px}
@@ -2098,7 +2104,11 @@ function bannerLoop(F,corre){
  ag.onclick=async()=>{ag.disabled=true;try{await api(`/api/chats/${CHAT.id}/loop`,{agora:true});toast("Running the loop now");setTimeout(()=>CHAT&&abrir(CHAT.id,true),900)}catch(e){toast(cap(e.message));ag.disabled=false}};
  const st=el("button",{class:"btn sm",title:"End the loop. The chat stays as it is"},"Stop loop");
  st.onclick=async()=>{st.disabled=true;try{await api(`/api/chats/${CHAT.id}/loop`,{parar:true});CHAT=await pegaChat(CHAT.id);desenharFila();carregarEstado();toast("Loop stopped")}catch(e){toast(cap(e.message));st.disabled=false}};
- w.append(ag,st);F.append(w);
+ const resOn=typeof lp.reserva==="boolean"?lp.reserva:!!(EST.padrao.loop_reserva||{}).ativo;
+ const rs=el("button",{class:"btn sm lp-res"+(resOn?" on":""),title:resOn?"At the usage limit this loop goes on with the next AI of your list (Settings, Loops). Click to make it wait instead":"At the usage limit this loop waits. Click to let it go on with the next AI of your list (Settings, Loops)"});
+ rs.innerHTML=ic("troca",13)+(resOn?"Other AI on":"Other AI off");
+ rs.onclick=async()=>{rs.disabled=true;try{await api(`/api/chats/${CHAT.id}/loop`,{reserva:!resOn});if(CHAT.loop)CHAT.loop.reserva=!resOn;desenharFila();toast(!resOn?"At the limit this loop goes on with another AI":"At the limit this loop waits")}catch(e){toast(cap(e.message));rs.disabled=false}};
+ w.append(ag,rs,st);F.append(w);
 }
 setInterval(()=>{if(CHAT&&CHAT.loop&&document.visibilityState==="visible")desenharFila()},30000);
 function desenharFila(){
@@ -2414,6 +2424,8 @@ function blocoAssist(m,i){
  if(m.negadas&&m.negadas.length)b.append(el("div",{class:"erro"},"Permission denied for: "+m.negadas.join(", ")+". Change the permission mode in the header."));
  if(m.erro)b.append(el("div",{class:"erro"},cap(m.erro)));
  if(m.troca)b.append(el("div",{class:"troca-n",html:ic("user",14)+`<span>${esc(contaNome(m.troca.de))} reached its limit, so the chat moved to <b>${esc(contaNome(m.troca.para))}</b> and went on by itself.</span>`}));
+ if(m.troca_loop){const t=m.troca_loop,d=t.de||{},v=EST.contas.filter(x=>x.agente===d.agente).length>1?` (${contaNome(d.conta)})`:"";
+  b.append(el("div",{class:"troca-n",html:ic("loop",14)+`<span>${esc((CURTO[d.agente]||d.agente||"The AI")+v)} reached its limit, so the loop moved to <b>${esc(t.nome||CURTO[(t.para||{}).agente]||"another AI")}</b> with the whole chat and went on by itself.</span>`}))}
  if(!g&&m.erro&&i!=null&&i===CHAT.mensagens.length-1&&CHAT.agente==="claude"&&LIMRE.test(m.erro))b.append(cartaoLimite());
  const meta=m.importada?null:metaMsg(m,m.texto);
  if(i!=null&&!g&&CHAT.agente==="claude"&&m.uuid&&CHAT.sessao){const bf=el("button",{class:"btn ghost txt",title:"A new chat that continues from this reply, leaving this one as it is"});bf.innerHTML=ic("branch",13)+"Fork";bf.onclick=()=>bifurcarMsg(i);
@@ -2602,12 +2614,13 @@ function escutar(desde){
    case"sub":VIVO.status="Subagent: "+ev.s;break;
    case"titulo":if(CHAT&&CHAT.id===id){CHAT.titulo=ev.titulo;if(document.activeElement!==$("#titulo"))$("#titulo").value=ev.titulo}{const x=EST.chats.find(y=>y.id===id);if(x){x.titulo=ev.titulo;desenharLista()}}break;
    case"troca":toast(`${contaNome(ev.de)} reached its limit · going on with ${contaNome(ev.para)}`);break;
+   case"troca_loop":toast(`Limit reached · the loop goes on with ${ev.nome||"another AI"}`);break;
    case"limite":EST.limites[ev.conta]={info:ev.info,quando:ev.quando};desenharUso();desenharCotasBarra();break;
    case"erro":b.append(el("div",{class:"erro"},cap(ev.s)));break;
    case"pedido":{comecou();const novo=cartaoPk(ev),v=pks.querySelector(`[data-pk="${CSS.escape(ev.id)}"]`);if(v)v.replaceWith(novo);else pks.append(novo);
     VIVO.espera=VIVO.espera||{};
     if(ev.estado==="pendente"){VIVO.espera[ev.id]=PKESPERA[ev.tipo]||PKESPERA.root;pkAlerta(ev,id,CHAT&&CHAT.titulo);rolar()}else{delete VIVO.espera[ev.id];PKVISTOS.add(ev.id)}break}
-   case"fim":{ES.close();ES=null;VIVO=null;pararSpin();rodando(false);const x=EST.chats.find(y=>y.id===id);if(x)x.rodando=false;const fm=ev.msg||{};if(!fm.troca&&!ev.segue)avisar(id,CHAT&&CHAT.titulo,fm.texto,!!fm.erro);abrir(id,true);carregarEstado();if(ag==="codex")carregarUsoCodex(true,conta);carregarUso(conta);break}
+   case"fim":{ES.close();ES=null;VIVO=null;pararSpin();rodando(false);const x=EST.chats.find(y=>y.id===id);if(x)x.rodando=false;const fm=ev.msg||{};if(!fm.troca&&!fm.troca_loop&&!ev.segue)avisar(id,CHAT&&CHAT.titulo,fm.texto,!!fm.erro);abrir(id,true);carregarEstado();if(ag==="codex")carregarUsoCodex(true,conta);carregarUso(conta);break}
   }
  };
  ES.onerror=()=>{if(ES&&ES.readyState===2){ES=null;setTimeout(()=>CHAT&&CHAT.id===id&&abrir(id,true),1500)}};
@@ -3151,6 +3164,8 @@ function ajustes(){
    segA([["","CLI default"],["150000","150k"],["200000","200k"],["300000","300k"],["500000","500k"]],v,async x=>{try{EST.padrao=await api("/api/preferencias",{compactar:x?+x:""});toast(x?"Claude chats compact at "+fmt(+x)+" tokens":"Claude Code decides when to compact")}catch(e){toast(cap(e.message))}}))}
  linha("Rich replies","Tell agents they can answer with live HTML previews and show PC files inline (about 140 tokens, cached)",tog(EST.padrao.dica!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{dica:v});toast(v?"Agents will know":"Hint off")}catch(e){toast(cap(e.message))}}));
  if(EST.root)linha("Root password here","When an agent runs pkexec, ask for your password in this page (https only) instead of the window on the PC screen",tog(EST.padrao.root!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{root:v});toast(v?"Root requests come here":"Root requests go to the PC screen")}catch(e){toast(cap(e.message))}}));
+ sec("Loops");
+ editarReserva(B,linha,tog);
  if(EST.contas.some(x=>x.agente==="codex")){
   sec("Codex");
   linha("New Codex chats","What Codex may do without asking. Codex runs headless here, so it never stops to ask: pick how far it can go",
@@ -3175,6 +3190,52 @@ function ajustes(){
  B.append(vi);
  if(U.erro)vi.append(el("p",{class:"nota",style:"color:var(--er)"},"The last update failed: "+U.erro));
  if(U.nova&&U.ultima)api("/api/atualizacao").then(u=>mostraAtualizacao(u,vi,vn)).catch(()=>{});
+}
+/* Keep the loop going with another AI: the switch and the ordered list of AIs (account, model, effort) a
+   loop moves to when a run stops at the usage limit */
+function editarReserva(B,linha,tog){
+ const lr=EST.padrao.loop_reserva||{},cs=EST.contas||[];
+ const padrao=()=>["agy","codex","claude"].filter(a=>cs.some(c=>c.agente===a)).map(a=>({agente:a,conta:"",modelo:"",effort:"low"}));
+ let lista=Array.isArray(lr.lista)?lr.lista.map(x=>({...x})):padrao();
+ const salva=async extra=>{try{EST.padrao=await api("/api/preferencias",{loop_reserva:{lista,...extra}})}catch(e){toast(cap(e.message))}};
+ linha("Keep the loop going with another AI","When a /loop run stops at the usage limit, the next AI below takes the chat over with the whole conversation and the loop goes on by itself. An AI that hit its limit is skipped for 5 hours. Each loop bar can turn it off or on",
+  tog(!!lr.ativo,async v=>{await salva({ativo:v});toast(v?"Loops go on with another AI at the limit":"Loops wait at the limit")}));
+ const box=el("div",{class:"lres"});B.append(box);
+ const contaDe=x=>x.conta||(cs.find(c=>c.agente===x.agente)||{}).id||"";
+ const pinta=()=>{box.textContent="";
+  lista.forEach((x,i)=>{
+   const ag=el("select",{class:"campo",title:"AI and account"}),mo=el("select",{class:"campo",title:"Model"}),ef=el("select",{class:"campo",title:"Effort"});
+   for(const a of["claude","agy","codex","ollama"]){const d=cs.filter(c=>c.agente===a);if(!d.length)continue;
+    ag.append(el("option",{value:a+"|"},CURTO[a]+(d.length>1?" · any account":"")));
+    if(d.length>1)for(const c of d)ag.append(el("option",{value:a+"|"+c.id},CURTO[a]+" · "+c.nome))}
+   ag.value=x.agente+"|"+(x.conta||"");if(ag.selectedIndex<0)ag.append(el("option",{value:ag.value},CURTO[x.agente]||x.agente)),ag.value=x.agente+"|"+(x.conta||"");
+   const conta=contaDe(x),ms=listaModelos(x.agente,conta),vm=valorModelo(x.agente,x.modelo);
+   if(vm&&!ms.some(m=>m[0]===vm))ms.push([vm,nomeModelo(vm)]);
+   for(const[v,n]of ms)mo.append(el("option",{value:v},n));mo.value=vm;
+   const es=esforcosDe(x.agente,x.agente==="agy"?x.modelo:vm,conta)||[];
+   for(const[v,n]of es)ef.append(el("option",{value:v},n));
+   const ve=valorEsforco(x.agente,x.modelo,x.effort)||x.effort||"";
+   if(ve&&!es.some(e=>e[0]===ve))ef.append(el("option",{value:ve},nomeNivel(ve)));
+   ef.value=ve;ef.hidden=!ef.options.length;
+   const muda=()=>{const[a,c]=ag.value.split("|");
+    if(a!==x.agente){lista[i]={agente:a,conta:c,modelo:"",effort:a==="ollama"?"":"low"}}
+    else{const j=juntaModelo(a,mo.value,ef.hidden?"":ef.value,contaDe({agente:a,conta:c}));
+     lista[i]={agente:a,conta:c,modelo:j.modelo||"",effort:a==="agy"?(ef.hidden?"":ef.value):j.effort||""}}
+    salva({});pinta()};
+   ag.onchange=mo.onchange=ef.onchange=muda;
+   const up=el("button",{class:"btn sm",title:"Try this one earlier",disabled:i===0||null});up.innerHTML=ic("up",13);
+   up.onclick=()=>{[lista[i-1],lista[i]]=[lista[i],lista[i-1]];salva({});pinta()};
+   const rm=el("button",{class:"btn sm",title:"Remove from the list"});rm.innerHTML=ic("x",13);
+   rm.onclick=()=>{lista.splice(i,1);salva({});pinta()};
+   box.append(el("div",{class:"lres-l"},el("span",{class:"num"},String(i+1)),avatar(x.agente),ag,mo,ef,up,rm))});
+  if(!lista.length)box.append(el("p",{class:"nota"},"No AI in the list, so loops wait at the limit."));
+  const ad=el("button",{class:"btn sm"});ad.innerHTML=ic("plus",14)+"Add an AI";
+  ad.onclick=()=>{const usados=new Set(lista.map(x=>x.agente)),c=cs.find(c=>!usados.has(c.agente))||cs[0];if(!c)return;
+   lista.push({agente:c.agente,conta:"",modelo:"",effort:c.agente==="ollama"?"":"low"});salva({});pinta()};
+  box.append(el("div",{style:"display:flex;justify-content:flex-end"},ad))};
+ const rp=()=>{if(!box.isConnected)return document.removeEventListener("modelos",rp);pinta()};
+ document.addEventListener("modelos",rp);
+ pinta();
 }
 /* ---------- connectors: the CLIs' MCP servers and Claude in Chrome, bridged to the page ----------
    Same servers the terminal sees (/mcp, claude mcp ..., codex mcp ..., agy mcp ...): state, OAuth sign in

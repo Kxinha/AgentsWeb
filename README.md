@@ -311,6 +311,14 @@ and when the next run starts, with **Run now** and **Stop loop**, and the chat l
 saved in the chat, so they go on after a restart of the service or the PC, and they end with `/loop stop`, after
 7 days, or after 3 failed runs in a row, with a note saying why. Each run uses the quota of the chat's account.
 
+**Keep the loop going with another AI.** Turn it on in Settings, Loops, and list the AIs a loop may move to, in
+order, each with its account (or any account of that AI), model and effort, for example Gemini at Low, then a
+GPT model at Low, then Claude Opus at Low. When a loop run stops at the usage limit, the first AI of the list
+that has room takes the chat over with the whole conversation (like **Keep only** in Call another AI) and the
+loop runs again right away there. An AI that hit its limit is skipped for 5 hours. In Claude chats with several
+accounts, switching to another Claude account at the limit still comes first when that is on. The **Other AI**
+button on the loop bar turns it off or on for that loop only.
+
 ### Connectors and Claude in Chrome
 
 **Connectors** (the chat menu, Settings or `/mcp`) lists the MCP servers each account's CLI loads, with a tab per
