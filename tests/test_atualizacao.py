@@ -232,5 +232,62 @@ class TestAtualizacao(unittest.TestCase):
         self.assertIn("--from", s.marca())
 
 
+# GitHub's API refuses (HTTP 403, 60 calls an hour per address): the check reads the release from the website
+# (the /releases/latest redirect and SHA256SUMS), in a separate Python with urlopen replaced, so nothing goes out
+SEM_API = r"""
+import io, json, sys, urllib.error, urllib.request
+sys.path.insert(0, sys.argv[1])
+import server
+server.API_RELEASES = ""
+pedidos = []
+class R(io.BytesIO):
+    def __init__(self, url, corpo=b""):
+        super().__init__(corpo); self.url = url
+    def geturl(self): return self.url
+    def __enter__(self): return self
+    def __exit__(self, *a): self.close()
+def urlopen(req, timeout=None):
+    url = req.full_url if hasattr(req, "full_url") else req
+    pedidos.append(url)
+    if "api.github.com" in url:
+        raise urllib.error.HTTPError(url, 403, "rate limit exceeded", {}, None)
+    if "gitlab.com" in url and sys.argv[2] == "gitlab-fora":
+        raise urllib.error.URLError("down")
+    if "gitlab.com" in url:
+        return R(url, json.dumps({"tag_name": "v9.9.9", "description": "notes from GitLab"}).encode())
+    if url.endswith("/releases/latest"):
+        return R(url.replace("/releases/latest", "/releases/tag/v9.9.9"))
+    if url.endswith("/SHA256SUMS"):
+        return R(url, b"ab12  agents-web-9.9.9-linux-x86_64.tar.gz\ncd34 *Agents_Web-9.9.9-x86_64.AppImage\n")
+    raise AssertionError(url)
+urllib.request.urlopen = urlopen
+d = server.checar_atualizacao(forcar=True)
+print(json.dumps({"d": d, "assets": server.ATUALIZA["assets"], "pedidos": pedidos}))
+"""
+
+
+class TesteSemApi(unittest.TestCase):
+    def roda(self, modo):
+        with tempfile.TemporaryDirectory() as t:
+            env = {"HOME": t, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "AGENTS_WEB_CONFIG_DIR": t + "/c",
+                   "AGENTS_WEB_DATA_DIR": t + "/d", "XDG_RUNTIME_DIR": t}
+            r = subprocess.run([sys.executable, "-I", "-c", SEM_API, str(RAIZ / "src"), modo], env=env,
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            return json.loads(r.stdout.strip().splitlines()[-1])
+
+    def test_le_a_release_pelo_site(self):
+        r = self.roda("ok")
+        self.assertEqual((r["d"]["ultima"], r["d"]["nova"], r["d"]["notas"]), ("9.9.9", True, "notes from GitLab"))
+        base = "https://github.com/Kxinha/Agents-Web/releases/download/v9.9.9/"
+        self.assertEqual(r["assets"]["Agents_Web-9.9.9-x86_64.AppImage"]["url"], base + "Agents_Web-9.9.9-x86_64.AppImage")
+        self.assertEqual(r["assets"]["SHA256SUMS"]["url"], base + "SHA256SUMS")
+        self.assertIn("agents-web-9.9.9-linux-x86_64.tar.gz", r["assets"])
+
+    def test_gitlab_fora_nao_impede(self):
+        r = self.roda("gitlab-fora")
+        self.assertEqual((r["d"]["ultima"], r["d"]["notas"]), ("9.9.9", ""))
+
+
 if __name__ == "__main__":
     unittest.main()

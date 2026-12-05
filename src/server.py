@@ -3127,7 +3127,8 @@ def loop_aplica(atual, ex):
     falhou = bool(ex.msg.get("erro") or ex.parado)
     if falhou and not ex.parado:
         lp["erros"] = int(lp.get("erros") or 0) + 1
-        if lp["erros"] >= LOOP_ERROS:
+        # at the usage limit with another AI to go on with, loop_outra_ia decides (it ends the loop when no AI is left)
+        if lp["erros"] >= LOOP_ERROS and not (not ex.conv and reserva_ligada(atual) and limite_no_erro(ex)):
             atual.pop("loop", None)
             LOOPS.pop(cid, None)
             atual["ultimo_loop"] = {"voltas": lp.get("voltas", 0), "fim": agora, "prompt": lp.get("prompt", "")[:300],
@@ -3151,8 +3152,9 @@ def loop_aplica(atual, ex):
 # Keep the loop going with another AI: when a loop run stops at the usage limit, the next AI of a list you
 # pick (account, model, effort; Settings, Loops) takes the chat over with the whole conversation and the
 # loop goes on there. Per loop it can be turned off or on from the loop bar.
-LIMITE_LOOP_RE = re.compile(LIMITE_RE.pattern + r"|quota|resource.?exhausted|rate.?limit|too many requests|\b429\b"
-                            r"|(no|insufficient|out of) credits", re.I)
+# a usage limit, not a short throttle (429, "rate limit") that clears in seconds, nor a disk quota
+LIMITE_LOOP_RE = re.compile(LIMITE_RE.pattern + r"|(?<!disk )quota (exceeded|exhausted|reached)|exceeded (your|the) quota"
+                            r"|resource.?exhausted|(no|insufficient|out of) credits|reached your .*limit", re.I)
 RESERVA_HORAS = 5   # an AI that hit its limit is skipped for this long (Claude's and Codex's windows are 5 h)
 
 
@@ -3205,6 +3207,9 @@ def _alvo_reserva(c, tentadas):
                 continue
             if ag == "claude" and _bloqueada(conta["id"]):
                 continue
+            if ag == c["agente"] == "claude" and conta_por_id(c.get("conta", "")) and \
+                    dir_claude(conta).resolve() == dir_claude(conta_por_id(c["conta"])).resolve():
+                continue   # another name for the same account
             modelo, effort = str(x.get("modelo") or ""), str(x.get("effort") or "")
             if ag == "agy":
                 if effort and not modelo.lower().endswith("-" + effort.lower()):
@@ -3234,6 +3239,11 @@ def loop_outra_ia(cid, atual=None):
     while True:
         alvo = _alvo_reserva(c, tentadas)
         if not alvo:
+            with trava:
+                c = ler_chat(cid)
+                lp = c.get("loop")
+                if lp and int(lp.get("erros") or 0) >= LOOP_ERROS:
+                    para_loop(cid, f"every AI of the list is at its usage limit: {(c['mensagens'] or [{}])[-1].get('erro', '')[:150]}", c)
             return None
         try:
             assumir(cid, dict(alvo), atual=atual)
@@ -3244,20 +3254,17 @@ def loop_outra_ia(cid, atual=None):
     nome = nome_reserva(alvo)
     with trava:
         c = ler_chat(cid)
-        lp = c.get("loop")
-        if not lp:
-            return None
-        if alvo["agente"] != "claude" or lp.get("fonte") == "web" or de["agente"] != "claude":
+        lp = c.get("loop") or {}   # (ended meanwhile: the chat moved all the same, so the note stays)
+        if lp and (alvo["agente"] != "claude" or lp.get("fonte") == "web" or de["agente"] != "claude"):
             # Claude's own loop (ScheduleWakeup, CronCreate) becomes a web loop with <<loop ...>> markers
             lp["prompt"] = tarefa_loop(c, lp)
             lp["fonte"] = "web"
-            if lp.get("modo") == "cron" and lp.get("unica"):
-                lp["modo"] = "ritmo"
-        lp["tentadas_ia"] = tentadas
-        lp["erros"] = 0
-        lp["proximo"] = agora + 3
-        lp["voltas"] = max(0, int(lp.get("voltas") or 1) - 1)   # the run that failed is run again
-        LOOPS[cid] = lp["proximo"]
+        if lp:
+            lp["tentadas_ia"] = tentadas
+            lp["erros"] = 0
+            lp["proximo"] = agora + 3
+            lp["voltas"] = max(0, int(lp.get("voltas") or 1) - 1)   # the run that failed is run again
+            LOOPS[cid] = lp["proximo"]
         r = {"de": de, "para": {k: alvo[k] for k in ("agente", "conta", "modelo")},
              "nome": nome, "ts": agora}
         r["para"]["effort"] = esforco_resposta(c, alvo["modelo"])
@@ -5857,12 +5864,13 @@ def checar_atualizacao(forcar=False):
         # GitHub's API allows 60 calls an hour per address, and many homes share one (CGNAT): read the release
         # from the website instead, then try the other site
         j = None
-        for jeito in ((_release_site_github, _release_gitlab) if o != "gitlab" else (_release_gitlab, _release_site_github)):
+        for jeito in ((lambda: _release_site_github(True), _release_gitlab) if o != "gitlab" else
+                      (lambda: _release_site_github(False),)):
             try:
                 j = jeito()
                 break
             except Exception as e2:
-                print(f"update check: {jeito.__name__} failed: {e2!r}", flush=True)
+                print(f"update check: fallback failed: {e2!r}", flush=True)
         if not j:
             raise ValueError(f"could not reach {'GitLab' if o == 'gitlab' else 'GitHub'}: {e}")
     tag = str(j.get("tag_name") or "")
@@ -5887,7 +5895,7 @@ def _release_gitlab():
     return _baixa_json(f"https://gitlab.com/api/v4/projects/{urllib.parse.quote(REPO_GL, safe='')}/releases/permalink/latest")
 
 
-def _release_site_github():
+def _release_site_github(notas_gitlab=True):
     """The latest GitHub release without the API: the /releases/latest page redirects to its tag, and the
     release's SHA256SUMS names every file. Same shape as the API's answer."""
     req = urllib.request.Request(f"https://github.com/{REPO_GH}/releases/latest", method="HEAD",
@@ -5907,7 +5915,7 @@ def _release_site_github():
         raise ValueError("the release has an empty SHA256SUMS")
     notas = ""
     try:
-        gl = _release_gitlab()
+        gl = _release_gitlab() if notas_gitlab else {}
         if str(gl.get("tag_name") or "") == tag:   # GitLab may still be on the release before
             notas = str(gl.get("description") or "")
     except Exception:

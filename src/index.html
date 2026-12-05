@@ -3234,7 +3234,7 @@ function editarReserva(B,linha,tog){
    lista.push({agente:c.agente,conta:"",modelo:"",effort:c.agente==="ollama"?"":"low"});salva({});pinta()};
   box.append(el("div",{style:"display:flex;justify-content:flex-end"},ad))};
  const rp=()=>{if(!box.isConnected)return document.removeEventListener("modelos",rp);pinta()};
- document.addEventListener("modelos",rp);
+ document.addEventListener("modelos",rp);dlg.addEventListener("close",()=>document.removeEventListener("modelos",rp),{once:true});
  pinta();
 }
 /* ---------- connectors: the CLIs' MCP servers and Claude in Chrome, bridged to the page ----------
