@@ -1,11 +1,11 @@
 # Agents Web installer for Windows 10 and 11. In PowerShell:
 #
-#   irm https://raw.githubusercontent.com/Kxinha/Agents-Web/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Kxinha/AgentsWeb/main/install.ps1 | iex
 #   & ([scriptblock]::Create((irm https://gitlab.com/kxinha/agents-web/-/raw/main/install.ps1))) -GitLab
 #
 # Downloads the installer of the latest release, checks it against the release's SHA256SUMS and installs it
 # for your user (no administrator rights). Running it again updates Agents Web; it also updates by itself.
-# https://github.com/Kxinha/Agents-Web (MIT license)
+# https://github.com/Kxinha/AgentsWeb (MIT license)
 param([switch]$GitLab, [string]$Version = "", [switch]$NoStart)
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -18,8 +18,8 @@ elseif ($GitLab) {
     $api = if ($Version) { "https://gitlab.com/api/v4/projects/kxinha%2Fagents-web/releases/v$Version" }
            else { "https://gitlab.com/api/v4/projects/kxinha%2Fagents-web/releases/permalink/latest" }
 } else {
-    $api = if ($Version) { "https://api.github.com/repos/Kxinha/Agents-Web/releases/tags/v$Version" }
-           else { "https://api.github.com/repos/Kxinha/Agents-Web/releases/latest" }
+    $api = if ($Version) { "https://api.github.com/repos/Kxinha/AgentsWeb/releases/tags/v$Version" }
+           else { "https://api.github.com/repos/Kxinha/AgentsWeb/releases/latest" }
 }
 $rel = Invoke-RestMethod -Uri $api -Headers @{ "User-Agent" = "agents-web" }
 $tag = $rel.tag_name

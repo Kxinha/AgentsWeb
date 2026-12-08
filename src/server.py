@@ -2,13 +2,13 @@
 # Agents Web: a local web interface for the Claude Code CLI and the Antigravity CLI (agy).
 # Python standard library only. Listens on 0.0.0.0 (IPv4) but only accepts loopback and the
 # local network (zt*, docker, VPN and similar interfaces are left out). Phones pair with a PIN.
-# https://github.com/Kxinha/Agents-Web (MIT license)
+# https://github.com/Kxinha/AgentsWeb (MIT license)
 import json, os, sys, time, threading, subprocess, signal, secrets, re, ipaddress, errno
 import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html, mimetypes, platform
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.10.0"
+VERSAO = "2.11.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -187,6 +187,15 @@ def env_conta(conta):
 
 def perm_padrao(agente):
     return CFG["padrao"].get("perm_" + agente) or {"claude": "bypassPermissions", "agy": "skip", "codex": "full", "ollama": "chat"}[agente]
+
+
+def padrao_novo(agente):
+    """(model, effort) a new chat of that AI starts with: Settings, New chats, else ("", "") = the CLI's own default.
+    Antigravity model ids carry their effort (gemini-4-neon-low), so its effort is always ""."""
+    p = (CFG["padrao"].get("novos") or {}).get(agente)
+    if not isinstance(p, dict):
+        return "", ""
+    return str(p.get("modelo") or "")[:200], esforco_ok(agente, p.get("effort"))
 
 
 def dir_claude(conta):
@@ -727,11 +736,14 @@ def novo_chat(dados):
     conta = conta_por_id(dados.get("conta") or "") or next(c for c in CFG["contas"] if c["agente"] == agente)
     if conta["agente"] != agente:
         raise ValueError("this account does not belong to the selected agent")
+    modelo, effort = dados.get("modelo", ""), dados.get("effort", "")
+    if "modelo" not in dados and "effort" not in dados and not dados.get("sessao"):
+        modelo, effort = padrao_novo(agente)   # a fresh chat: the model and effort picked in Settings, New chats
     chat = {
         "id": secrets.token_hex(6), "titulo": dados.get("titulo") or "New chat",
-        "agente": agente, "conta": conta["id"], "modelo": dados.get("modelo", ""),
+        "agente": agente, "conta": conta["id"], "modelo": modelo,
         "perm": dados.get("perm") or perm_padrao(agente),
-        "effort": dados.get("effort", ""), "cwd": dados.get("cwd") or CFG["padrao"]["cwd"],
+        "effort": effort, "cwd": dados.get("cwd") or CFG["padrao"]["cwd"],
         "sessao": dados.get("sessao", ""), "criado": time.time(), "mensagens": [],
     }
     if dados.get("ajustado"):
@@ -5028,9 +5040,10 @@ def cota_agy(conta):
         for b in g.get("buckets") or []:
             rest = b.get("remaining_fraction")
             rest = 1.0 if rest is None else float(rest)
-            ls.append({"nome": {"weekly": "Weekly", "5h": "5-hour"}.get(b.get("window"), b.get("name")),
+            ls.append({"nome": {"weekly": "Weekly", "5h": "5-hour session"}.get(b.get("window"), b.get("name")),
                        "janela": b.get("window"), "usado": round((1 - rest) * 100, 1), "reinicia": _ts(b.get("reset_time")),
                        "nota": b.get("description", "")})
+        ls.sort(key=lambda x: x["janela"] != "5h")   # the 5-hour session first, like Claude and Codex
         grupos.append({"nome": g.get("name"), "desc": g.get("description", ""), "linhas": ls})
     out = {"grupos": grupos, "info": d.get("description", ""), "quando": time.time()}
     try:
@@ -5782,7 +5795,7 @@ MANIFESTO = {"name": "Agents", "short_name": "Agents", "description": "Claude Co
 # Every way of installing updates itself from the release assets: install.sh (a copy per user), the .deb,
 # .rpm and pacman packages (root through pkexec), the AppImage and the Windows installer. Downloads are
 # checked against the SHA256SUMS file of the release before anything runs.
-REPO_GH, REPO_GL = "Kxinha/Agents-Web", "kxinha/agents-web"
+REPO_GH, REPO_GL = "Kxinha/AgentsWeb", "kxinha/agents-web"
 INSTALADORES = {"github": f"https://raw.githubusercontent.com/{REPO_GH}/main/install.sh",
                 "gitlab": f"https://gitlab.com/{REPO_GL}/-/raw/main/install.sh"}
 # tests point this at a fake GitHub API (a /releases/latest JSON with its assets)
@@ -6614,6 +6627,17 @@ class H(http.server.BaseHTTPRequestHandler):
                                           "effort": str(x.get("effort") or "")[:20]}
                                          for x in lr["lista"][:10] if isinstance(x, dict) and x.get("agente") in NOME_AG]
                     CFG["padrao"]["loop_reserva"] = novo
+                if isinstance(d.get("novos"), dict):
+                    novos = dict(CFG["padrao"].get("novos") or {})
+                    for ag, v in d["novos"].items():
+                        if ag not in NOME_AG or not isinstance(v, dict):
+                            continue
+                        m, e = str(v.get("modelo") or "").strip().lstrip("-")[:200], esforco_ok(ag, v.get("effort"))
+                        if m or e:
+                            novos[ag] = {"modelo": m, "effort": e}
+                        else:
+                            novos.pop(ag, None)
+                    CFG["padrao"]["novos"] = novos
                 for k in ("perm_claude", "perm_agy", "perm_codex"):
                     if isinstance(d.get(k), str) and len(d[k]) < 40:
                         CFG["padrao"][k] = d[k]

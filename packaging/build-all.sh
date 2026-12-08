@@ -3,7 +3,7 @@
 #   packaging/build-all.sh                          dist/: the .deb, .rpm, pacman package, AppImage, Windows
 #                                                   installer, the tarball for install.sh and SHA256SUMS
 #   OUT=dist/old VERSION=1.9.9 packaging/build-all.sh   an older build for the update tests
-# https://github.com/Kxinha/Agents-Web (MIT license)
+# https://github.com/Kxinha/AgentsWeb (MIT license)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/${OUT:-dist}"

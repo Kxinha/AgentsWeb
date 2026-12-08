@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # agents-web: start Agents Web, or open it when it is already running.
-# https://github.com/Kxinha/Agents-Web (MIT license)
+# https://github.com/Kxinha/AgentsWeb (MIT license)
 set -u
 # set by install.sh and the packages to where the app lives
 APP_DEFAULT="$HOME/.local/opt/agents-web"
@@ -66,7 +66,7 @@ case "${1:-start}" in
         elif [ "$(cat "$APP/source" 2>/dev/null)" = gitlab ]; then
             curl -fsSL "https://gitlab.com/kxinha/agents-web/-/raw/main/install.sh" | bash -s -- --gitlab
         else
-            curl -fsSL "https://raw.githubusercontent.com/Kxinha/Agents-Web/main/install.sh" | bash
+            curl -fsSL "https://raw.githubusercontent.com/Kxinha/AgentsWeb/main/install.sh" | bash
         fi ;;
     uninstall)
         case "$KIND" in

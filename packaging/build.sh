@@ -14,7 +14,7 @@
 #
 # Output goes to dist/ (or $DIST). VERSION overrides the version (tests build an older one to update from).
 # Downloads are pinned to their SHA256 sum as published by python.org and GitHub.
-# https://github.com/Kxinha/Agents-Web (MIT license)
+# https://github.com/Kxinha/AgentsWeb (MIT license)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -146,7 +146,7 @@ Depends: python3 (>= 3.9), libsystemd0 (>= 247), util-linux, iproute2, procps, c
 Recommends: openssl, qrencode, xdg-utils, polkitd | policykit-1, pkexec | policykit-1
 Section: devel
 Priority: optional
-Homepage: https://github.com/Kxinha/Agents-Web
+Homepage: https://github.com/Kxinha/AgentsWeb
 Description: $SUMMARY
 $(sed 's/^/ /' <<<"$DESCRIPTION")
 EOF
@@ -170,7 +170,7 @@ Version: $VERSION
 Release: 1
 Summary: $SUMMARY
 License: MIT
-URL: https://github.com/Kxinha/Agents-Web
+URL: https://github.com/Kxinha/AgentsWeb
 ExclusiveArch: x86_64
 Requires: python3 >= 3.9
 Requires: (systemd-libs or libsystemd0)
@@ -215,7 +215,7 @@ pkgver=$VERSION
 pkgrel=1
 pkgdesc="$SUMMARY"
 arch=(x86_64)
-url="https://github.com/Kxinha/Agents-Web"
+url="https://github.com/Kxinha/AgentsWeb"
 license=(MIT)
 depends=(python systemd-libs util-linux iproute2 procps-ng curl)
 optdepends=('openssl: https for the phone' 'qrencode: pairing QR code' 'polkit: root approvals in the page'

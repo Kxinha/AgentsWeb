@@ -677,6 +677,40 @@ class TestServidor(unittest.TestCase):
     def novo_chat(self, **kw):
         return self.s.api("/api/chats", {"agente": "claude", **kw})
 
+    def test_modelo_e_esforco_padrao_dos_chats_novos(self):
+        try:
+            p = self.s.api("/api/preferencias", {"novos": {
+                "claude": {"modelo": "opus", "effort": "low"},
+                "agy": {"modelo": "gemini-fake-pro-low", "effort": "high"},   # agy: the effort lives in the id
+                "codex": {"modelo": "", "effort": "bogus"},                   # nothing valid: no entry
+                "nope": {"modelo": "x"}}})
+            self.assertEqual(p["novos"], {"claude": {"modelo": "opus", "effort": "low"},
+                                          "agy": {"modelo": "gemini-fake-pro-low", "effort": ""}})
+            self.assertEqual(self.s.api("/api/estado")["padrao"]["novos"]["claude"]["modelo"], "opus")
+            c = self.novo_chat()
+            self.assertEqual((c["modelo"], c["effort"]), ("opus", "low"))
+            self.assertFalse(c.get("ajustado"))   # still an empty chat that may be thrown away
+            a = self.s.api("/api/chats", {"agente": "agy", "conta": "google"})
+            self.assertEqual((a["modelo"], a["effort"]), ("gemini-fake-pro-low", ""))
+            # a chat made with its own model, or for a terminal session, keeps what it was given
+            d = self.novo_chat(modelo="", effort="")
+            self.assertEqual((d["modelo"], d["effort"]), ("", ""))
+            e = self.novo_chat(sessao="0f5a7f6e-0000-4000-8000-000000000000")
+            self.assertEqual((e["modelo"], e["effort"]), ("", ""))
+            self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "hello"})
+            self.s.espera_parado(c["id"])
+            args = self.s.args_claude()[-1]
+            self.assertEqual(args[args.index("--model") + 1], "opus")
+            self.assertEqual(args[args.index("--effort") + 1], "low")
+            # Default again: the entry goes away and new chats leave it to the CLI
+            p = self.s.api("/api/preferencias", {"novos": {"claude": {"modelo": "", "effort": ""}}})
+            self.assertNotIn("claude", p["novos"])
+            self.assertEqual(self.novo_chat()["modelo"], "")
+            for x in (c, a, d, e):
+                self.s.api(f"/api/chats/{x['id']}/apagar", {})
+        finally:
+            self.s.api("/api/preferencias", {"novos": {"claude": {}, "agy": {}}})
+
     # ---------------------------------------------------------------- access
     def test_pagina_no_pc_tem_token_e_csp(self):
         st, corpo, cab = self.s.pedir("GET", "/", cab={"Host": f"127.0.0.1:{self.s.porta}"})
@@ -2705,6 +2739,44 @@ class TestShell(unittest.TestCase):
             # a program left in the background with the pipe open does not hold the answer
             self.assertEqual((out["c"]["codigo"], out["c"]["saida"].strip()), (0, "hi"))
             self.assertLess(out["c"]["levou"], 5)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestCotaAgy(unittest.TestCase):
+    """cota_agy, straight from the server module: each group lists its 5-hour session first, named like Claude's."""
+
+    def test_cinco_horas_primeiro(self):
+        tmp = Path(tempfile.mkdtemp(prefix="agents-web-agy-"))
+        try:
+            codigo = textwrap.dedent("""
+                import sys, json
+                sys.path.insert(0, sys.argv[1])
+                import server
+                dados = {"/usage": {"description": "info", "groups": [
+                    {"name": "Gemini Models", "description": "Models within this group: Gemini 4 Neon, Gemini 4 Carbon",
+                     "buckets": [{"id": "w", "name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": 0.84,
+                                  "reset_time": "2026-12-13T04:43:35Z"},
+                                 {"id": "5", "name": "Five Hour Limit Remaining", "window": "5h", "remaining_fraction": 0.5,
+                                  "reset_time": "2026-12-09T04:21:57Z"}]},
+                    {"name": "Claude and GPT models", "buckets": [
+                        {"id": "x", "name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": 1},
+                        {"id": "y", "name": "Five Hour Limit Remaining", "window": "5h"}]}]},
+                    "/credits": {"remaining_credits": 7}}
+                server._agy_cmd = lambda conta, cmd: dados[cmd]
+                print(json.dumps(server.cota_agy({"id": "google", "agente": "agy"})))
+            """)
+            env = {"HOME": str(tmp), "PATH": "/usr/bin:/bin", "TZ": "UTC"}
+            r = subprocess.run([sys.executable, "-c", codigo, str(SERVIDOR.parent)], env=env, capture_output=True,
+                               text=True, timeout=60)
+            out = json.loads(r.stdout.strip().splitlines()[-1])
+            g = out["grupos"]
+            self.assertEqual([x["janela"] for x in g[0]["linhas"]], ["5h", "weekly"])
+            self.assertEqual([x["nome"] for x in g[0]["linhas"]], ["5-hour session", "Weekly"])
+            self.assertEqual([x["usado"] for x in g[0]["linhas"]], [50.0, 16.0])
+            self.assertEqual(g[0]["desc"], "Models within this group: Gemini 4 Neon, Gemini 4 Carbon")
+            self.assertEqual([(x["janela"], x["usado"]) for x in g[1]["linhas"]], [("5h", 0.0), ("weekly", 0.0)])
+            self.assertEqual(out["creditos"], 7)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

@@ -5,7 +5,7 @@
  *        -lws2_32 -lshell32 -luser32 -lgdi32 -ladvapi32
  * Options: --open opens the page once the service answers (a second launch only opens the page),
  *          --quit stops a running tray and waits for it, --version prints the version.
- * https://github.com/Kxinha/Agents-Web (MIT license) */
+ * https://github.com/Kxinha/AgentsWeb (MIT license) */
 #define WIN32_LEAN_AND_MEAN
 #ifndef UNICODE
 #define UNICODE
