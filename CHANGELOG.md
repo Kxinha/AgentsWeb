@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.11.0 (2026-12-08)
+
+Added
+
+- **Default model and effort for new chats.** Settings has a new **New chats** section with a model and an
+  effort for Claude, Antigravity, Codex and Ollama. Every new chat of that AI starts with them, so you do not
+  pick them each time. The chips in a chat still change them for that chat only, and **Default** leaves it to
+  the CLI as before. The New chat window shows what each AI will start with and links to the setting.
+
+Changed
+
+- **Antigravity shows its 5-hour session like Claude and Codex.** The bar above the message box now shows
+  **5-hour session** with its meter and **Weekly** for the group of models the chat uses (Gemini, or Claude
+  and GPT), instead of only the most used limit of each group. The usage panel names the group too.
+- The GitHub repository is now `Kxinha/AgentsWeb`. Install commands, the updater and the package metadata use
+  the new address. The old one keeps redirecting, so installed copies still update.
+
 ## 2.10.0 (2026-12-05)
 
 Added

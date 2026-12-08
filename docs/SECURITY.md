@@ -102,4 +102,4 @@ always does. Details:
 ## Reporting a problem
 
 Please open a private security advisory on GitHub
-(<https://github.com/Kxinha/Agents-Web/security/advisories/new>) rather than a public issue.
+(<https://github.com/Kxinha/AgentsWeb/security/advisories/new>) rather than a public issue.

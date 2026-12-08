@@ -279,7 +279,7 @@ class TesteSemApi(unittest.TestCase):
     def test_le_a_release_pelo_site(self):
         r = self.roda("ok")
         self.assertEqual((r["d"]["ultima"], r["d"]["nova"], r["d"]["notas"]), ("9.9.9", True, "notes from GitLab"))
-        base = "https://github.com/Kxinha/Agents-Web/releases/download/v9.9.9/"
+        base = "https://github.com/Kxinha/AgentsWeb/releases/download/v9.9.9/"
         self.assertEqual(r["assets"]["Agents_Web-9.9.9-x86_64.AppImage"]["url"], base + "Agents_Web-9.9.9-x86_64.AppImage")
         self.assertEqual(r["assets"]["SHA256SUMS"]["url"], base + "SHA256SUMS")
         self.assertIn("agents-web-9.9.9-linux-x86_64.tar.gz", r["assets"])

@@ -334,7 +334,7 @@ that chat and opens the most recent one if it was on screen.
 | `uso` | GET | limits and token totals per account |
 | `contas/status`, `contas/login`, `contas/nova`, `contas/editar` | GET, POST | accounts (`contas/login` with `dispositivo: true` returns the Codex sign in `url` and `codigo`) |
 | `cli/sessoes`, `cli/lista`, `cli/renomear`, `cli/apagar`, `cli/importar` | GET, POST | terminal sessions |
-| `preferencias` | POST | default settings, including `troca_auto` (switch account at the limit), `memoria_unica` (one memory), `compactar` (Claude auto compact window) and `perm_codex` |
+| `preferencias` | POST | default settings, including `troca_auto` (switch account at the limit), `memoria_unica` (one memory), `compactar` (Claude auto compact window), `perm_codex`, `loop_reserva` and `novos` (`{agent: {modelo, effort}}`, the model and effort new chats start with; an empty pair removes it) |
 | `prompts` | POST | replace the saved prompts (`prompts`: a list of `{id, nome, texto}`, up to 200) |
 | `pedido` | POST | answer a card: a root request (password or deny), a tool (`aprovar`, `sempre`, `negar` with `motivo`), a question (`responder` with `respostas`) or a plan (`aprovar` with `modo`, or `negar`) |
 | `atualizacao?forcar=1`, `atualizar` | GET, POST | check the latest release, install it |
@@ -398,7 +398,7 @@ Every copy knows how it was installed from the `install-kind` file next to `serv
 checkout) or `windows`. Copies from 1.8 and older have no such file and count as `script`. A git checkout has
 none and is never updated.
 
-`vigia_atualizacoes` reads `api.github.com/repos/Kxinha/Agents-Web/releases/latest` (or the GitLab
+`vigia_atualizacoes` reads `api.github.com/repos/Kxinha/AgentsWeb/releases/latest` (or the GitLab
 `releases/permalink/latest` endpoint when the `source` file says `gitlab`) two minutes after start and then every
 12 hours, unless Settings says Off. The release must have the file for this kind and machine (for example
 `agents-web-2.0.0-linux-x86_64.tar.gz` or `agents-web_2.0.0_amd64.deb`). Releases are built for x86_64 only, so

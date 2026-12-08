@@ -4,7 +4,7 @@
  * Options: --open opens the page once the service answers. A second launch only opens the page.
  * --version prints the version and exits (the installer uses it to check that a prebuilt tray runs here).
  * Python: $AGENTS_WEB_PYTHON, else python/bin/python3 next to the server (the AppImage), else /usr/bin/python3.
- * https://github.com/Kxinha/Agents-Web (MIT license) */
+ * https://github.com/Kxinha/AgentsWeb (MIT license) */
 #define _GNU_SOURCE
 #include <systemd/sd-bus.h>
 #include <systemd/sd-event.h>

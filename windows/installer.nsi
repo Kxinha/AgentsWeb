@@ -1,7 +1,7 @@
 ; Agents Web installer for Windows 10 and 11 (NSIS 3). Installs for the current user, no administrator rights.
 ; makensis -DVERSION=2.0.0 -DSTAGE=<folder with AgentsWeb.exe, app\ and python\> -DOUT=<file.exe> installer.nsi
 ; Silent: /S. /UPDATE (used by the updater) and /START start Agents Web when done; /S alone does not.
-; https://github.com/Kxinha/Agents-Web (MIT license)
+; https://github.com/Kxinha/AgentsWeb (MIT license)
 Unicode true
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
@@ -85,7 +85,7 @@ Section "Agents Web"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "${APPNAME}"
   WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${REGKEY}" "Publisher" "Agents Web"
-  WriteRegStr HKCU "${REGKEY}" "URLInfoAbout" "https://github.com/Kxinha/Agents-Web"
+  WriteRegStr HKCU "${REGKEY}" "URLInfoAbout" "https://github.com/Kxinha/AgentsWeb"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\agents-web.ico"
   WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

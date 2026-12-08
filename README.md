@@ -22,7 +22,8 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 - **Call another AI.** A button in the chat header brings a second AI into the conversation: Antigravity, Codex or Claude into a chat of another AI, or another Claude account. It reads the conversation by itself, so there is nothing to explain. It can join the chat as a team (every message goes to both, under a joined theme with both marks), answer once, or debate the chat's AI by itself for a few rounds or until you stop it. **Keep only** goes on with the other AI alone, **Remove** takes it out. Each reply shows who wrote it, with its model, effort and color.
 - **Connectors and Claude in Chrome.** The MCP servers of every AI in one place, as the CLIs see them: their state, sign in (Notion and other OAuth servers, from the phone too), add and remove. Turn on Claude in Chrome per chat and Claude uses your own browser, like `/chrome` in the terminal.
 - **Several Claude accounts.** Add extra Claude logins and pick the account per chat. Each account has its own model, effort and permission choices. When one account reaches its usage limit, the chat continues the same conversation on another one, with one click or by itself. All accounts share one Claude memory.
-- **Real usage limits.** Shows session and weekly limits as reported by the CLIs themselves (Claude, Antigravity and the ChatGPT plan behind Codex), plus tokens per model.
+- **Your model and effort by default.** Pick in Settings the model and effort every new chat of each AI starts with, so you do not change them in each chat.
+- **Real usage limits.** Shows the 5-hour session and weekly limits as reported by the CLIs themselves (Claude, Antigravity and the ChatGPT plan behind Codex), right above the message box, plus tokens per model.
 - **Light on tokens.** The page is just a front end for the CLIs, with the same sessions and prompt cache as the terminal. `/clear` and `/compact` work for every AI, Claude chats compact by themselves at a context size you pick, and a chip in the token bar reminds you to compact when the context grows big.
 - **Terminal conversations.** Your existing `claude` and `agy` sessions show up in the sidebar. You can open, continue, rename or delete them, and a Claude chat can move to another working folder.
 - **Rich replies.** Markdown with tables, live previews of `html` and `svg` blocks in a sandboxed frame that follows the page theme, and inline images, videos, audio and PDFs for absolute file paths the agent mentions.
@@ -75,7 +76,7 @@ environment if you already run Ollama at a different reachable address.
 One line installs a copy for your user that updates itself without a password:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Kxinha/Agents-Web/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Kxinha/AgentsWeb/main/install.sh | bash
 ```
 
 From the GitLab mirror:
@@ -91,10 +92,10 @@ To get the system package of your distribution instead (.deb, .rpm or pacman, pi
 `--package`. It asks for your password, and updates do too:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Kxinha/Agents-Web/main/install.sh | bash -s -- --package
+curl -fsSL https://raw.githubusercontent.com/Kxinha/AgentsWeb/main/install.sh | bash -s -- --package
 ```
 
-Or download a file from the [latest release](https://github.com/Kxinha/Agents-Web/releases/latest)
+Or download a file from the [latest release](https://github.com/Kxinha/AgentsWeb/releases/latest)
 (the same files are on [GitLab](https://gitlab.com/kxinha/agents-web/-/releases)) and install it yourself:
 
 | Distribution | File | Install with |
@@ -126,7 +127,7 @@ user copy to a package (or back) keeps chats and settings.
 In PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/Kxinha/Agents-Web/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Kxinha/AgentsWeb/main/install.ps1 | iex
 ```
 
 From the GitLab mirror:
@@ -353,6 +354,7 @@ in the page moves to the new branch, and the original conversation stays in Clau
 
 Settings covers the appearance (Dark, Void, Light or System theme, chat width, text size, smooth scrolling, auto
 scroll, the chat list and animations),
+**New chats** (the model and effort each AI's new chats start with; Default leaves it to the CLI),
 saved prompts, the alert when a reply is ready (chime, vibration and notification), the dictation language,
 **Tokens** (the context size at which Claude chats compact by themselves, 300k by default),
 **Rich replies** (a short hint that tells agents about the previews, about 140 tokens),

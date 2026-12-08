@@ -468,6 +468,7 @@ body[data-tema=claude] .m.a .corpo{font-size:calc(15.5px*var(--fs));line-height:
 .lres-l .num{color:var(--mu);font-size:12px;width:16px;text-align:center}
 .lres-l select{flex:1 1 130px;min-width:0;width:auto}
 .lres-l .btn{padding:5px 7px}
+.lres-l .nome-ag{font-size:13px;font-weight:600;min-width:84px}
 .cab-m .auto{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--p3);color:var(--mu)}
 .pk.lim .ctx{display:block;margin-top:8px;color:var(--mu)}
 .pk.lim .auto-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;color:var(--mu);font-size:12px}
@@ -888,7 +889,7 @@ body.trabalhando .loop-b .lp-roda{animation-duration:1.4s}
 .escolha-conta:enabled:hover,.escolha-conta:focus-visible{border-color:var(--acs);background:var(--tint)}
 .escolha-conta:disabled{opacity:.6;cursor:default}
 .conta-info{flex:1;min-width:0}.conta-info b,.conta-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.conta-info small{color:var(--mu)}.iniciar-conta{font-size:12px;color:var(--acs);font-weight:600}
+.conta-info small{color:var(--mu)}.conta-info small.padrao-novo{color:var(--acs)}.iniciar-conta{font-size:12px;color:var(--acs);font-weight:600}
 body:not(.void):not(.com-mensagens) #fundo :is(.clawd-w,.ag-w,.cx-w,.ol-w){display:none}
 .chip-sel.acesso-total{color:var(--am);border-color:var(--am)}
 .chip-sel.acesso-total select{color:inherit}
@@ -1693,7 +1694,32 @@ function janelas(info){
   if(w[k]?.utilization!=null)out.push({n,p:Math.round(w[k].utilization*1000)/10,z:w[k].resetsAt,cinco:k==="five_hour"});
  return out;
 }
-function resumoConta(c){
+/* Antigravity counts its limits per group of models ("Gemini Models", "Claude and GPT models"), each with a
+   5-hour session and a weekly window. The group that matters is the one of the model the chat runs on (agy's
+   default model when it picks none): its description lists the models, else the group named after the family */
+function grupoAgy(gs,modelo){
+ if(!gs||!gs.length)return null;
+ const a=modelo?agyDe(modelo):agyPadrao(),f=a&&familiasAgy().find(x=>x.id===a.f);
+ const nome=((f&&f.nome)||"").toLowerCase().trim();
+ const lista=g=>((g.desc||"").split(":").slice(1).join(":")).toLowerCase().split(",").map(x=>x.trim()).filter(Boolean);
+ if(nome){
+  const g1=gs.find(g=>lista(g).includes(nome))||gs.find(g=>lista(g).some(x=>x.includes(nome)||nome.includes(x)));
+  if(g1)return g1;
+ }
+ /* not in any list: the group named after the model's first word (gemini-..., claude-..., gpt-...) */
+ const p=(nome||modelo||"").toLowerCase().split(/[\s-]+/)[0];
+ return(p&&gs.find(g=>(g.nome||"").toLowerCase().split(/[\s,]+/).includes(p)))||gs[0];
+}
+const nomeGrupo=g=>(g&&g.nome||"").replace(/ models$/i,"");
+/* the model a usage readout should follow for an account: the live reply's, the open chat's or its guest's */
+function modeloDaConta(id){
+ const vv=CHAT&&CHAT.vivo;
+ if(VIVO&&vv&&vv.conta===id)return vv.modelo||"";
+ if(CHAT&&CHAT.conta===id)return CHAT.modelo||"";
+ if(CHAT&&CHAT.convidado&&CHAT.convidado.conta===id)return CHAT.convidado.modelo||"";
+ return"";
+}
+function resumoConta(c,modelo){
  const L=limiteConta(c);
  if(c.agente==="claude"){
   const ls=new Map((L?.linhas||[]).filter(x=>x.janela==="5h"||/All models/.test(x.nome)).map(x=>{
@@ -1708,7 +1734,11 @@ function resumoConta(c){
  }
  if(c.agente==="codex")return{ls:janelasCodex(c,L),erro:L?.erro};
  if(c.agente==="ollama")return{ls:[],erro:L?L.erro:null,local:true};
- if(L&&L.grupos&&L.grupos.length)return{ls:L.grupos.map(g=>{const b=[...g.linhas].sort((a,b)=>b.usado-a.usado)[0];return b&&{n:g.nome.replace(/ models$/i,"")+" · "+b.nome,p:b.usado,z:b.reinicia,cinco:b.janela==="5h",quando:L.quando,antigo:L.antigo}}).filter(Boolean),erro:L.antigo?L.erro:null};
+ if(L&&L.grupos&&L.grupos.length){
+  const g=grupoAgy(L.grupos,modelo===undefined?modeloDaConta(c.id):modelo);
+  const ls=(g.linhas||[]).map(x=>({n:x.janela==="5h"?"5-hour session":x.janela==="weekly"?"Weekly":x.nome,p:x.usado,z:x.reinicia,cinco:x.janela==="5h",quando:L.quando,antigo:L.antigo}));
+  return{ls:ls.sort((a,b)=>Number(b.cinco)-Number(a.cinco)),erro:L.antigo?L.erro:null,grupo:nomeGrupo(g)};
+ }
  return{ls:[],erro:L?L.erro:null};
 }
 const nivel=p=>p>=90?"critico":p>=70?"alto":"";
@@ -1725,7 +1755,7 @@ function desenharUso(){
   if(!r.ls.length&&s.logado===false)continue;
   const m=el("div",{class:"medidor",style:"cursor:pointer",title:"Open usage details",onclick:()=>dlgUso("limites")});
   const tit=el("b",{});tit.append(avatar(c.agente),c.nome);
-  m.append(el("div",{class:"lin"},tit,el("span",{class:"v"},r.erro&&!r.ls.length?"No data":"")));
+  m.append(el("div",{class:"lin"},tit,el("span",{class:"v",title:r.grupo?"Limits of the "+r.grupo+" models":null},r.erro&&!r.ls.length?"No data":r.grupo||"")));
   for(const j of r.ls)m.append(campoUso(j,estadoCincoHoras(c,j,limiteConta(c))));
   corpo.append(m);
  }
@@ -2031,7 +2061,7 @@ async function sairDuo(){
 }
 async function salvarCfg(campo,valor){if(!CHAT)return;const d=typeof campo==="object"?campo:{[campo]:valor};
  if(CHAT.agente==="agy")delete d.effort;   // Antigravity's effort lives in its model id
- try{CHAT=Object.assign(CHAT,await api(`/api/chats/${CHAT.id}/config`,d));desenharCab();carregarEstado()}catch(e){toast(cap(e.message))}}
+ try{CHAT=Object.assign(CHAT,await api(`/api/chats/${CHAT.id}/config`,d));desenharCab();desenharCotasBarra();carregarEstado()}catch(e){toast(cap(e.message))}}
 $("#titulo").onchange=e=>salvarCfg("titulo",e.target.value.trim()||"New chat");
 [...$("#agSeg").children].forEach(b=>b.onclick=async()=>{
  const ag=b.dataset.a;if(CHAT&&CHAT.agente===ag)return;
@@ -2453,8 +2483,7 @@ function desenharCotasBarra(){
  const B=$("#barraCotas"),id=VIVO?.conta||CHAT?.conta,c=EST.contas.find(x=>x.id===id);
  if(B.dataset.conta!==(id||"")){B.replaceChildren();B.dataset.conta=id||""}
  if(!c){B.replaceChildren();return}
- const L=limiteConta(c),ls=resumoConta(c).ls;
- const janelas=(c.agente==="agy"?[...ls].sort((a,b)=>b.p-a.p):ls).slice(0,2);
+ const L=limiteConta(c),r=resumoConta(c),janelas=r.ls.slice(0,2);
  if(B.children.length!==janelas.length||janelas.some((j,i)=>B.children[i]?.dataset.janela!==j.n)){
   B.replaceChildren(...janelas.map(j=>{
    const d=el("span",{class:"st1"+(j.cinco?" cota-5h":""),"data-janela":j.n},
@@ -2470,7 +2499,7 @@ function desenharCotasBarra(){
  janelas.forEach((j,i)=>{
   const d=B.children[i],valor=d.querySelector("b"),texto=j.p==null?"—":fmtP(j.p);
   const s=estadoCincoHoras(c,j,L);
-  d.title=[j.z?"Resets "+diaHora(j.z):"",s?.quando?"Updated "+quando(s.quando):"",s?.nota].filter(Boolean).join(" · ");
+  d.title=[r.grupo?r.grupo+" models":"",j.z?"Resets "+diaHora(j.z):"",s?.quando?"Updated "+quando(s.quando):"",s?.nota].filter(Boolean).join(" · ");
   if(j.cinco){
    d.classList.toggle("uso-atualizando",!!s?.ocupado);
    d.setAttribute("aria-busy",String(!!s?.ocupado));
@@ -2881,7 +2910,8 @@ async function novoChat(agente,conta,origem){
  agente=agente||(CHAT?CHAT.agente:TEMA||"claude");
  const local=agente==="ollama"&&EST.contas.find(c=>c.agente===agente&&(!conta||c.id===conta));
  if(local&&!ollamaPronto(local.status)){configurarOllama(local,()=>novoChat(agente,conta,origem));return null}
- if(vazioDescartavel(CHAT)&&CHAT.agente===agente&&(!conta||CHAT.conta===conta)){$("#lado").classList.remove("aberto");$("#txt").focus();return CHAT}
+ const pn=padraoNovo(agente)||{modelo:"",effort:""};
+ if(vazioDescartavel(CHAT)&&CHAT.agente===agente&&(!conta||CHAT.conta===conta)&&(CHAT.modelo||"")===pn.modelo&&(CHAT.effort||"")===(pn.effort||"")){$("#lado").classList.remove("aberto");$("#txt").focus();return CHAT}
  const c=await api("/api/chats",{agente,conta:conta||(CHAT&&CHAT.agente===agente?CHAT.conta:undefined)});
  if(!CHAT&&pendentes().length){
   const lista=pendentes();anexosPendentes.delete(null);
@@ -2901,10 +2931,15 @@ $("#novoBtn").onclick=()=>{
   const info=el("span",{class:"conta-info"},el("b",{},nome));
   const status=ollama?estadoOllama(s):s?.falta?"Not installed":s?(s.logado?(s.email||"Signed in")+(s.plano?" · "+cap(s.plano):""):"Not signed in"):"";
   if(status)info.append(el("small",{},status));
+  const tp=!setup&&!s?.falta&&textoPadrao(ct.agente);
+  if(tp)info.append(el("small",{class:"padrao-novo"},tp));
   bt.append(avatar(ct.agente,true),info,el("span",{class:"iniciar-conta"},setup?"Set up":"Start"));
   if(!ollama&&s?.falta)bt.lastChild.hidden=true;
   B.append(bt);
  }
+ const ln=el("button",{class:"btn ghost txt",style:"margin-top:4px"});ln.innerHTML=ic("cpu",13)+"Default model and effort";
+ ln.onclick=()=>{ajustes();$("#ajNovos")?.scrollIntoView({block:"start"})};
+ B.append(el("div",{style:"display:flex;justify-content:flex-end"},ln));
 };
 $("#chamaBtn").onclick=()=>dlgChamar();
 function dlgChamar(preferida){
@@ -3138,6 +3173,8 @@ function ajustes(){
  linha("Animations","Mascot, logo and thinking motion",tog(!document.body.classList.contains("sem-anim"),v=>{document.body.classList.toggle("sem-anim",!v);LS.set("semanim",v?"0":"1")}));
  {const b=el("button",{class:"btn sm"});b.innerHTML=ic("teclado",14)+"Show";b.onclick=dlgAtalhos;linha("Keyboard shortcuts","Ctrl+/ or ? shows them at any time",b)}
  {const b=el("button",{class:"btn sm"});b.innerHTML=ic("bolt",14)+"Manage";b.onclick=()=>editarPrompts();linha("Saved prompts",plural((EST.prompts||[]).length,"prompt")+" · type / in an empty message to use one, next to the commands",b)}
+ sec("New chats");B.lastChild.id="ajNovos";
+ editarNovos(B);
  sec("When a reply is ready");
  linha("Sound","Short chime when you are not looking at that chat",tog(LS.get("som","1")==="1",v=>{LS.set("som",v?"1":"0");if(v){somAtivo();bip()}}));
  if(navigator.vibrate)linha("Vibrate","On phones",tog(LS.get("vibrar","1")==="1",v=>LS.set("vibrar",v?"1":"0")));
@@ -3190,6 +3227,45 @@ function ajustes(){
  B.append(vi);
  if(U.erro)vi.append(el("p",{class:"nota",style:"color:var(--er)"},"The last update failed: "+U.erro));
  if(U.nova&&U.ultima)api("/api/atualizacao").then(u=>mostraAtualizacao(u,vi,vn)).catch(()=>{});
+}
+/* The model and effort every new chat of each AI starts with (padrao.novos). Default leaves it to the CLI, as
+   before. A chat can still change both with its chips; chats that already exist keep what they have */
+function padraoNovo(ag){const x=(EST.padrao.novos||{})[ag];return x&&(x.modelo||x.effort)?x:null}
+function textoPadrao(ag){
+ const x=padraoNovo(ag);if(!x)return"";
+ const e=valorEsforco(ag,x.modelo,x.effort),m=valorModelo(ag,x.modelo);
+ const mn=ag==="agy"?((familiasAgy().find(f=>f.id===m)||{}).nome||(m?nomeModelo(m):"")):m?nomeModelo(m):"";
+ return[mn||"Default model",e&&nomeNivel(e)].filter(Boolean).join(" · ");
+}
+function editarNovos(B){
+ const cs=EST.contas||[],box=el("div",{class:"lres novos"});
+ B.append(el("p",{class:"nota",style:"margin:-2px 0 8px"},"Every new chat starts with this model and effort, so you do not have to pick them each time. The chips in a chat still change them for that chat only."),box);
+ const pinta=()=>{box.textContent="";
+  for(const a of["claude","agy","codex","ollama"]){
+   const conta=(cs.find(c=>c.agente===a)||{}).id;if(!conta)continue;
+   const x=padraoNovo(a)||{modelo:"",effort:""};
+   const mo=el("select",{class:"campo","aria-label":CURTO[a]+" model for new chats"}),ef=el("select",{class:"campo","aria-label":CURTO[a]+" effort for new chats"});
+   const ms=listaModelos(a,conta),vm=valorModelo(a,x.modelo);
+   if(vm&&!ms.some(m=>m[0]===vm))ms.push([vm,nomeModelo(vm)]);
+   for(const[v,n]of ms)mo.append(el("option",{value:v},n));mo.value=vm;
+   const es=esforcosDe(a,a==="agy"?x.modelo:vm,conta)||[];
+   for(const[v,n]of es)ef.append(el("option",{value:v},n));
+   const ve=valorEsforco(a,x.modelo,x.effort);
+   if(ve&&!es.some(e=>e[0]===ve))ef.append(el("option",{value:ve},nomeNivel(ve)));
+   ef.value=ve;ef.hidden=!ef.options.length;
+   const muda=async e=>{
+    const j=a==="agy"&&e.target===mo&&!mo.value?{modelo:"",effort:""}:juntaModelo(a,mo.value,ef.hidden?"":ef.value,conta);
+    const v={modelo:j.modelo||"",effort:a==="agy"?"":j.effort||""};
+    try{EST.padrao=await api("/api/preferencias",{novos:{[a]:v}});const t=textoPadrao(a);toast(`New ${CURTO[a]} chats: `+(t||"the CLI's default"))}catch(e){toast(cap(e.message))}
+    pinta()};
+   mo.onchange=ef.onchange=muda;
+   box.append(el("div",{class:"lres-l"},avatar(a),el("span",{class:"nome-ag"},CURTO[a]),mo,ef));
+  }
+  if(!box.children.length)box.append(el("p",{class:"nota"},"Add an account first (Accounts)."));
+ };
+ const rp=()=>{if(!box.isConnected)return document.removeEventListener("modelos",rp);pinta()};
+ document.addEventListener("modelos",rp);dlg.addEventListener("close",()=>document.removeEventListener("modelos",rp),{once:true});
+ pinta();
 }
 /* Keep the loop going with another AI: the switch and the ordered list of AIs (account, model, effort) a
    loop moves to when a run stops at the usage limit */

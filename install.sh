@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Agents Web installer for Linux: Debian, Ubuntu and derivatives, Fedora, RHEL/Alma/Rocky, openSUSE and Arch.
 #
-#   curl -fsSL https://raw.githubusercontent.com/Kxinha/Agents-Web/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Kxinha/AgentsWeb/main/install.sh | bash
 #   curl -fsSL https://gitlab.com/kxinha/agents-web/-/raw/main/install.sh | bash -s -- --gitlab
 #
 # By default it installs a copy for your user (in ~/.local, it updates itself without a password).
@@ -18,10 +18,10 @@
 #   --from <dir>        install from an unpacked release or a checkout (used by updates)
 #
 # Every download is checked against the SHA256SUMS file of the release.
-# https://github.com/Kxinha/Agents-Web (MIT license)
+# https://github.com/Kxinha/AgentsWeb (MIT license)
 set -euo pipefail
 
-GH_REPO="Kxinha/Agents-Web"
+GH_REPO="Kxinha/AgentsWeb"
 GL_REPO="kxinha/agents-web"
 APP="$HOME/.local/opt/agents-web"
 SYS_APP="/usr/lib/agents-web"
