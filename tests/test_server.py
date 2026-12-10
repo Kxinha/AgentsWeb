@@ -173,7 +173,8 @@ FAKE_CLAUDE = textwrap.dedent(f"""\
             if d is None:
                 sys.exit(5)
             interrompido(d)
-    reply = "echo: " + prompt.strip().splitlines()[0]
+    # (a loop run: the task, not the note in front of it, which names the stop marker)
+    reply = "echo: " + prompt.strip().splitlines()[-1 if prompt.startswith("[Agents Web loop") else 0]
     if prompt.startswith("ask tool"):
         r = pede("Bash", {{"command": "ls /"}}, "r1")
         reply = "tool " + r["behavior"] + (": " + r["message"] if r.get("message") else "")
@@ -2279,6 +2280,82 @@ class TestServidor(unittest.TestCase):
         # that run did not schedule another one: the loop is over
         self.assertNotIn("loop", chat)
         self.assertIn("did not schedule", chat["ultimo_loop"]["motivo"])
+
+    def _espera_msgs(self, cid, n, seg=15):
+        fim = time.time() + seg
+        while time.time() < fim:
+            c = self.s.api(f"/api/chats/{cid}")
+            if len(c["mensagens"]) >= n:
+                return c
+            time.sleep(0.1)
+        self.fail(f"fewer than {n} messages after {seg} s")
+
+    def test_loop_seguido_roda_assim_que_a_resposta_acaba(self):
+        for c in (self.chat_codex(), self.novo_chat()):
+            with self.subTest(c["agente"]):
+                self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop now slow work"})
+                chat = self._espera_msgs(c["id"], 6, 25)
+                ms = chat["mensagens"]
+                self.assertEqual([m.get("loop") for m in ms[:5:2]], [1, 2, 3])
+                for i in (2, 4):   # no watcher wait between the end of a reply and the next run
+                    self.assertLess(ms[i]["ts"] - ms[i - 1]["ts"] - ms[i - 1].get("duracao", 0), 2.5)
+                self.assertEqual((chat["loop"]["fonte"], chat["loop"]["seguido"]), ("web", True))
+                # stopping during a run ends it for good
+                self.assertTrue(self.s.api(f"/api/chats/{c['id']}/loop", {"parar": True})["ok"])
+                n = len(self.s.espera_parado(c["id"])["mensagens"])
+                time.sleep(6)
+                chat = self.s.api(f"/api/chats/{c['id']}")
+                self.assertEqual(len(chat["mensagens"]), n)
+                self.assertNotIn("loop", chat)
+        self.assertIn("back to back", self.prompts_codex()[-1])
+        self.assertIn("back to back", self.s.stdin_claude()[-1]["message"]["content"])
+
+    def test_loop_seguido_termina_quando_a_ia_diz(self):
+        c = self.chat_codex()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop now stop the loop"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertNotIn("loop", chat)
+        self.assertEqual(len(chat["mensagens"]), 2)
+        self.assertIn("done", chat["ultimo_loop"]["motivo"])
+        with self.assertRaises(Exception):
+            self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop now"})
+
+    def test_loop_seguido_no_botao_e_nas_preferencias(self):
+        c = self.chat_codex()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop slow loop again"})
+        self.assertGreater(self.s.espera_parado(c["id"])["loop"]["proximo"], time.time() + 200)
+        # it was waiting 5 minutes: the button runs it now, and again after that
+        self.s.api(f"/api/chats/{c['id']}/loop", {"seguido": True})
+        self._espera_msgs(c["id"], 6, 25)
+        # off again: the waiting time is back
+        self.s.api(f"/api/chats/{c['id']}/loop", {"seguido": False})
+        self.assertGreater(self.s.espera_parado(c["id"])["loop"]["proximo"], time.time() + 200)
+        self.s.api(f"/api/chats/{c['id']}/loop", {"parar": True})
+        self.s.api("/api/preferencias", {"loop_seguido": True})
+        try:
+            c = self.chat_codex()
+            self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop slow loop again"})
+            self._espera_msgs(c["id"], 4, 20)
+            self.s.api(f"/api/chats/{c['id']}/loop", {"parar": True})
+            self.s.espera_parado(c["id"])
+            # Claude's own /loop: its wakeup in 2 minutes goes out at once
+            c = self.novo_chat()
+            self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "schedule wakeup please"})
+            chat = self._espera_msgs(c["id"], 3, 10)
+            self.assertEqual(chat["mensagens"][2]["texto"], "/loop check the build")
+            # an interval is yours: it keeps its time
+            c = self.chat_codex()
+            self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop 10m work"})
+            self.assertGreater(self.s.espera_parado(c["id"])["loop"]["proximo"], time.time() + 500)
+        finally:
+            self.s.api("/api/preferencias", {"loop_seguido": False})
+
+    def test_parar_o_loop_durante_uma_volta_do_claude_vale(self):
+        c = self.novo_chat()
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "schedule wakeup slow"})
+        time.sleep(0.5)
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "/loop stop"})
+        self.assertNotIn("loop", self.s.espera_parado(c["id"]))
 
     def test_loop_segue_com_outra_ia_no_limite(self):
         limitado = self.s.dir_conta("claude1") / "limitado"
