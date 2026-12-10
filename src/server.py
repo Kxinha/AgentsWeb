@@ -8,7 +8,7 @@ import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html,
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.11.0"
+VERSAO = "2.12.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -1284,6 +1284,7 @@ class Execucao:
         self.trava_in = threading.Lock()
         self.iniciou = False
         self.loop_pedido = None   # what a /loop asked for in this reply (ScheduleWakeup, CronCreate, <<loop ...>>)
+        self.loop_parado = False  # you stopped the loop during this reply: what it still asks for does not bring it back
         self.agendas = {}         # tool_use id -> input of a ScheduleWakeup / CronCreate / CronDelete call
 
     def emite(self, ev):
@@ -1326,6 +1327,9 @@ class Execucao:
                 extra.append(DICA_PK)
             if not self.conv:
                 extra.append(DICA_LOOP)
+                lp = c.get("loop")
+                if (seguido_ligado(lp) and lp.get("fonte") != "web") if lp else CFG["padrao"].get("loop_seguido"):
+                    extra.append(DICA_LOOP_SEGUIDO)
             if extra:
                 cmd += ["--append-system-prompt", " ".join(extra)]
             return cmd, "json"
@@ -2106,7 +2110,7 @@ class Execucao:
             try:
                 # a message you queued goes first; the debate picks up after its reply
                 self.segue = (self.seguir_duo and seguir_duo(self.chat_id, self)) or proxima_fila(self.chat_id, self) \
-                    or seguir_debate(self.chat_id, self)
+                    or seguir_debate(self.chat_id, self) or seguir_loop(self.chat_id, self)
             except Exception as e:
                 print(f"chat {self.chat_id}: next turn failed: {e!r}", flush=True)
         elif existe and not self.parado and not self.conv and self.msg.get("loop_rodada") and limite_no_erro(self):
@@ -2832,8 +2836,9 @@ def comandos(agente, conta):
     if agente != "claude":
         web.append({"nome": "compact", "desc": "Summarize the conversation into a fresh session (saves tokens)",
                     "fonte": "web"})
-    web += [{"nome": "loop", "args": "[5m|1h] <prompt>",
-             "desc": "Keep working by itself: the prompt runs again every 5m, 1h... or at the AI's own pace. "
+    web += [{"nome": "loop", "args": "[now|5m|1h] <prompt>",
+             "desc": "Keep working by itself: the prompt runs again as soon as the reply ends (now), every 5m, 1h... "
+                     "or at the AI's own pace. "
                      "/loop stop ends it", "fonte": "web" if agente != "claude" else "cli"},
             {"nome": "model", "args": "<model>", "desc": "Model of this chat", "fonte": "web"}]
     if agente != "ollama":
@@ -2863,12 +2868,19 @@ def comandos(agente, conta):
 
 DICA_LOOP = ("Agents Web keeps /loop wakeups (ScheduleWakeup) and CronCreate jobs alive after this CLI process exits "
              "and sends their prompt at the right time, so they do not die with the session.")
+DICA_LOOP_SEGUIDO = ("The user set /loop in this chat to run back to back: the next run starts as soon as your reply "
+                     "ends, whatever delay you give ScheduleWakeup. So do not leave work for later to wait for time to "
+                     "pass: wait inside the run when something needs time, and end the loop when the task is done.")
 LOOP_MARCA = re.compile(r"<<\s*loop\s+(stop|next\s*=\s*(\d{1,4}))\s*>>", re.I)
 NOTA_LOOP_RITMO = ("[Agents Web loop, run {n}. Work on the task below. When this run is done, end your reply with "
                    "<<loop next=M>> to run again in M minutes (1 to 60, longer when nothing is changing), or with "
                    "<<loop stop>> when the task is finished or needs the user.]\n\n")
 NOTA_LOOP_FIXO = ("[Agents Web loop, run {n}, every {cada}. Work on the task below. If the task is finished or "
                   "needs the user, end your reply with <<loop stop>>.]\n\n")
+NOTA_LOOP_SEGUIDO = ("[Agents Web loop, run {n}, back to back: the next run starts as soon as this reply ends. Work on the "
+                     "task below, do not schedule wakeups or cron jobs for it. If the task is finished or needs the "
+                     "user, end your reply with <<loop stop>>.]\n\n")
+SEGUIDO_RE = re.compile(r"^(?:now|0\s*(?:s|sec|m|min|h))(?:\s+|$)", re.I)   # /loop now <task>
 INTERVALO_RE = re.compile(r"^(?:every\s+)?(\d{1,4})\s*(s|sec|secs|seconds?|m|min|mins|minutes?|h|hrs?|hours?|d|days?)\b\s*",
                           re.I)
 RESUMO_PEDIDO = ("Summarize our whole conversation so far for a fresh session that will start from this summary "
@@ -2990,21 +3002,26 @@ def tratar_comando(cid, texto, substitui=None):
                 gravar_chat(c)
                 raise
             return {"ok": True, "rodando": True}
-        if nome == "loop" and ag != "claude":
+        seguido = bool(SEGUIDO_RE.match(arg))
+        if nome == "loop" and (ag != "claude" or seguido):   # Claude's own /loop cannot run back to back
             if not arg:
                 raise ValueError("write what to do, e.g. /loop 30m run the tests and fix what fails")
-            seg, tarefa = _intervalo(arg)
+            seg, tarefa = (0, SEGUIDO_RE.sub("", arg, count=1).strip()) if seguido else _intervalo(arg)
             if not tarefa:
-                raise ValueError("write what to do after the interval, e.g. /loop 30m run the tests")
+                raise ValueError(f"write what to do after the interval, e.g. /loop {'now' if seguido else '30m'} run the tests")
             if seg:
                 seg = max(60, seg)
             agora = time.time()
             c["loop"] = {"modo": "intervalo" if seg else "ritmo", "prompt": tarefa[:4000], "intervalo": seg,
                          "proximo": agora + seg if seg else 0, "inicio": agora, "expira": agora + LOOP_DIAS * 86400,
                          "voltas": 1, "fonte": "web", "erros": 0}
+            if seguido:
+                c["loop"]["seguido"] = True
+            seguido = c["loop"]["nota_seguido"] = seguido_ligado(c["loop"])
             gravar_chat(c)
             LOOPS[cid] = c["loop"]["proximo"]
-            nota = NOTA_LOOP_FIXO.format(n=1, cada=_fmt_intervalo(seg)) if seg else NOTA_LOOP_RITMO.format(n=1)
+            nota = (NOTA_LOOP_SEGUIDO.format(n=1) if seguido else
+                    NOTA_LOOP_FIXO.format(n=1, cada=_fmt_intervalo(seg)) if seg else NOTA_LOOP_RITMO.format(n=1))
             if ocupado:
                 c.setdefault("fila", []).append({"texto": tarefa, "ts": agora, "anexos": [], "real": nota + tarefa})
                 gravar_chat(c)
@@ -3019,7 +3036,8 @@ def tratar_comando(cid, texto, substitui=None):
 # interval). In print mode the CLI exits when the reply ends and its timers die with it, so Agents Web keeps
 # the schedule in the chat (chat["loop"]) and sends the prompt at that time: it survives restarts, and the page
 # shows the next run with a Stop button. agy and Codex get the same through /loop here, with <<loop next=M>>
-# or <<loop stop>> at the end of a reply.
+# or <<loop stop>> at the end of a reply. A loop can also run back to back (/loop now, the loop bar or
+# Settings): the next run starts when the reply ends, whatever the schedule says.
 LOOP_DIAS = 7          # like the CLI's recurring jobs: a loop ends by itself after a week
 LOOP_ERROS = 3         # runs in a row that failed before the loop stops
 LOOPS = {}             # chat id -> next run (0: waiting for the AI to say when)
@@ -3086,8 +3104,32 @@ def proximo_cron(expr, depois):
     raise ValueError("this cron expression never matches")
 
 
+def seguido_ligado(lp):
+    """The next run of this loop starts as soon as a reply ends: the loop's own switch, else (for a loop at the
+    AI's own pace) the one in Settings. A job that runs once keeps its time."""
+    if lp.get("unica"):
+        return False
+    if isinstance(lp.get("seguido"), bool):
+        return lp["seguido"]
+    return lp.get("modo") == "ritmo" and bool(CFG["padrao"].get("loop_seguido"))
+
+
+def seguir_loop(cid, atual):
+    """Called by the reply that ends, before its "fim" event: a back to back loop goes on right away, without
+    waiting for the watcher."""
+    with trava:
+        try:
+            lp = ler_chat(cid).get("loop")
+        except (FileNotFoundError, ValueError):
+            return False
+        return bool(lp and seguido_ligado(lp) and disparar_loop(cid, atual))
+
+
 def para_loop(cid, motivo, c=None):
     with trava:
+        ex = EXECS.get(cid)
+        if ex and not ex.acabou:
+            ex.loop_parado = True
         c = c or ler_chat(cid)
         lp = c.pop("loop", None)
         LOOPS.pop(cid, None)
@@ -3106,6 +3148,10 @@ def loop_aplica(atual, ex):
     cid = atual["id"]
     lp, ped = atual.get("loop"), ex.loop_pedido
     agora = time.time()
+    if ex.loop_parado:
+        return   # you ended its loop (a loop set after that is a new one)
+    if ped and ped.get("fonte") == "claude" and lp and lp.get("fonte") == "web" and seguido_ligado(lp):
+        ped = None   # Claude scheduled a wakeup anyway: this loop needs none
     if ped and ped.get("parar"):
         if lp and (not ped.get("job") or not lp.get("job") or ped["job"] == lp.get("job")):
             atual.pop("loop", None)
@@ -3117,7 +3163,7 @@ def loop_aplica(atual, ex):
         novo = dict(lp or {})
         if not lp or lp.get("modo") != ped["modo"] or (ped.get("prompt") and ped.get("prompt") != lp.get("prompt")):
             novo = {"inicio": agora, "expira": agora + LOOP_DIAS * 86400, "voltas": (lp or {}).get("voltas", 1),
-                    **{k: lp[k] for k in ("reserva", "tentadas_ia") if lp and k in lp}}
+                    **{k: lp[k] for k in ("reserva", "tentadas_ia", "seguido") if lp and k in lp}}
         novo.update({k: v for k, v in ped.items() if k != "atraso"})
         novo.setdefault("prompt", (lp or {}).get("prompt", ""))
         novo["erros"] = 0
@@ -3131,6 +3177,8 @@ def loop_aplica(atual, ex):
                 return
         if not novo.get("prompt"):
             return
+        if seguido_ligado(novo) and not ex.parado and not ex.msg.get("erro"):
+            novo["proximo"] = agora
         atual["loop"] = novo
         LOOPS[cid] = novo["proximo"]
         return
@@ -3152,6 +3200,15 @@ def loop_aplica(atual, ex):
         return
     if not falhou:
         lp["erros"] = 0
+        if seguido_ligado(lp):
+            # Claude's own loop goes on only when it scheduled the next run (it ends by not doing so)
+            if lp.get("fonte") == "web" or lp.get("proximo") or lp.get("modo") != "ritmo":
+                lp["proximo"] = LOOPS[cid] = agora
+                return
+        elif lp.get("nota_seguido") and lp.get("modo") == "ritmo" and not lp.get("proximo") and ex.msg.get("loop_rodada"):
+            # back to back was turned off during this run, which was not asked when to run again
+            lp["proximo"] = LOOPS[cid] = agora + 600
+            return
     if lp.get("modo") == "ritmo" and not lp.get("proximo") and ex.msg.get("loop_rodada"):
         # a run at its own pace that did not schedule the next one: the AI ended the loop. A run you
         # stopped ends it too, nothing would ever say when to run again
@@ -3299,7 +3356,8 @@ def nome_reserva(x):
     return " · ".join(p for p in (NOME_AG.get(ag, ag), m, e.capitalize() if e else "") if p)
 
 
-def disparar_loop(cid):
+def disparar_loop(cid, substitui=None):
+    """Sends the next run of a loop that is due. True when it went out."""
     with trava:
         try:
             c = ler_chat(cid)
@@ -3315,7 +3373,7 @@ def disparar_loop(cid):
             LOOPS[cid] = lp.get("proximo") or 0
             return
         ex = EXECS.get(cid)
-        if ex and not ex.acabou:
+        if ex and not ex.acabou and ex is not substitui:
             return   # it runs after the reply that is on now
         if agora > float(lp.get("expira") or agora + 1):
             para_loop(cid, f"the loop ended after {LOOP_DIAS} days", c)
@@ -3347,16 +3405,19 @@ def disparar_loop(cid):
         LOOPS[cid] = lp.get("proximo", 0) if c.get("loop") else None
         if LOOPS[cid] is None:
             LOOPS.pop(cid, None)
+        seguido = lp["nota_seguido"] = seguido_ligado(lp)
         gravar_chat(c)
         tarefa = lp.get("prompt", "")
         real = tarefa
         if lp.get("fonte") == "web":
-            real = (NOTA_LOOP_FIXO.format(n=n, cada=_fmt_intervalo(int(lp.get("intervalo") or 600)))
+            real = (NOTA_LOOP_SEGUIDO.format(n=n) if seguido else
+                    NOTA_LOOP_FIXO.format(n=n, cada=_fmt_intervalo(int(lp.get("intervalo") or 600)))
                     if lp["modo"] == "intervalo" else
                     NOTA_LOOP_FIXO.format(n=n, cada=f"schedule {lp.get('cron', '')}") if lp["modo"] == "cron" else
                     NOTA_LOOP_RITMO.format(n=n)) + tarefa
         try:
-            enviar(cid, tarefa, [], auto=True, prompt_real=real, loop=n)
+            enviar(cid, tarefa, [], substitui, auto=True, prompt_real=real, loop=n)
+            return True
         except Exception as e:
             print(f"chat {cid}: loop run failed to start: {e!r}", flush=True)
             loop_nao_comecou(cid, n, str(e))
@@ -3397,7 +3458,7 @@ def vigia_loops():
         except Exception:
             pass
     while True:
-        time.sleep(15)
+        time.sleep(5)
         agora = time.time()
         for cid, quando in list(LOOPS.items()):
             if quando and quando <= agora:
@@ -6608,7 +6669,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if partes == ["preferencias"] and metodo == "POST":
             d = self.corpo_json()
             with trava:
-                for k in ("dica", "root", "titulos", "troca_auto", "memoria_unica", "chrome"):
+                for k in ("dica", "root", "titulos", "troca_auto", "memoria_unica", "chrome", "loop_seguido"):
                     if k in d:
                         CFG["padrao"][k] = bool(d[k])
                 if d.get("atualizar") in ("auto", "avisar", "nao"):
@@ -6720,6 +6781,23 @@ class H(http.server.BaseHTTPRequestHandler):
                         c["loop"]["reserva"] = d["reserva"]
                         gravar_chat(c)
                     return self.resp(200, {"ok": True, "reserva": d["reserva"]})
+                if isinstance(d.get("seguido"), bool):
+                    with trava:
+                        c = ler_chat(cid)
+                        lp = c.get("loop")
+                        if not lp:
+                            raise ValueError("no loop is running in this chat")
+                        if lp.get("unica"):
+                            raise ValueError("this job runs once, at its own time")
+                        lp["seguido"] = d["seguido"]
+                        ex = EXECS.get(cid)
+                        ja = d["seguido"] and not (ex and not ex.acabou)
+                        if ja:
+                            lp["proximo"] = LOOPS[cid] = time.time()
+                        gravar_chat(c)
+                    if ja:
+                        threading.Thread(target=disparar_loop, args=(cid,), daemon=True).start()
+                    return self.resp(200, {"ok": True, "seguido": d["seguido"], "rodando": ja})
                 if d.get("agora"):
                     with trava:
                         c = ler_chat(cid)

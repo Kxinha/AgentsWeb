@@ -2126,7 +2126,8 @@ function bannerLoop(F,corre){
   if(u&&u.fim&&(!ult||(ult.ts||0)<=u.fim+120)&&Date.now()/1000-u.fim<86400){
    const n=el("div",{class:"loop-fim",title:u.prompt||""});n.innerHTML=ic("loop",13);n.append(`Loop ended after ${plural(u.voltas||0,"run")}${u.motivo?" · "+u.motivo:""}`);F.append(n)}
   return}
- const modo=lp.modo==="intervalo"?"every "+fmtIntervalo(lp.intervalo):lp.modo==="cron"?(lp.unica?"once":"schedule "+lp.cron):"at the AI's own pace";
+ const seg=!lp.unica&&(typeof lp.seguido==="boolean"?lp.seguido:lp.modo==="ritmo"&&!!EST.padrao.loop_seguido);
+ const modo=seg?"right after each reply":lp.modo==="intervalo"?"every "+fmtIntervalo(lp.intervalo):lp.modo==="cron"?(lp.unica?"once":"schedule "+lp.cron):"at the AI's own pace";
  const pr=lp.proximo?lp.proximo*1000:0,quandoTxt=corre?"running now":pr&&pr>Date.now()?`next run in ${falta(lp.proximo)} · ${hora(lp.proximo)}`:pr?"starting…":"waiting for the AI to schedule the next run";
  const w=el("div",{class:"debate-b loop-b",title:lp.prompt||""});
  w.append(el("span",{class:"lp-roda",html:ic("loop",14)}),el("span",{html:`<b>Loop</b> · run ${lp.voltas||1} · ${esc(modo)} · ${esc(quandoTxt)}`}));
@@ -2138,7 +2139,10 @@ function bannerLoop(F,corre){
  const rs=el("button",{class:"btn sm lp-res"+(resOn?" on":""),title:resOn?"At the usage limit this loop goes on with the next AI of your list (Settings, Loops). Click to make it wait instead":"At the usage limit this loop waits. Click to let it go on with the next AI of your list (Settings, Loops)"});
  rs.innerHTML=ic("troca",13)+(resOn?"Other AI on":"Other AI off");
  rs.onclick=async()=>{rs.disabled=true;try{await api(`/api/chats/${CHAT.id}/loop`,{reserva:!resOn});if(CHAT.loop)CHAT.loop.reserva=!resOn;desenharFila();toast(!resOn?"At the limit this loop goes on with another AI":"At the limit this loop waits")}catch(e){toast(cap(e.message));rs.disabled=false}};
- w.append(ag,rs,st);F.append(w);
+ const sg=el("button",{class:"btn sm lp-res"+(seg?" on":""),title:seg?"The next run starts as soon as a reply ends. Click to go back to the waiting time":"Click to start the next run as soon as a reply ends, with no waiting time"});
+ sg.innerHTML=ic("bolt",13)+(seg?"No wait on":"No wait off");
+ sg.onclick=async()=>{sg.disabled=true;try{const r=await api(`/api/chats/${CHAT.id}/loop`,{seguido:!seg});if(CHAT.loop)CHAT.loop.seguido=!seg;desenharFila();toast(!seg?"The next run starts as soon as a reply ends":"The loop waits between runs again");if(r.rodando)setTimeout(()=>CHAT&&abrir(CHAT.id,true),900)}catch(e){toast(cap(e.message));sg.disabled=false}};
+ w.append(ag);if(!lp.unica)w.append(sg);w.append(rs,st);F.append(w);
 }
 setInterval(()=>{if(CHAT&&CHAT.loop&&document.visibilityState==="visible")desenharFila()},30000);
 function desenharFila(){
@@ -3202,6 +3206,8 @@ function ajustes(){
  linha("Rich replies","Tell agents they can answer with live HTML previews and show PC files inline (about 140 tokens, cached)",tog(EST.padrao.dica!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{dica:v});toast(v?"Agents will know":"Hint off")}catch(e){toast(cap(e.message))}}));
  if(EST.root)linha("Root password here","When an agent runs pkexec, ask for your password in this page (https only) instead of the window on the PC screen",tog(EST.padrao.root!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{root:v});toast(v?"Root requests come here":"Root requests go to the PC screen")}catch(e){toast(cap(e.message))}}));
  sec("Loops");
+ linha("Start the next run right away","A /loop with no interval runs again as soon as the reply ends, instead of the wait the AI picks (up to 60 minutes). It uses your quota faster. Each loop bar can turn it off or on, and /loop now <task> does it for one loop",
+  tog(!!EST.padrao.loop_seguido,async v=>{try{EST.padrao=await api("/api/preferencias",{loop_seguido:v});desenharFila();toast(v?"Loops run back to back":"The AI picks the wait between runs")}catch(e){toast(cap(e.message))}}));
  editarReserva(B,linha,tog);
  if(EST.contas.some(x=>x.agente==="codex")){
   sec("Codex");

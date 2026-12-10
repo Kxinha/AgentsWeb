@@ -189,7 +189,9 @@ sent; anything else goes to the CLI as typed.
   copied into `chat["loop"]`, since the CLI's timers die with the print mode process. For Antigravity and Codex
   the server adds a short note to each run, and the AI ends its reply with `<<loop next=M>>` or `<<loop stop>>`
   (pace mode) or `<<loop stop>>` (fixed interval). A loop ends after `LOOP_DIAS` (7) days or `LOOP_ERROS` (3)
-  failed runs in a row, and `chat["ultimo_loop"]` keeps why for the page.
+  failed runs in a row. With `seguido` (per loop, or `padrao.loop_seguido` for loops at the AI's pace) the reply
+  that ends starts the next run itself (`seguir_loop`), whatever the schedule says; `/loop now` is always run by
+  the server, also on Claude. `chat["ultimo_loop"]` keeps why for the page.
 - Claude chats get `--settings '{"autoCompactWindow": N}'` from Settings, Tokens (300k by default).
 
 ### Terminal sessions

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.12.0 (2026-12-10)
+
+Added
+
+- **Loops with no wait.** `/loop now <task>` starts the next run as soon as the reply ends, for every AI,
+  until the AI says the task is done or you stop it. The loop bar has a **No wait** button that does the same
+  for a loop that is already on (if it was waiting, it runs at once), and Settings, Loops has **Start the next
+  run right away** for every `/loop` with no interval, instead of the wait the AI picks (up to 60 minutes).
+
+Fixed
+
+- Stopping a Claude loop during a run could bring the loop back when that run scheduled its next one.
+- A loop run that is due starts within 5 seconds instead of 15.
+
 ## 2.11.0 (2026-12-08)
 
 Added

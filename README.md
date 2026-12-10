@@ -280,7 +280,7 @@ Enter runs, Tab writes the name so you can add arguments, Esc closes. Your saved
 |---|---|
 | `/clear` | starts a fresh session in the same chat. The AI forgets the conversation so far, and a line in the chat marks the spot. The cheapest way to change subject |
 | `/compact` | summarizes the conversation so far and goes on from the summary. Claude uses its own `/compact` (the card shows the context before and after), Antigravity and Codex write a summary that a fresh session starts from |
-| `/loop [interval] <task>` | keeps working while you are away (see below). `/loop stop` ends it |
+| `/loop [now\|interval] <task>` | keeps working while you are away (see below). `/loop stop` ends it |
 | `/model <model>`, `/effort <level>` | change the model or effort of the chat. Without an argument `/model` opens the model list |
 | `/usage`, `/new` | open the Usage page, start a new chat |
 | `/mcp` | opens Connectors, the MCP servers of the chat's AI |
@@ -305,7 +305,10 @@ ask about it. A command stops after 2 minutes, and `!!` at the start sends the m
 
 **Loops.** `/loop 30m run the tests and fix what fails` runs the task now and then every 30 minutes (any of
 `s`, `m`, `h` or `d`, at least one minute). `/loop <task>` with no interval lets the AI choose: after each run
-it says when to run again (1 to 60 minutes) or that the task is done. In Claude chats this is the Claude Code
+it says when to run again (1 to 60 minutes) or that the task is done. `/loop now <task>` does not wait at all: the
+next run starts as soon as the reply ends, until the AI says the task is done or you stop it. The **No wait**
+button on the loop bar does the same for a loop that is already on, and **Start the next run right away** in
+Settings, Loops makes it the default for loops with no interval. In Claude chats this is the Claude Code
 `/loop` itself; Agents Web catches the wakeups and scheduled jobs it creates and keeps them after the CLI exits.
 For Antigravity and Codex, Agents Web runs the loop. A bar above the message box shows the run number, the mode
 and when the next run starts, with **Run now** and **Stop loop**, and the chat list shows a loop icon. Loops are
