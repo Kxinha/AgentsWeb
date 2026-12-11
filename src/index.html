@@ -634,24 +634,49 @@ textarea.campo{width:100%;background:var(--p1);border:1px solid var(--bd2);borde
 .opcao input{margin-top:2px}
 .opcao small{display:block;color:var(--mu);font-size:11.5px}
 /* usage dialog */
-.uso-cart{border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--p1)}
-.uso-cart .topo{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-.uso-cart .topo .t{flex:1;min-width:0}
-.uso-cart .topo b{font-size:14px}
-.uso-cart .topo small{display:block;color:var(--mu);font-size:11.5px}
-.lim:not(.pk){padding:8px 0;border-top:1px solid var(--bd)}
-.lim:not(.pk):first-of-type{border-top:0}
-.lim .l1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.lim .l1 b{font-weight:600}
-.lim .l1 .v{font:600 13px var(--mono)}
-.lim .barra-m{height:7px;border-radius:4px;margin:6px 0 5px}
-.lim .l2{display:flex;justify-content:space-between;gap:10px;color:var(--mu);font-size:11.5px;flex-wrap:wrap}
-.grupo-u{margin-top:10px}
-.grupo-u>.gt{font-weight:600;font-size:12.5px;margin-bottom:2px;display:flex;align-items:center;gap:7px}
-.grupo-u>.gd{color:var(--mu);font-size:11.5px;margin-bottom:4px}
-.chips-o{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.uso-cart{border:1px solid var(--bd);border-radius:11px;padding:9px 12px 7px;margin-bottom:8px;background:var(--p1)}
+.uso-cart .topo{display:flex;align-items:center;gap:9px;margin-bottom:4px}
+.uso-cart .topo .t{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;overflow:hidden}
+.uso-cart .topo b{font-size:13.5px;white-space:nowrap}
+.uso-cart .topo small{color:var(--mu);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.uso-cart .topo .av{width:24px;height:24px}
+.lim:not(.pk){display:grid;grid-template-columns:minmax(96px,150px) 1fr 50px 150px;gap:10px;align-items:center;padding:4px 0;font-size:12.5px}
+.lim:not(.pk)>b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lim .v{font:600 12.5px var(--mono);text-align:right}
+.lim .z{color:var(--mu);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lim .barra-m{height:6px;border-radius:3px;margin:0}
+.lim .nota-l{grid-column:1/-1;color:var(--mu);font-size:11px;margin-top:-3px}
+.grupo-u{margin-top:2px}
+.grupo-u>.gt{font-weight:600;font-size:11px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em;margin:4px 0 0;cursor:help}
+.extra-u{color:var(--mu);font-size:11.5px;margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.extra-u b{color:var(--tx);font-weight:600}
+.chips-o{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chips-o span{font-size:11.5px;color:var(--mu);border:1px solid var(--bd);border-radius:999px;padding:2px 9px}
 .chips-o span b{color:var(--tx);font-weight:600}
+.livre-u{font:600 12px var(--mono);color:var(--ok);white-space:nowrap}.livre-u.alto{color:var(--am)}.livre-u.critico{color:var(--er)}
+.vivo-u{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
+.info-u{margin-top:4px}.info-u summary{color:var(--mu);font-size:11.5px;cursor:pointer}.info-u p{margin:4px 0 2px}
+.ordem-sel{display:inline-flex;align-items:center;gap:6px;color:var(--mu);font-size:12px}
+.ordem-sel select.campo{height:29px;padding:0 6px;font-size:12.5px}
+.conta-l{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--bd);border-radius:11px;padding:8px 10px 8px 12px;margin-bottom:6px;background:var(--p1)}
+.conta-l .n{flex:1 1 200px;min-width:0}
+.conta-l .t{display:flex;gap:7px;align-items:center;min-width:0}
+.conta-l .t b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conta-l .t .tipo{color:var(--mu);font-size:11.5px;white-space:nowrap}
+.conta-l .n small{display:block;color:var(--mu);font-size:11.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conta-l .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.conta-l .acts input{width:150px;height:27px}
+.conta-l>.login-cx{width:100%}
+.conta-l .n small.pasta{cursor:pointer}
+@media (max-width:600px){
+ .lim:not(.pk){grid-template-columns:1fr auto;row-gap:3px;column-gap:10px}
+ .lim:not(.pk)>b{grid-column:1;grid-row:1}.lim:not(.pk)>.v{grid-column:2;grid-row:1}
+ .lim:not(.pk)>.barra-m{grid-column:1;grid-row:2}.lim:not(.pk)>.z{grid-column:2;grid-row:2;font-size:11px}
+ .conta-l .acts{width:100%}
+ .dh{flex-wrap:wrap;row-gap:8px}
+ .dh #dlgExtra:not(:empty){order:3;flex-basis:100%;flex-wrap:wrap}
+ .dh #dlgExtra .ordem-sel{margin-left:auto}
+}
 .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:12px 0}
 .tile{border:1px solid var(--bd);border-radius:10px;padding:9px 11px;background:var(--p1)}
 .tile .lbl{display:block}
@@ -1675,17 +1700,22 @@ function estadoCincoHoras(c,j,L){
  return{ocupado,antigo,nota:ocupado?"Updating…":antigo?"Last known":"",quando:j.quando||L?.quando};
 }
 function campoUso(j,s,detalhe=false){
- const d=el("div",{class:(detalhe?"lim":"janela-u")+(s?.ocupado?" uso-atualizando":""),"aria-busy":s?.ocupado?"true":null});
+ if(detalhe){
+  const d=linhaLim(j.n,j.p,j.z,s?.nota);
+  d.querySelector(".nota-l")?.setAttribute("role","status");
+  if(s?.ocupado){d.classList.add("uso-atualizando");d.setAttribute("aria-busy","true")}
+  if(s?.quando)d.querySelector(".v").title=(j.p==null?"":fmtP(j.p)+" used · ")+"Updated "+quando(s.quando);
+  return d;
+ }
+ const d=el("div",{class:"janela-u"+(s?.ocupado?" uso-atualizando":""),"aria-busy":s?.ocupado?"true":null});
  const passou=s&&j.z&&dt(j.z)<=Date.now(),prazo=j.z?(passou?"Reset pending":falta(j.z)):"";
  const visto=s?.quando?"Updated "+quando(s.quando):"";
  const valor=el("span",{class:"v",title:[j.z?"Resets "+diaHora(j.z):"",visto].filter(Boolean).join(" · ")},
-  j.p==null?"":fmtP(j.p)+(detalhe?" used":prazo?" · "+prazo:""));
- const nota=s?.nota?el("span",{class:"uso-horas-status",role:"status"},s.nota):null;
+  j.p==null?"":fmtP(j.p)+(prazo?" · "+prazo:""));
  const barra=el("div",{class:"barra-m"});
  if(j.p!=null)barra.append(el("u",{class:nivel(j.p),style:`width:${j.p===0?0:Math.max(1.5,Math.min(100,j.p))}%`}));
- d.append(el("div",{class:detalhe?"l1":"lin"},el(detalhe?"b":"span",{},j.n),valor),barra);
- if(detalhe)d.append(el("div",{class:"l2"},el("span",{},prazo?(passou?prazo:`Resets in ${prazo} · ${diaHora(j.z)}`):""),nota));
- else if(nota)d.append(nota);
+ d.append(el("div",{class:"lin"},el("span",{},j.n),valor),barra);
+ if(s?.nota)d.append(el("span",{class:"uso-horas-status",role:"status"},s.nota));
  return d;
 }
 function janelas(info){
@@ -1749,7 +1779,7 @@ function desenharUso(){
  const cab=el("div",{class:"uso-cab",onclick:()=>{LS.set("usofechado",U.classList.contains("fechado")?"0":"1");desenharUso()}});
  cab.innerHTML=`<span class="lbl">Usage limits</span>${ic("chev",14)}`;
  const corpo=el("div",{class:"uso-corpo"});
- for(const c of EST.contas){
+ for(const c of ordenaContas(EST.contas,ordemUso())){
   if(c.agente==="ollama")continue;
   const r=resumoConta(c),s=c.status||{};
   if(!r.ls.length&&s.logado===false)continue;
@@ -1800,6 +1830,44 @@ function carregarUso(forcar){
 }
 $("#usoBtn").onclick=()=>dlgUso("limites");
 
+/* sort order of the Accounts and Usage tabs (kept per browser); the sidebar usage panel follows the Usage one */
+const ORD_USO=[["","Default"],["livre","Most room left"],["usado","Most used"],["reinicia","Resets soonest"],["nome","Name"],["ia","AI"]];
+const ORD_CONTAS=[["","Default"],["nome","Name"],["ia","AI"],["estado","Needs sign in first"]];
+const IA_ORDEM=["claude","codex","agy","ollama"];
+/* every limit the Usage card shows (all Claude lines, every Antigravity group), less the windows already reset */
+function limitesConta(c){
+ const L=limiteConta(c)||{},t=Date.now();let ls=resumoConta(c).ls.map(j=>({p:j.p,z:j.z}));
+ if(c.agente==="claude"&&(L.linhas||[]).length)ls=ls.concat(L.linhas.map(x=>({p:x.usado,z:x.reinicia})));
+ if(c.agente==="agy")for(const g of L.grupos||[])ls=ls.concat((g.linhas||[]).map(x=>({p:x.usado,z:x.reinicia})));
+ return ls.filter(j=>j.p!=null&&!(j.z&&dt(j.z)<=t));
+}
+function picoUso(c){const ls=limitesConta(c);return ls.length?Math.max(...ls.map(j=>j.p)):null}
+function proxReset(c){const zs=limitesConta(c).filter(j=>j.z&&j.p>0).map(j=>dt(j.z));return zs.length?Math.min(...zs):null}
+function ordenaContas(cs,modo,st={}){
+ const pos=new Map(EST.contas.map((c,i)=>[c.id,i])),fim=v=>v==null?Infinity:v;
+ const pronta=c=>{const s=st[c.id]||{};return c.agente==="ollama"?ollamaPronto(s):s.falta?false:s.logado};
+ const chave={
+  livre:c=>fim(picoUso(c)),
+  usado:c=>{const p=picoUso(c);return p==null?Infinity:-p},
+  reinicia:c=>fim(proxReset(c)),
+  ia:c=>{const i=IA_ORDEM.indexOf(c.agente);return i<0?IA_ORDEM.length:i},
+  estado:c=>{const r=pronta(c);return r===false?0:r==null?1:2},
+ }[modo];
+ return[...cs].sort((a,b)=>{
+  if(modo==="nome")return a.nome.localeCompare(b.nome,undefined,{sensitivity:"base"})||pos.get(a.id)-pos.get(b.id);
+  if(!chave)return pos.get(a.id)-pos.get(b.id);
+  return chave(a)-chave(b)||pos.get(a.id)-pos.get(b.id);
+ });
+}
+function seletorOrdem(ops,chaveLS,aoMudar){
+ const s=el("select",{class:"campo","aria-label":"Sort accounts"});
+ for(const[v,n]of ops)s.append(el("option",{value:v},n));
+ s.value=ops.some(o=>o[0]===LS.get(chaveLS,""))?LS.get(chaveLS,""):"";
+ s.onchange=()=>{LS.set(chaveLS,s.value);aoMudar()};
+ const w=el("label",{class:"ordem-sel"});w.innerHTML=ic("select",14);w.append(s);w.title="Sort";return w;
+}
+const ordemUso=()=>LS.get("ag.ordem.uso","");
+
 const CORES=["#3987e5","#d95926","#199e70","#c98500"],OUTRO="#7d7d7d";
 let UABA="limites",UCONTA=null,UJAN="7d";
 function dlgUso(aba){UABA=aba||UABA;abreDlg("Usage","largo","uso");pintarUso();carregarUsoCodex();if(!USO||Date.now()/1000-USO.agora>60)carregarUso()}
@@ -1813,30 +1881,38 @@ function pintarUso(){
   usoForcando=false;if(dlg.open&&dlg.dataset.tipo==="uso")pintarUso();
   toast(resultados.every(Boolean)?"Usage refreshed":"Could not refresh all usage limits");
  }});rb.disabled=usoForcando;rb.innerHTML=ic("refresh",14)+"Refresh";
- X.append(seg,rb);
+ X.append(seg,seletorOrdem(ORD_USO,"ag.ordem.uso",()=>{pintarUso();desenharUso()}),rb);
  if(!USO&&(UABA==="tokens"||!EST.contas.some(c=>c.agente==="codex"&&!c.status?.falta))){
   B.append(el("div",{class:"carregando",html:`${spark(22,"vivo").outerHTML}<span class="shimmer" style="font-size:13px">Asking the CLIs for live usage…</span>`}));return
  }
- if(USO)B.append(el("div",{class:"nota",style:"margin:0 0 12px;display:flex;gap:6px;align-items:center",html:`${ic("clock",13)}<span>Claude limits come from the same endpoint the Claude Code <b>/usage</b> command reads, Antigravity quota from <b>agy -p /usage</b>, Codex limits from <b>codex app-server</b>.</span>`}));
- if(UABA==="limites")pintaLimites(B);else pintaTokens(B);
+ if(UABA==="limites"){pintaLimites(B);
+  if(USO)B.append(el("p",{class:"nota",style:"margin:4px 0 0",html:`Live from the CLIs: Claude <b>/usage</b>, <b>agy -p /usage</b>, <b>codex app-server</b>. Bars turn amber at 70% and red at 90%.`}))}
+ else pintaTokens(B);
  B.scrollTop=rol;
 }
+/* one line per limit: name, bar, % used, time to reset (the exact day and hour on hover) */
 function linhaLim(nome,p,z,nota,sub){
- const d=el("div",{class:"lim"});
- d.append(el("div",{class:"l1"},el("b",{},nome),el("span",{class:"v"},fmtP(p)+" used")),
-  el("div",{class:"barra-m",html:`<u class="${nivel(p)}" style="width:${Math.max(1,Math.min(100,p))}%"></u>`}),
-  el("div",{class:"l2"},el("span",{},z?`Resets in ${falta(z)} · ${diaHora(z)}`:""),el("span",{},nota||sub||"")));
+ const d=el("div",{class:"lim"}),passou=z&&dt(z)<=Date.now();
+ d.append(el("b",{title:nome},nome),
+  el("div",{class:"barra-m",html:p==null?"":`<u class="${nivel(p)}" style="width:${p===0?0:Math.max(1.5,Math.min(100,p))}%"></u>`}),
+  el("span",{class:"v",title:p==null?null:fmtP(p)+" used"},p==null?"":fmtP(p)),
+  el("span",{class:"z",title:z?"Resets in "+falta(z)+" · "+diaHora(z):null},z?(passou?"Reset pending":`↻ ${falta(z)} · ${diaHora(z)}`):""));
+ if(nota||sub)d.append(el("span",{class:"nota-l"},nota||sub));
  return d;
 }
 function pintaLimites(B){
- for(const c of EST.contas){
+ for(const c of ordenaContas(EST.contas,ordemUso())){
   if(!USO&&c.agente!=="codex")continue;
   const L=limiteConta(c)||{},s=c.status||{},verificando=!!USO_CODEX.get(c.id)?.pedido;
   const k=el("div",{class:"uso-cart"});
   if(c.agente==="codex"&&s.falta)continue;
-  const t=el("div",{class:"t"},el("b",{},`${c.nome}`),el("small",{},c.agente==="claude"?["Claude",s.plano&&cap(s.plano),s.email].filter(Boolean).join(" · "):c.agente==="codex"?["OpenAI · Codex",(L.plano||s.plano)&&cap(L.plano||s.plano),L.email||s.email].filter(Boolean).join(" · "):c.agente==="ollama"?["Local · Ollama",L.versao&&"v"+L.versao,L.url||s.url].filter(Boolean).join(" · "):"Google · Antigravity"));
+  const t=el("div",{class:"t"},el("b",{},`${c.nome}`),el("small",{title:s.email||L.email||""},c.agente==="claude"?["Claude",s.plano&&cap(s.plano),s.email].filter(Boolean).join(" · "):c.agente==="codex"?["OpenAI · Codex",(L.plano||s.plano)&&cap(L.plano||s.plano),L.email||s.email].filter(Boolean).join(" · "):c.agente==="ollama"?["Local · Ollama",L.versao&&"v"+L.versao,L.url||s.url].filter(Boolean).join(" · "):"Google · Antigravity"));
   const ok=c.agente==="claude"?(L.linhas&&L.linhas.length):c.agente==="codex"?(L.janelas&&L.janelas.length):c.agente==="ollama"?!L.erro:(L.grupos&&L.grupos.length);
-  k.append(el("div",{class:"topo"},avatar(c.agente,true),t,el("span",{class:"estado "+(ok&&!L.antigo?"ok":"nao")},c.agente==="ollama"?(ok?"Local · Unlimited":"Offline"):ok?(L.antigo?"Last known":"Live"):verificando?"Checking":"Unavailable")));
+  /* the headline is the room left under the tightest limit; "Live" shrinks to a dot, other states keep a pill */
+  const pico=c.agente==="ollama"?null:picoUso(c),vivo=ok&&!L.antigo&&c.agente!=="ollama";
+  const est=vivo?el("span",{class:"vivo-u",title:"Live data from the CLI"}):el("span",{class:"estado "+(ok&&!L.antigo?"ok":"nao")},c.agente==="ollama"?(ok?"Local · Unlimited":"Offline"):ok?"Last known":verificando?"Checking":"Unavailable");
+  const livre=pico==null?null:el("span",{class:"livre-u "+nivel(pico),title:"Room left under the tightest limit"},pico>=100?"Limit reached":fmtP(Math.max(0,100-pico))+" left");
+  k.append(el("div",{class:"topo"},avatar(c.agente),t,livre,est));
   if(L.erro)k.append(el("div",{class:"aviso",html:ic("alert",14)+"<span>"+esc(L.erro)+(L.antigo&&L.quando?` Showing values from ${esc(quando(L.quando))}.`:"")+"</span>"}));
   if(c.agente==="ollama"){
    if(!L.erro){
@@ -1849,35 +1925,36 @@ function pintaLimites(B){
   }else if(c.agente==="claude"){
    for(const x of L.linhas||[])k.append(linhaLim(x.nome,x.usado,x.reinicia,x.nota));
    if(!(L.linhas||[]).length){const l=EST.limites[c.id];if(l)for(const j of janelas(l.info))k.append(linhaLim(j.n,j.p,j.z,"","From the last chat run"))}
-   const ch=el("div",{class:"chips-o"});
-   if(L.origem&&L.origem.length)ch.append(el("span",{html:"Weekly use by surface:"}),...L.origem.map(o=>el("span",{html:`${esc(o.nome)} <b>${o.pct}%</b>`})));
-   if(L.extra)ch.append(el("span",{html:`Extra usage <b>${L.extra.ativo?"On":"Off"}</b>`}));
+   /* only the surfaces that used something, and extra usage only when it is on */
+   const ch=el("div",{class:"extra-u"}),us=(L.origem||[]).filter(o=>o.pct>0);
+   if(us.length)ch.append(el("span",{html:"Weekly by surface: "+us.map(o=>`${esc(o.nome)} <b>${o.pct}%</b>`).join(" · ")}));
+   if(L.extra&&L.extra.ativo)ch.append(el("span",{html:"Extra usage <b>On</b>"}));
    if(ch.children.length)k.append(ch);
   }else if(c.agente==="codex"){
    for(const j of janelasCodex(c,L))k.append(campoUso(j,estadoCincoHoras(c,j,L),true));
-   const cr=L.creditos,ch=el("div",{class:"chips-o"});
+   const cr=L.creditos,ch=el("div",{class:"extra-u"});
    if(cr&&(cr.unlimited||cr.balance!=null))ch.append(el("span",{html:`Credits <b>${cr.unlimited?"Unlimited":esc(String(cr.balance))}</b>`}));
    if(L.permitido===false)ch.append(el("span",{html:"Plan usage <b>used up</b>"}));
    if(ch.children.length)k.append(ch);
    if(!L.erro&&!(L.janelas||[]).length&&s.logado===false)k.append(el("p",{class:"nota"},"Not signed in. Sign in under Accounts."));
   }else{
    for(const g of L.grupos||[]){
-    const gd=el("div",{class:"grupo-u"},el("div",{class:"gt"},g.nome),el("div",{class:"gd"},g.desc||""));
+    const gd=el("div",{class:"grupo-u"},el("div",{class:"gt",title:g.desc||""},g.nome));
     for(const x of g.linhas)gd.append(linhaLim(x.nome,x.usado,x.reinicia,""));
     k.append(gd);
    }
-   const ch=el("div",{class:"chips-o"});
+   const ch=el("div",{class:"extra-u"});
    if(L.creditos!=null)ch.append(el("span",{html:`AI credits <b>${inteiro(L.creditos)}</b>`}));
    if(ch.children.length)k.append(ch);
-   if(L.info)k.append(el("p",{class:"nota"},L.info));
+   if(L.info){const d=el("details",{class:"info-u"});d.append(el("summary",{},"How Antigravity counts"),el("p",{class:"nota"},L.info));k.append(d)}
   }
   B.append(k);
  }
 }
 function pintaTokens(B){
- const cs=EST.contas;if(!UCONTA||!cs.some(c=>c.id===UCONTA))UCONTA=(CHAT&&CHAT.conta)||cs[0].id;
+ const cs=EST.contas;if(!UCONTA||!cs.some(c=>c.id===UCONTA))UCONTA=(CHAT&&CHAT.conta)||ordenaContas(cs,ordemUso())[0].id;
  const fila=el("div",{style:"display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between"});
- const sc=el("div",{class:"seg"});for(const c of cs){const b=el("button",{class:UCONTA===c.id?"on":null,onclick:()=>{UCONTA=c.id;pintarUso()}});b.append(avatar(c.agente),c.nome);sc.append(b)}
+ const sc=el("div",{class:"seg"});for(const c of ordenaContas(cs,ordemUso())){const b=el("button",{class:UCONTA===c.id?"on":null,onclick:()=>{UCONTA=c.id;pintarUso()}});b.append(avatar(c.agente),c.nome);sc.append(b)}
  const sj=el("div",{class:"seg"});for(const[k,n]of[["today","Today"],["7d","7 days"],["30d","30 days"],["all","All on disk"]])sj.append(el("button",{class:UJAN===k?"on":null,onclick:()=>{UJAN=k;pintarUso()}},n));
  fila.append(sc,sj);B.append(fila);
  const T=USO.tokens[UCONTA];if(!T){B.append(el("p",{class:"nota"},"No data."));return}
@@ -3118,32 +3195,57 @@ $("#contasBtn").onclick=()=>contas(false);
 async function contas(forcar){
  abreDlg("Accounts");const B=$("#dlgB");B.append(el("div",{class:"carregando",html:`${spark(20,"vivo").outerHTML}<span class="shimmer" style="font-size:13px">Checking sign-in status…</span>`}));
  let st={};try{st=await api("/api/contas/status"+(forcar?"?forcar=1":""))}catch(e){}
- B.textContent="";
- for(const c of EST.contas){
-  const s=st[c.id]||{};
-  const nome=el("input",{type:"text",value:c.nome,style:"width:140px;height:30px"});
-  const n=el("div",{class:"n"});
-  const ollama=c.agente==="ollama";
-  n.append(el("div",{class:"t"},avatar(c.agente),{claude:"Claude",agy:"Google (Antigravity)",codex:"OpenAI (Codex)",ollama:"Local (Ollama)"}[c.agente],el("span",{class:"estado "+((ollama?ollamaPronto(s):s.logado)?"ok":"nao")},ollama?estadoOllama(s):s.falta?"Not installed":s.logado?"Signed in":s.logado===false?"Not signed in":"Unknown")),
-   el("small",{},ollama?"Optional · Install Ollama and add a model":s.falta?"Install the codex CLI (Arch: the openai-codex package), then check again":[s.email,s.plano&&cap(s.plano),s.expira&&"session until "+new Date(s.expira).toLocaleDateString("en-GB",{day:"numeric",month:"short"})].filter(Boolean).join(" · ")||" "),
-   el("small",{},ollama?(s.url||c.dir||"http://127.0.0.1:11434"):c.dir||{claude:"~/.claude (CLI default)",agy:"~/.gemini (CLI default)",codex:"~/.codex (CLI default)"}[c.agente]));
-  const acts=[nome,el("button",{class:"btn sm",onclick:async()=>{try{await api("/api/contas/editar",{id:c.id,nome:nome.value});await carregarEstado();toast("Saved")}catch(e){toast(cap(e.message))}}},"Rename")];
-  if(ollama)acts.unshift(el("button",{class:"btn sm"+(ollamaPronto(s)?"":" pri"),onclick:()=>configurarOllama(c)},"Ollama setup"));
-  const caixa=el("div",{style:"width:100%",hidden:""});
+ if(!dlg.open||$("#dlgT").textContent!=="Accounts")return;
+ const caixas=new Map(),pinta=()=>{B.textContent="";pintaContas(B,st,caixas)};
+ $("#dlgExtra").textContent="";$("#dlgExtra").append(seletorOrdem(ORD_CONTAS,"ag.ordem.contas",pinta));
+ pinta();
+ await carregarEstado();
+}
+const TIPO_CONTA={claude:"Claude",agy:"Google · Antigravity",codex:"OpenAI · Codex",ollama:"Local · Ollama"};
+/* one compact line per account: its name, the AI, sign in state and the email/plan; the sign in folder on hover */
+function pintaContas(B,st,caixas=new Map()){
+ for(const c of ordenaContas(EST.contas,LS.get("ag.ordem.contas",""),st)){
+  const s=st[c.id]||{},ollama=c.agente==="ollama";
+  const pasta=ollama?(s.url||c.dir||"http://127.0.0.1:11434"):c.dir||{claude:"~/.claude (CLI default)",agy:"~/.gemini (CLI default)",codex:"~/.codex (CLI default)"}[c.agente];
+  const ok=ollama?ollamaPronto(s):s.logado;
+  const sub=ollama?(ok?"Runs on this PC":"Optional · Install Ollama and add a model"):s.falta?"Install the codex CLI (Arch: the openai-codex package), then check again":[s.email,s.plano&&cap(s.plano),s.expira&&"session until "+new Date(s.expira).toLocaleDateString("en-GB",{day:"numeric",month:"short"})].filter(Boolean).join(" · ")||pasta;
+  const nomeB=el("b",{},c.nome);
+  const n=el("div",{class:"n"},el("div",{class:"t"},nomeB,el("span",{class:"tipo"},TIPO_CONTA[c.agente]||c.agente),
+    el("span",{class:"estado "+(ok?"ok":"nao")},ollama?estadoOllama(s):s.falta?"Not installed":s.logado?"Signed in":s.logado===false?"Not signed in":"Unknown")),
+   el("small",{class:"pasta",title:"Sign in folder: "+pasta+" (tap to show)",onclick:e=>{const m=e.currentTarget;m.textContent=m.textContent===sub?pasta:sub}},sub));
+  /* the Codex code box lives across repaints (Sort), so a sign in in progress keeps polling */
+  if(!caixas.has(c.id))caixas.set(c.id,el("div",{class:"login-cx",hidden:""}));
+  const acts=el("div",{class:"acts"}),caixa=caixas.get(c.id);
+  const ren=el("button",{class:"btn sm ic",title:"Rename"});ren.innerHTML=ic("pencil",14);
+  ren.onclick=()=>{
+   const inp=el("input",{type:"text",value:c.nome,"aria-label":"Account name"}),ok2=el("button",{class:"btn sm pri"},"Save");
+   const antes=[...acts.childNodes],volta=()=>{acts.textContent="";acts.append(...antes);ren.focus()};
+   let ocupado=false;
+   const salva=async()=>{if(ocupado)return;const v=inp.value.trim();if(!v||v===c.nome)return volta();
+    ocupado=true;inp.disabled=ok2.disabled=true;
+    try{await api("/api/contas/editar",{id:c.id,nome:v});c.nome=v;nomeB.textContent=v;volta();toast("Saved");carregarEstado()}
+    catch(e){toast(cap(e.message));ocupado=false;inp.disabled=ok2.disabled=false;inp.focus()}};
+   ok2.onclick=salva;inp.onkeydown=e=>{if(e.key==="Enter")salva();else if(e.key==="Escape"){e.preventDefault();e.stopPropagation();volta()}};
+   acts.textContent="";acts.append(inp,ok2);inp.focus();inp.select()};
+  if(ollama)acts.append(el("button",{class:"btn sm"+(ok?"":" pri"),onclick:()=>configurarOllama(c)},"Ollama setup"));
   if(c.agente==="codex"&&!s.falta){
    /* a link and a one-time code: signs in from the phone as well */
-   const b=el("button",{class:"btn sm"+(s.logado?"":" pri"),onclick:()=>{caixa.hidden=false;loginCodigo(c,caixa)}});b.innerHTML=ic("login",14)+(s.logado?"Sign in again":"Sign in with a code");acts.push(b)}
-  if(LOCAL&&!s.falta&&c.agente!=="ollama"){const b=el("button",{class:"btn sm"+(s.logado||c.agente==="codex"?"":" pri"),onclick:async()=>{try{await api("/api/contas/login",{id:c.id});toast(c.agente==="codex"?"Sign-in page opened in the PC browser":"Sign-in window opened on the PC")}catch(e){toast(cap(e.message))}}});b.innerHTML=ic(c.agente==="codex"?"globe":"login",14)+(c.agente==="codex"?"Browser on the PC":s.logado?"Re-authenticate":"Sign in");acts.push(b)}
-  if(c.id!=="claude1"&&c.id!=="google"&&c.id!=="openai"&&c.id!=="ollama")acts.push(el("button",{class:"btn sm perigo",onclick:async()=>{if(!confirm(`Remove ${c.nome} from the list? Its sign-in folder stays on disk.`))return;try{await api("/api/contas/editar",{id:c.id,remover:true});await carregarEstado();contas()}catch(e){toast(cap(e.message))}}},"Remove"));
-  B.append(el("div",{class:"cart"},n,...acts,caixa));
+   const b=el("button",{class:"btn sm"+(s.logado?"":" pri"),title:"Sign in with a one-time code, from any device",onclick:()=>{caixa.hidden=false;loginCodigo(c,caixa)}});b.innerHTML=ic("login",14)+(s.logado?"Sign in again":"Sign in with a code");acts.append(b)}
+  if(LOCAL&&!s.falta&&!ollama){
+   const viaPC=c.agente==="codex";
+   const b=el("button",{class:"btn sm"+(viaPC?" ic":s.logado?"":" pri"),title:viaPC?"Sign in with the browser on the PC":s.logado?"Sign in again (opens a terminal on the PC)":"Sign in (opens a terminal on the PC)",onclick:async()=>{try{await api("/api/contas/login",{id:c.id});toast(viaPC?"Sign-in page opened in the PC browser":"Sign-in window opened on the PC")}catch(e){toast(cap(e.message))}}});
+   b.innerHTML=viaPC?ic("globe",14):ic("login",14)+(s.logado?"Sign in again":"Sign in");acts.append(b)}
+  acts.append(ren);
+  if(c.id!=="claude1"&&c.id!=="google"&&c.id!=="openai"&&c.id!=="ollama"){const b=el("button",{class:"btn sm ic perigo",title:"Remove from the list",onclick:async()=>{if(!confirm(`Remove ${c.nome} from the list? Its sign-in folder stays on disk.`))return;try{await api("/api/contas/editar",{id:c.id,remover:true});await carregarEstado();contas()}catch(e){toast(cap(e.message))}}});b.innerHTML=ic("trash",14);acts.append(b)}
+  B.append(el("div",{class:"conta-l"},avatar(c.agente),n,acts,caixa));
  }
- const nn=el("input",{type:"text",placeholder:"New account name",style:"flex:1;min-width:140px"}),qual=el("select",{class:"campo"});
+ const nn=el("input",{type:"text",placeholder:"New account name",style:"flex:1;min-width:140px;height:30px"}),qual=el("select",{class:"campo",style:"height:30px"});
  for(const[v,t]of[["claude","Claude"],["codex","Codex"]])qual.append(el("option",{value:v},t));
- const add=el("button",{class:"btn",onclick:async()=>{if(!nn.value.trim())return toast("Type a name first");try{await api("/api/contas/nova",{agente:qual.value,nome:nn.value.trim()});await carregarEstado();contas()}catch(e){toast(cap(e.message))}}});add.innerHTML=ic("plus",14)+"Add account";
- B.append(el("div",{class:"cart"},qual,nn,add));
- const nota=el("p",{class:"nota",html:"Each extra account keeps its own sign-in folder (CLAUDE_CONFIG_DIR for Claude, CODEX_HOME for Codex), so logins never mix. Claude sign in opens a terminal window on the PC. Codex can sign in with a one-time code from any device. "});
+ const add=el("button",{class:"btn sm",onclick:async()=>{if(!nn.value.trim())return toast("Type a name first");try{await api("/api/contas/nova",{agente:qual.value,nome:nn.value.trim()});await carregarEstado();contas()}catch(e){toast(cap(e.message))}}});add.innerHTML=ic("plus",14)+"Add account";
+ nn.onkeydown=e=>{if(e.key==="Enter")add.click()};
+ B.append(el("div",{class:"conta-l",style:"margin-top:10px"},qual,nn,add));
+ const nota=el("p",{class:"nota",html:"Each account keeps its own sign in folder (tap the email line to see it), so logins never mix. "});
  nota.append(el("a",{href:"#",onclick:e=>{e.preventDefault();contas(true)}},"Check again"));B.append(nota);
- await carregarEstado();
 }
 /* Codex device sign in: the page shows the link and the code, you approve on the OpenAI page (any device),
    and the CLI saves the login by itself; this box notices and refreshes the list */

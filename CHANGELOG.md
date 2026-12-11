@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.13.0 (2026-12-11)
+
+Added
+
+- **Sort the Accounts and Usage tabs.** A Sort menu in each window: Default, Name or AI for both, plus Most room
+  left, Most used and Resets soonest in Usage, and Needs sign in first in Accounts. The choice is kept in the
+  browser, and the usage panel in the sidebar and the Tokens by model account list follow the Usage order.
+
+Changed
+
+- **Usage is shorter and clearer.** Each limit is one line (name, bar, % used, time to reset; the exact day and
+  hour on hover), every account shows the room left under its tightest limit (or Limit reached) at the top, Live
+  is a green dot, only the surfaces that used something are listed, and the long Antigravity text folds away.
+- **Accounts is shorter.** One line per account with its name, AI, sign in state and email; Rename is a pencil that
+  edits in place, Remove is a trash icon, and the sign in folder shows on hover.
+
 ## 2.12.0 (2026-12-10)
 
 Added
