@@ -1018,6 +1018,7 @@ header{container-type:inline-size;position:relative;z-index:2}
      <button class="btn ghost" id="novoAgenteBtn">New chat with another agent</button>
      <button class="btn ghost" id="dupBtn"></button>
      <button class="btn ghost" id="conBtn"></button>
+     <button class="btn ghost" id="expBtn"></button>
      <button class="btn ghost perigo" id="apaBtn"></button>
     </div>
    </details>
@@ -1092,7 +1093,7 @@ const P={branch:"M6 3v12M18 9a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6a3 
  motion:"M3 12h3l3-7 4 14 3-7h5",chart:"M4 20V10M10 20V4M16 20v-7M22 20H2",select:"M4 5h4v4H4zM4 15h4v4H4zM12 7h8M12 17h8",alert:"M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",clock:"M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3 2",
  gear:"M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3a1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8a1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5a1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
  mic:"M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3M8 21h8",eye:"M2 12s3.5-7 10-7s10 7 10 7s-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6z",
- ext:"M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
+ ext:"M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",codigo:"M8 7l-5 5l5 5M16 7l5 5l-5 5",impr:"M7 9V3h10v6M7 18H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z",
  painel:"M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9.5 4v16",bolt:"M13 2.5L4.5 13.5H12l-1 8l8.5-11H12z",chats:"M20.5 12a8.5 8.5 0 0 1-12.3 7.6L3.5 20.5l1-4.4A8.5 8.5 0 1 1 20.5 12z",
  loop:"M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3",comprime:"M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
  teclado:"M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",fila:"M4 6h11M4 12h11M4 18h7M18 14v7M14.5 17.5h7",plug:"M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"};
@@ -1245,6 +1246,7 @@ $("#novoAgenteBtn").onclick=()=>$("#novoBtn").click();
 $("#dupBtn").innerHTML=ic("copy",16)+"New chat with same settings";
 $("#chamaBtn").innerHTML=ic("chama",15)+"<span>Call another AI</span>";
 $("#conBtn").innerHTML=ic("plug",16)+"Connectors (MCP, Chrome)";
+$("#expBtn").innerHTML=ic("download",16)+"Export chat (PDF, TXT, JSON…)";
 $("#apaBtn").innerHTML=ic("trash",16)+"Delete chat";
 $("#anexBtn").innerHTML=ic("clip",18);
 $("#envBtn").innerHTML=ic("send",16)+"Send";
@@ -1640,7 +1642,77 @@ function mdChat(c){
  return L.join("\n");
 }
 function baixar(nome,txt,tipo){const a=el("a",{href:URL.createObjectURL(new Blob([txt],{type:tipo})),download:nome});document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
-async function exportarItem(c){try{const x=await api("/api/chats/"+c.id);baixar(((x.titulo||"chat").replace(/[^\p{L}\p{N}\- ]+/gu,"").trim().replace(/\s+/g,"-").slice(0,60)||"chat")+".md",mdChat(x),"text/markdown;charset=utf-8");toast("Exported")}catch(e){toast(cap(e.message))}}
+/* ---------- export a chat: Markdown, plain text, JSON, HTML page, PDF (print) ---------- */
+const FORMATOS=[["md","Markdown (.md)","file"],["txt","Plain text (.txt)","lista"],["json","JSON (.json)","codigo"],["html","Web page (.html)","globe"],["pdf","PDF","impr"]];
+const nomeArq=x=>(x.titulo||"chat").replace(/[^\p{L}\p{N}\- ]+/gu,"").trim().replace(/\s+/g,"-").slice(0,60)||"chat";
+const quemFala=(c,m)=>m.papel==="usuario"?(m.shell?"You ran":"You"+(m.para?" to "+m.para:"")):m.convidado?(m.convidado.nome||CURTO[m.convidado.agente]||m.convidado.agente):(CURTO[c.agente]||c.agente);
+const linhaFerr=f=>{let r=f.entrada;try{r=resumoEntrada(JSON.parse(f.entrada))||f.entrada}catch{}return[nomeFerr(f.nome),String(r??"").replace(/\s+/g," ").slice(0,200),!!f.erro]};
+const infoChat=c=>{const ag=CURTO[c.agente]||c.agente,cn=contaNome(c.conta);return[ag,cn!==ag?cn:null,c.modelo?nomeModelo(c.modelo):null,c.cwd].filter(Boolean).join(" · ")};
+function txtChat(c){
+ const L=[c.titulo||"Chat",infoChat(c),`Exported from Agents on ${new Date().toLocaleString()}`,""];
+ for(const m of c.mensagens){
+  L.push("─".repeat(60),quemFala(c,m)+(m.ts?" · "+new Date(m.ts*1000).toLocaleString():""),"");
+  if(m.papel==="usuario"&&m.shell){L.push("$ "+(m.texto||"").replace(/^!\s*/,""),m.shell.saida||"","");continue}
+  for(const f of m.ferramentas||[]){const[n,r,e]=linhaFerr(f);L.push(`[${n}] ${r}${e?" (failed)":""}`)}
+  if((m.ferramentas||[]).length)L.push("");
+  if(m.texto)L.push(m.texto,"");
+  for(const a of m.anexos||[])L.push(`Attached ${a.nome} (${a.caminho})`);
+  if(m.erro)L.push("Error: "+m.erro,"");
+ }
+ return L.join("\n").replace(/\n{3,}/g,"\n\n");
+}
+function jsonChat(c){return JSON.stringify({formato:"agents-web-chat",versao:EST.versao||"",exportado:new Date().toISOString(),chat:c},null,2)}
+function htmlChat(c,imprimir){
+ const corpo=t=>{const d=el("div");d.innerHTML=md(t);d.querySelectorAll(".acp").forEach(x=>x.remove());return d.innerHTML};
+ let h="";
+ for(const m of c.mensagens){
+  const u=m.papel==="usuario",q=m.ts?new Date(m.ts*1000).toLocaleString():"";
+  h+=`<section class="${u?"u":"a"}"><div class="q"><b>${esc(quemFala(c,m))}</b><span>${esc(q)}</span></div>`;
+  if(u&&m.shell)h+=`<pre><code>$ ${esc((m.texto||"").replace(/^!\s*/,""))}\n${esc(m.shell.saida||"")}</code></pre>`;
+  else{
+   if((m.ferramentas||[]).length)h+=`<ul class="f">${m.ferramentas.map(f=>{const[n,r,e]=linhaFerr(f);return`<li><b>${esc(n)}</b> <code>${esc(r)}</code>${e?" <em>failed</em>":""}</li>`}).join("")}</ul>`;
+   if(m.texto)h+=corpo(m.texto);
+   if((m.anexos||[]).length)h+=`<ul class="f">${m.anexos.map(a=>`<li>Attached <code>${esc(a.nome)}</code></li>`).join("")}</ul>`;
+   if(m.erro)h+=`<p class="e">Error: ${esc(m.erro)}</p>`;
+  }
+  h+="</section>";
+ }
+ const css=`:root{color-scheme:light}body{margin:0 auto;max-width:860px;padding:28px 22px;font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d1d1f;background:#fff}
+h1.t{font-size:24px;margin:0 0 4px}.info{color:#666;font-size:13px;margin-bottom:22px}
+section{border-top:1px solid #e3e3e3;padding:14px 0 6px;break-inside:auto}section.u{background:#f6f7fb;border-radius:10px;border:1px solid #e6e8f0;padding:12px 14px;margin:12px 0}
+.q{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}.q span{color:#888;font-size:12px}
+pre{background:#f4f4f5;border:1px solid #e3e3e3;border-radius:8px;padding:10px 12px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12.5px}
+pre .ling{display:block;color:#888;font-size:11px;margin-bottom:4px}code{font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;font-size:.92em}
+p code,li code{background:#f1f1f3;border-radius:4px;padding:1px 4px}table{border-collapse:collapse;margin:8px 0}th,td{border:1px solid #ddd;padding:5px 9px;text-align:left}
+blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid #ccc;color:#555}ul.f{list-style:none;padding:0;margin:4px 0 8px;color:#666;font-size:12.5px}
+.e{color:#b3261e}a{color:#2456c9}img{max-width:100%}@page{margin:14mm}@media print{body{padding:0;max-width:none}section.u{break-inside:avoid}}`;
+ return`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(c.titulo||"Chat")}</title><style>${css}</style></head><body>`+
+  `<h1 class="t">${esc(c.titulo||"Chat")}</h1><div class="info">${esc(infoChat(c))}<br>Exported from Agents on ${esc(new Date().toLocaleString())}</div>${h}`+
+  (imprimir?`<script>addEventListener("load",()=>setTimeout(()=>{print()},250))<\/script>`:"")+"</body></html>";
+}
+async function exportarItem(c,fmt="md"){
+ // the PDF goes through the browser's print window ("Save as PDF"); the tab must open inside the click or it is blocked
+ const jan=fmt==="pdf"?window.open("","_blank"):null;
+ if(fmt==="pdf"&&!jan){toast("The browser blocked the print window, allow popups for this page");return}
+ try{
+  const x=await api("/api/chats/"+c.id),n=nomeArq(x);
+  if(fmt==="pdf"){jan.document.open();jan.document.write(htmlChat(x,true));jan.document.close();toast("Choose Save as PDF in the print window",4000);return}
+  if(fmt==="txt")baixar(n+".txt",txtChat(x),"text/plain;charset=utf-8");
+  else if(fmt==="json")baixar(n+".json",jsonChat(x),"application/json");
+  else if(fmt==="html")baixar(n+".html",htmlChat(x),"text/html;charset=utf-8");
+  else baixar(n+".md",mdChat(x),"text/markdown;charset=utf-8");
+  toast("Exported");
+ }catch(e){if(jan)jan.close();toast(cap(e.message))}
+}
+function menuExportar(c,btn){
+ fechaMenu();
+ const m=el("div",{class:"menu-ctx",id:"menuCtx","data-id":"x"+c.id});
+ for(const[f,t,i]of FORMATOS){const b=el("button");b.innerHTML=ic(i,15)+esc(t);b.onclick=e=>{e.stopPropagation();fechaMenu();exportarItem(c,f)};m.append(b)}
+ m.append(el("small",{},"PDF opens the print window: choose Save as PDF"));
+ document.body.append(m);const r=btn.getBoundingClientRect();
+ m.style.top=Math.max(8,Math.min(innerHeight-m.offsetHeight-8,r.bottom+4))+"px";m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,r.right-m.offsetWidth))+"px";
+ m.querySelector("button").focus();
+}
 function menuItem(c,btn){
  const aberto=$("#menuCtx");fechaMenu();if(aberto&&aberto.dataset.id===c.id)return;
  const m=el("div",{class:"menu-ctx",id:"menuCtx","data-id":c.id});
@@ -1650,7 +1722,7 @@ function menuItem(c,btn){
  op("pencil","Rename",()=>renomearItem(c));
  if(!c.cli&&c.n)op("sparkles","Name it with AI",()=>tituloIA(c));
  if(c.agente==="claude"||(!c.cli&&!c.sessao))op("folder","Change folder",()=>mudarPastaItem(c));
- if(!c.cli)op("download","Export as Markdown",()=>exportarItem(c));
+ if(!c.cli)op("download","Export…",()=>menuExportar(c,btn));
  op("trash","Delete",()=>confirmarApagar([c.id]),"perigo");
  m.append(el("small",{},(c.cwd?"Folder: "+curta(c.cwd):"")+(c.agente==="agy"&&(c.cli||c.sessao)?" (Antigravity keeps the folder where the conversation started)":"")));
  document.body.append(m);const r=btn.getBoundingClientRect();
@@ -2798,7 +2870,7 @@ function usaCmd(c,tab){
  if(tab||(c.args&&c.nome!=="model")){T.value="/"+c.nome+" ";ajusta();guardaRascunho();T.focus();const n=T.value.length;T.setSelectionRange(n,n);if(c.args){PM={modo:"dica",cmd:c};desenhaPM()}return}
  T.value="/"+c.nome;ajusta();enviar();
 }
-function acaoPagina(n){if(n==="usage")dlgUso("limites");else if(n==="new")novoChat().catch(e=>toast(cap(e.message)))}
+function acaoPagina(n,a){if(n==="export"){const f={markdown:"md",text:"txt"}[a]||a;if(f)exportarItem(CHAT,f);else menuExportar(CHAT,$("#txt"))}else if(n==="usage")dlgUso("limites");else if(n==="new")novoChat().catch(e=>toast(cap(e.message)))}
 const usaItem=(it,tab)=>it.c?usaCmd(it.c,tab):usaPrompt(it.p);
 /* @ file mentions, like in the CLIs: typing @ lists files of the chat's folder (git ls-files in a repo) and
    the pick goes in the message as @path, so the AI knows exactly which file you mean and reads it itself */
@@ -2878,8 +2950,8 @@ async function enviar(fixo){
  const t=proprio?fixo:$("#txt").value;
  if(!proprio&&anexos.some(p=>!p.ok)){toast("Wait for the attachments to finish uploading");return}
  if(!t.trim()&&(proprio||!anexos.length))return;
- const pg=!proprio&&!anexos.length&&t.trim().match(/^\/(usage|new)$/i);
- if(pg){$("#txt").value="";LS.set(RASC+CHAT.id,"");ajusta();acaoPagina(pg[1].toLowerCase());return}
+ const pg=!proprio&&!anexos.length&&t.trim().match(/^\/(usage|new|export)(?:\s+(md|markdown|txt|text|json|html|pdf))?$/i);
+ if(pg){$("#txt").value="";LS.set(RASC+CHAT.id,"");ajusta();acaoPagina(pg[1].toLowerCase(),(pg[2]||"").toLowerCase());return}
  const sh=!proprio&&!anexos.length&&/^!(?!!)\s*\S/.test(t.trim());
  if(sh){if(SHELL)return;SHELL=true;$("#envBtn").disabled=true;toast("Running the command…")}else pedirAviso();
  let r;try{r=await api(`/api/chats/${id}/enviar`,{texto:t,anexos:anexos.map(p=>p.id)})}catch(e){toast(cap(e.message));return}
@@ -3108,6 +3180,7 @@ async function ficarSo(d,nome){
 $("#dupBtn").onclick=async()=>{if(!CHAT)return;try{const n=await api(`/api/chats/${CHAT.id}/duplicar`,{});await carregarEstado();abrir(n.id);toast("New chat with the same settings")}catch(e){toast(cap(e.message))}};
 $("#apaBtn").onclick=()=>CHAT&&confirmarApagar([CHAT.id]);
 $("#conBtn").onclick=()=>conectores();
+$("#expBtn").onclick=()=>{if(CHAT)setTimeout(()=>menuExportar(CHAT,abreAcoes),0)};
 function confirmarApagar(ids){
  const cs=ids.map(id=>EST.chats.find(c=>c.id===id)).filter(Boolean);
  const xs=ids.filter(id=>String(id).startsWith("cli:")).map(id=>CLI.find(x=>"cli:"+x.sid===id)).filter(Boolean);
