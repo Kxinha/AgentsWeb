@@ -8,7 +8,7 @@ import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html,
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.13.0"
+VERSAO = "2.14.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -2778,7 +2778,7 @@ DESC_CLAUDE = {
     "fewer-permission-prompts": "Allow common read-only commands", "update-config": "Change Claude Code settings",
     "claude-api": "Claude API reference", "dataviz": "Charts and dashboards", "design": "Design work",
 }
-OCULTOS_CLAUDE = {"clear", "model", "effort", "config", "chrome", "mcp", "color", "focus", "heapdump", "doctor", "reload-plugins",
+OCULTOS_CLAUDE = {"clear", "export", "model", "effort", "config", "chrome", "mcp", "color", "focus", "heapdump", "doctor", "reload-plugins",
                   "reload-skills", "keybindings-help", "design-consent", "design-revoke", "list-agents", "team-onboarding",
                   "skill-doctor", "run-skill-generator", "workflow-launch-exec", "auto-mode-setup", "design-sync"}
 _CMDS_AGY = {"t": 0, "v": []}
@@ -2850,7 +2850,8 @@ def comandos(agente, conta):
                 "desc": ("Thinking mode of this chat (on or off)" if agente == "ollama" else "Thinking effort of this chat"
                          + (" (the same model at another level)" if agente == "agy" else "")), "fonte": "web"})
     web += [{"nome": "usage", "desc": "Open the Usage page", "fonte": "ui"},
-            {"nome": "new", "desc": "Start a new chat", "fonte": "ui"}]
+            {"nome": "new", "desc": "Start a new chat", "fonte": "ui"},
+            {"nome": "export", "args": "[pdf|txt|json|html|md]", "desc": "Save this chat as a file", "fonte": "ui"}]
     nomes = {c["nome"] for c in web}
     if agente == "claude":
         v = CMDS_CLAUDE.get(conta.get("id", "") if conta else "") or next(iter(CMDS_CLAUDE.values()), None) or \

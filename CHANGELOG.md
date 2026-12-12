@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.14.0 (2026-12-12)
+
+Added
+
+- **Export a chat as PDF, plain text, JSON, HTML or Markdown.** The chat menu in the list now has Export…, the
+  chat actions menu (⋯ in the header) has Export chat, and `/export [pdf|txt|json|html|md]` works in the message
+  box. PDF opens a clean print page: choose Save as PDF. JSON holds the whole chat as Agents Web stores it.
+
 ## 2.13.0 (2026-12-11)
 
 Added
