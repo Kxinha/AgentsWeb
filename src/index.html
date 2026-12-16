@@ -1205,6 +1205,8 @@ function aplicaAparencia(redesenha){
  if(redesenha&&antes!==agora&&CHAT&&!VIVO)desenharMsgs();
 }
 if(MQCLARO.addEventListener)MQCLARO.addEventListener("change",()=>aplicaAparencia(true));
+/* declared before the first setTema: a reload whose saved theme is "duo" reads CHAT there */
+let EST={contas:[],chats:[],limites:{}},CHAT=null,FILTRO="",ES=null,VIVO=null,MODELOS={claude:[],agy:[],codex:[],ollama:[]},USO=null,SEL=null;
 let TEMA="";
 const marcaPeq=(ag,tl)=>ag==="claude"?spark(tl?11:10,"lento"):ag==="codex"?orbita(tl?11:10,"lento"):ag==="ollama"?lhama(tl?11:10,"lento"):logoAg(tl?"0.95px":"0.85px");
 const marcaMed=(ag,tl)=>ag==="claude"?spark(tl?20:18,"lento"):ag==="codex"?orbita(tl?20:18,"lento"):ag==="ollama"?lhama(tl?20:18,"lento"):logoAg(tl?"1.8px":"1.6px");
@@ -1440,7 +1442,6 @@ document.addEventListener("click",e=>{
  if(b.classList.contains("cp"))copiar(pre.querySelector("code").textContent,b);else b.classList.toggle("on",pre.classList.toggle("quebra"))});
 
 /* ---------- state ---------- */
-let EST={contas:[],chats:[],limites:{}},CHAT=null,FILTRO="",ES=null,VIVO=null,MODELOS={claude:[],agy:[],codex:[],ollama:[]},USO=null,SEL=null;
 const PERMS={claude:[["bypassPermissions","Full access"],["acceptEdits","Accept edits, ask for the rest"],["manual","Ask before each action"],["plan","Plan first, then approve"],["auto","Auto"],["dontAsk","Don't ask (deny)"]],
  agy:[["skip","Full access"],["accept-edits","Accept edits"],["auto","Auto"],["plan","Plan only"],["","Default (may hang)"]],
  codex:[["full","Full access"],["workspace-write","Edit in the folder"],["read-only","Read only"]],

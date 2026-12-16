@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.14.1 (2026-12-16)
+
+Fixed
+
+- **The page no longer stays blank after a reload in a joined chat.** When the last chat you opened had two AIs
+  in it (Call another AI, Join the chat), reloading the page stopped its script before anything was drawn, so the
+  list and the chat never showed up. This came in with 2.4.0.
+
+Docs
+
+- **The README has screenshots**: Claude, Codex and Antigravity chats, tool calls with diffs, approvals and
+  questions, two AIs in one chat, commands, usage limits, the light theme and the phone layout. They are taken
+  from a test copy with demo data.
+
 ## 2.14.0 (2026-12-12)
 
 Added
