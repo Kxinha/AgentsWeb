@@ -12,6 +12,10 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 > Unofficial project. Not affiliated with, endorsed by or sponsored by Anthropic, Google or OpenAI.
 > Claude, Claude Code, Antigravity, Codex and ChatGPT are trademarks of their respective owners.
 
+<p align="center">
+  <img src="docs/screenshots/chat-claude.png" alt="Agents Web: a Claude Code chat with tool calls, a table, a code block and token usage, the chat list and usage limits in the sidebar" width="100%">
+</p>
+
 ## Features
 
 - **Multiple agents, one page.** Switch between Claude Code, Antigravity, Codex and optional Ollama chats, each with its own theme. Codex has an animated teal background and signs in with a one-time code from any device.
@@ -39,6 +43,21 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 - **Linux and Windows.** Packages for Debian and Ubuntu (.deb), Fedora, RHEL and openSUSE (.rpm) and Arch (pacman), an AppImage for any other distribution, a one line install for your user, and an installer for Windows 10 and 11. The page can also be installed as an app.
 - **Updates by themselves.** New releases install at a quiet moment, after a SHA256 check of the download. Settings can switch that to a notice only, or off. Packages, which need your password, show the notice and install with one click.
 - **No dependencies.** The server uses only the Python standard library, the page needs no build step or CDN, and the tray uses under 4 MB of RAM.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/chat-codex.png" alt="A Codex chat with its teal theme, commands it ran and the answer"><br><b>Codex</b>, with its own theme, model and effort chips</td>
+    <td width="50%"><img src="docs/screenshots/chat-antigravity.png" alt="An Antigravity chat with a code block"><br><b>Antigravity</b> (Gemini), in the same page</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/tools-diff.png" alt="Tool calls opened, with the diff of an edit"><br>Every tool call, with the <b>diff</b> of each edit</td>
+    <td><img src="docs/screenshots/light.png" alt="A chat where Claude and Antigravity answer together, in the light theme"><br><b>Two AIs in one chat</b>, here in the light theme</td>
+  </tr>
+</table>
+
+<sub>The screenshots use demo data, taken from a test copy with stand-in CLIs.</sub>
 
 ## Requirements
 
@@ -176,6 +195,10 @@ area (stock GNOME), use the commands above or an AppIndicator extension.
 
 ### Phone
 
+<p align="center">
+  <img src="docs/screenshots/phone.png" alt="Agents Web on a phone: the chat list with usage limits, a chat, and a command waiting for approval" width="90%">
+</p>
+
 Click **Mobile** in the sidebar (or "Pair a phone" in the tray) and scan the QR code, or open the address shown
 and type the PIN. The phone must be on the same local network. The https address is needed for voice
 dictation and notifications. Your browser warns about the certificate once. You can accept the warning, or
@@ -186,6 +209,10 @@ If your firewall blocks the port, open it for your LAN. On firewalld:
 `sudo firewall-cmd --permanent --add-port=47830/tcp && sudo firewall-cmd --reload`.
 
 ### Accounts
+
+<p align="center">
+  <img src="docs/screenshots/usage.png" alt="The Usage window: session and weekly limits of two Claude accounts, Antigravity, Codex and a local Ollama" width="85%">
+</p>
 
 **Accounts** lists the Claude, Antigravity and Codex logins. Your normal `~/.claude` login is the default Claude
 account. **Add account** creates an extra Claude login with its own config folder
@@ -220,6 +247,13 @@ With two or more Claude accounts, Settings has a **Claude accounts** section:
 
 ### Permissions
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/approval.png" alt="Claude asks to run a deploy script, with Allow, Always allow and Deny"></td>
+    <td width="50%"><img src="docs/screenshots/question.png" alt="Claude asks a question with three options"></td>
+  </tr>
+</table>
+
 New chats start in **Full access** (`--permission-mode bypassPermissions` for Claude, `--dangerously-skip-permissions`
 for agy). Pick another mode per chat from the permission chip.
 
@@ -243,6 +277,10 @@ folder (`workspace-write`), and **Read only** lets it look but not change anythi
 you trust.
 
 ### Call another AI
+
+<p align="center">
+  <img src="docs/screenshots/team.png" alt="Claude reviews the checkout code and Antigravity adds a third issue in the same chat" width="85%">
+</p>
 
 **Call another AI**, in the chat header, brings a second AI into the chat you are in. Pick who (Claude,
 Antigravity, Codex, or another account), the model, the effort (for Claude and Codex) and how it takes part. There is nothing
@@ -272,6 +310,10 @@ gets more freedom than the chat: its permission mode follows the chat's one (Pla
 Every reply uses the quota of the account that writes it.
 
 ### Commands and loops
+
+<p align="center">
+  <img src="docs/screenshots/commands.png" alt="Typing / opens the list of commands of the chat's AI" width="85%">
+</p>
 
 Type `/` at the start of an empty message and a list of commands opens, the ones of the chat's AI. Arrows pick,
 Enter runs, Tab writes the name so you can add arguments, Esc closes. Your saved prompts are in the same list.
