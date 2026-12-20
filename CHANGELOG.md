@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.15.0 (2026-12-19)
+
+Added
+
+- **Every part of a reply shows the time it was written**, faint at its right side. A long run (a loop, a night
+  of work) is no longer one block with only its start time: each stretch of text after a tool call, or after a
+  pause, has its own time, every tool call shows when it ran, and the reply header says when it started and
+  when it ended (`22:14 → 05:40`). Hover a time for the full date. Replies written before this version keep
+  showing only their start time.
+- **Spoken punctuation while dictating**: say "comma", "full stop", "question mark", "new line" (or "vírgula",
+  "ponto final", "ponto de interrogação", "nova linha" in Portuguese, and the Spanish words). It can be turned
+  off in Settings, Voice and agents. More dictation languages: Português (Portugal), English (UK), Español (México).
+
+Improved
+
+- **Dictation is more accurate and no longer stops by itself.** The browser's recognizer ends after a few
+  seconds of silence or about a minute; the microphone now starts again on its own until you press it (or one
+  minute passes with nothing heard). On Android phones, Chrome repeated words ("hello hello how hello how
+  are you"): each phrase is now taken once. The words go where the cursor is instead of the end of the box,
+  the most confident of the recognizer's guesses wins, a sentence starts with a capital letter, and sending
+  the message while dictating no longer brings the sent text back. The mic button tooltip shows the language
+  it is listening in.
+- The Time of a long reply reads `7h 4m` instead of `25440s`.
+
 ## 2.14.1 (2026-12-16)
 
 Fixed

@@ -8,7 +8,7 @@ import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html,
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.14.1"
+VERSAO = "2.15.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -719,6 +719,33 @@ class ChatSumiu(FileNotFoundError):
         return "this chat no longer exists"
 
 
+def ajusta_partes(partes, antes, depois):
+    """Moves the timed parts of a reply from the text they were measured on (`antes`) onto the text that is kept
+    (`depois`: stripped, loop marker cut, or the CLI's final answer that replaced the stream). Each part is
+    found again by the words it started with; a part whose words are gone is dropped. The page itself only
+    cuts between paragraphs, so a part can never split a table, a list or a sentence."""
+    if not partes:
+        return []
+    fora, pos = [], 0
+    for p in partes:   # appended in the order they were written
+        try:
+            c, ts = max(0, int(p["c"])), round(float(p["ts"]), 1)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not fora:
+            fora.append({"c": 0, "ts": ts})
+            continue
+        ancora = antes[c:].lstrip().split("\n", 1)[0][:24]
+        if not ancora:
+            continue
+        k = depois.find(ancora, pos)
+        if k <= fora[-1]["c"]:
+            continue
+        fora.append({"c": k, "ts": ts})
+        pos = k + 1
+    return fora
+
+
 def ler_chat(cid):
     try:
         return json.loads(caminho_chat(cid).read_text())
@@ -1288,6 +1315,25 @@ class Execucao:
         self.agendas = {}         # tool_use id -> input of a ScheduleWakeup / CronCreate / CronDelete call
 
     def emite(self, ev):
+        t = ev.get("t")
+        if t == "ferramenta":
+            f = self.ferr.get(ev.get("id")) if isinstance(getattr(self, "ferr", None), dict) else None
+            ev["ts"] = agora = time.time()
+            if f is not None:
+                f.setdefault("ts", agora)
+            self._pausa = True
+        elif t == "texto" and str(ev.get("s") or "").strip():
+            # each stretch of text gets the time it started (after a tool call, or after a 20 s silence), so a
+            # reply that worked all night shows on the page when each part of it was written
+            agora = time.time()
+            partes = self.msg.setdefault("partes", [])
+            if not partes or getattr(self, "_pausa", False) or agora - getattr(self, "_ult_texto", 0) > 20:
+                tx = self.msg.get("texto") or ""
+                c = len(tx) - len(ev["s"]) if tx.endswith(ev["s"]) else len(tx)
+                partes.append({"c": max(0, c), "ts": agora})
+                ev["parte"] = agora
+            self._pausa = False
+            self._ult_texto = agora
         with self.cond:
             self.eventos.append(ev)
             self.cond.notify_all()
@@ -1711,6 +1757,8 @@ class Execucao:
                                "pensamento": u.get("thinking_tokens", 0)}
             self.msg["turnos"] = r.get("num_turns", 0)
             if r.get("response"):
+                if self.msg.get("partes") and r["response"] != self.msg["texto"]:
+                    self.msg["partes"] = ajusta_partes(self.msg["partes"], self.msg["texto"], r["response"])
                 self.msg["texto"] = r["response"]
             if r.get("status") not in (None, "SUCCESS"):
                 self.msg["erro"] = str(r.get("error") or r.get("status"))
@@ -2026,6 +2074,7 @@ class Execucao:
                 if p.get("ctl"):
                     PEDIDOS.pop(k, None)
         self.msg["duracao"] = round(time.time() - self.inicio, 1)
+        self._texto_cru = self.msg["texto"]
         self.msg["texto"] = self.msg["texto"].strip()
         if not self.conv and (self.chat["agente"] != "claude" or (self.chat.get("loop") or {}).get("fonte") == "web"):
             # a web /loop on agy or Codex (or a loop another AI handed to Claude): the reply ends with <<loop next=N>> or <<loop stop>>
@@ -2034,6 +2083,7 @@ class Execucao:
                 self.msg["texto"] = (self.msg["texto"][:m.start()] + self.msg["texto"][m.end():]).strip()
                 self.loop_pedido = ({"parar": "the AI said the task is done"} if m.group(1).lower() == "stop" else
                                     {"modo": "ritmo", "atraso": min(3600, max(60, int(m.group(2)) * 60)), "fonte": "web"})
+        self.msg["partes"] = ajusta_partes(self.msg.get("partes"), self._texto_cru, self.msg["texto"])
         self.msg["effort"] = esforco_resposta(self.chat, self.msg.get("modelo") or self.chat.get("modelo", ""))
         if self.parado:
             self.msg["erro"] = (self.msg["erro"] + " " if self.msg["erro"] else "") + "(stopped)"

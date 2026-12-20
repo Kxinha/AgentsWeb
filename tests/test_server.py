@@ -2820,6 +2820,68 @@ class TestShell(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class TestPartesHorario(unittest.TestCase):
+    """Each stretch of a reply keeps the time it was written: emite marks a new part after a tool call or a
+    20 s silence, ajusta_partes moves the marks onto the final (stripped) text at line starts."""
+
+    def test_partes_e_ferramentas(self):
+        tmp = Path(tempfile.mkdtemp(prefix="agents-web-partes-"))
+        try:
+            codigo = textwrap.dedent("""
+                import sys, json, threading
+                sys.path.insert(0, sys.argv[1])
+                import server
+                ex = object.__new__(server.Execucao)
+                ex.msg = {"texto": "", "ferramentas": []}
+                ex.ferr, ex.eventos, ex.cond = {}, [], threading.Condition()
+                evs = []
+                def texto(s, claude=False):
+                    ev = {"t": "texto", "s": s}
+                    if not claude:
+                        ex.msg["texto"] += s
+                    ex.emite(ev)
+                    if claude:
+                        if ex.msg["texto"] and not ex.msg["texto"].endswith("\\n"):
+                            ex.msg["texto"] += "\\n\\n"
+                        ex.msg["texto"] += s
+                    evs.append(ev)
+                texto("  Starting the work.", claude=True)
+                texto(" more of the same line", claude=False)
+                f = {"id": "t1", "nome": "Bash", "entrada": "{}", "saida": "", "erro": False, "fim": False}
+                ex.ferr["t1"] = f
+                ex.msg["ferramentas"].append(f)
+                ex.emite({"t": "ferramenta", **f})
+                texto("Done at night.", claude=True)
+                ex._ult_texto -= 30
+                texto(" still the same line after a pause")
+                cru = ex.msg["texto"]
+                final = cru.strip()
+                print(json.dumps({"partes": server.ajusta_partes(ex.msg["partes"], cru, final), "final": final,
+                                  "f_ts": f.get("ts"), "marcas": [bool(e.get("parte")) for e in evs],
+                                  "vazio": server.ajusta_partes([], "", ""),
+                                  "ruim": server.ajusta_partes([{"c": "x"}, {"c": 999, "ts": 5}], "ab", "ab"),
+                                  "troca": server.ajusta_partes([{"c": 0, "ts": 1}, {"c": 7, "ts": 2}, {"c": 18, "ts": 3}],
+                                                                "One.\\n\\n\\nTwo two.\\n\\nGone part", "One.\\n\\nTwo two.")}))
+            """)
+            env = {"HOME": str(tmp), "PATH": "/usr/bin:/bin", "TZ": "UTC"}
+            r = subprocess.run([sys.executable, "-c", codigo, str(SERVIDOR.parent)], env=env,
+                               capture_output=True, text=True, timeout=60)
+            out = json.loads(r.stdout.strip().splitlines()[-1])
+            self.assertEqual(out["marcas"], [True, False, True, True])
+            self.assertIsInstance(out["f_ts"], float)
+            final, ps = out["final"], out["partes"]
+            self.assertEqual(ps[0]["c"], 0)
+            self.assertEqual(len(ps), 3)   # the page moves a mark that lands mid line to the next paragraph break
+            self.assertTrue(final[ps[1]["c"]:].startswith("Done at night."))
+            self.assertTrue(final[ps[2]["c"]:].startswith("still the same line"))
+            self.assertEqual(out["vazio"], [])
+            self.assertEqual(out["ruim"], [{"c": 0, "ts": 5.0}])
+            # the CLI's final answer replaced the streamed text: parts follow their words, a vanished one goes
+            self.assertEqual(out["troca"], [{"c": 0, "ts": 1.0}, {"c": 6, "ts": 2.0}])
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class TestCotaAgy(unittest.TestCase):
     """cota_agy, straight from the server module: each group lists its 5-hour session first, named like Claude's."""
 

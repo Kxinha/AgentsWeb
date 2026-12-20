@@ -430,6 +430,12 @@ body[data-tema=claude] .m.a .corpo{font-size:calc(15.5px*var(--fs));line-height:
 .m.a>details,.m.a>.think,.m.a>.meta,.m.a>.erro,.m.a>.ferrs{margin-left:30px}
 .corpo>:first-child{margin-top:0}.corpo>:last-child{margin-bottom:0}
 .corpo p{margin:.55em 0}
+.parte{display:flow-root}
+.parte>.hp{float:right;margin:0 0 0 12px;font:500 10.5px var(--mono);line-height:calc(24px*var(--fs));color:var(--mu2,var(--mu));opacity:.65;user-select:none;-webkit-user-select:none;cursor:default}
+.parte>.hp:hover{opacity:1}
+.parte>time+*{margin-top:0}.parte>:last-child{margin-bottom:0}
+.parte+.parte{margin-top:.9em}
+.tool .ht{font:500 10.5px var(--mono);color:var(--mu2,var(--mu));opacity:.6;margin-left:auto;padding-left:8px;white-space:nowrap}
 .corpo h1,.corpo h2,.corpo h3,.corpo h4{margin:1em 0 .4em;line-height:1.25;font-family:var(--ui);font-weight:600}
 .corpo h1{font-size:1.3em}.corpo h2{font-size:1.16em}.corpo h3{font-size:1.04em}
 .corpo ul,.corpo ol{margin:.4em 0;padding-left:1.4em}
@@ -1059,6 +1065,22 @@ const tam=n=>n>1<<30?(n/(1<<30)).toFixed(2)+" GB":n>1<<20?(n/(1<<20)).toFixed(1)
 const dt=z=>z==null?null:new Date(typeof z==="number"?(z<1e12?z*1000:z):z);
 const hora=t=>dt(t).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
 const quando=t=>{if(!t)return"";const d=dt(t),h=new Date();return d.toDateString()===h.toDateString()?hora(t):d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+", "+hora(t)};
+/* a reply in timed parts: each stretch of text shows, faint at its side, the time it was written */
+/* a part starts at the first paragraph break at or after its mark (a blank line outside a code block), so a
+   cut never lands inside a sentence, a table, a list item or a code block */
+function htmlPartes(texto,partes){
+ const ps=(partes||[]).filter(p=>p&&p.c>=0&&p.c<=texto.length).sort((a,b)=>a.c-b.c);
+ if(!ps.length)return md(texto);
+ const cortes=[{c:0,ts:ps[0].ts}],r=/\n[ \t]*\n\s*/g;let ab=0,ant=0;
+ for(let k=1;k<ps.length;k++){
+  r.lastIndex=Math.max(ant,ps[k].c-4);let m,c=-1;
+  while((m=r.exec(texto))){const e=m.index+m[0].length;if(e<ps[k].c)continue;
+   ab+=(texto.slice(ant,e).match(/^[ \t]*(```|~~~)/gm)||[]).length;ant=e;if(ab%2)continue;c=e;break}
+  if(c<0||c>=texto.length)break;
+  if(c>cortes[cortes.length-1].c)cortes.push({c,ts:ps[k].ts})}
+ return cortes.map((p,k)=>{const t=texto.slice(p.c,k+1<cortes.length?cortes[k+1].c:texto.length);if(!t.trim())return"";
+  return`<div class="parte"><time class="hp" title="${esc(dt(p.ts).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",second:"2-digit"}))}">${hora(p.ts)}</time>${md(t.trim())}</div>`}).join("");
+}
 const diaHora=t=>{const d=dt(t);return d.toLocaleDateString("en-GB",{weekday:"short"})+" "+hora(t)};
 function falta(z){const d=dt(z);if(!d)return"";let s=Math.max(0,(d-Date.now())/1000);const D=Math.floor(s/86400);s-=D*86400;const H=Math.floor(s/3600),M=Math.floor((s-H*3600)/60);return D?`${D}d ${H}h`:H?`${H}h ${M}m`:M?`${M}m`:"<1m"}
 const LS={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -1591,7 +1613,7 @@ const visiveis=()=>{const q=$("#busca").value.trim();
  return[...base,...cl].filter(c=>(!FILTRO||c.agente===FILTRO)&&(c.cli||c.n||c.fila||c.rodando||c.ajustado||(CHAT&&CHAT.id===c.id)||(EST.fixados||[]).includes(c.id)||LS.get(RASC+c.id,""))).sort((a,b)=>b.atualizado-a.atualizado)};
 function destacar(i,q){
  if(i==null||i<0||!q)return;const b=$(`#col .m[data-i="${i}"]`);if(!b)return;
- const nq=nrm1(q.replace(/\s+/g," ")),raiz=b.querySelector(".corpo")||b,w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT),nos=[];let primeiro=null;
+ const nq=nrm1(q.replace(/\s+/g," ")),raiz=b.querySelector(".corpo")||b,w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&n.parentElement.closest("time.hp")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}),nos=[];let primeiro=null;
  while(w.nextNode())nos.push(w.currentNode);
  for(const n of nos){const t=n.nodeValue,nt=nrm1(t);let k=nt.indexOf(nq);if(k<0)continue;
   const fr=document.createDocumentFragment();let pos=0;
@@ -2411,7 +2433,7 @@ function pill(f){if(!f.fim)return`<span class="pill run"><i class="anel-g"></i>R
 function blocoFerr(f,novo){
  const d=el("details",{class:"tool"+(novo?" novo":"")});d.dataset.id=f.id;
  const resumo=(()=>{try{const j=JSON.parse(f.entrada);if(j.questions&&j.questions[0])return j.questions[0].question;if(typeof j.plan==="string")return(j.plan.match(/^#+\s*(.+)$/m)||[,"Plan"])[1];return j.command||j.CommandLine||j.file_path||j.Path||j.path||j.url||j.Url||j.pattern||j.query||j.description||j.prompt||f.entrada}catch{return f.entrada}})();
- const s=el("summary",{});s.innerHTML=`<span class="tic">${ic(iconeFerr(f.nome),14)}</span><span class="tnome" title="${esc(f.nome)}">${esc(nomeFerr(f.nome))}</span><span class="tres">${esc(String(resumo).replace(/\s+/g," ").slice(0,160))}</span><span class="pst">${pill(f)}</span>`;
+ const s=el("summary",{});s.innerHTML=`<span class="tic">${ic(iconeFerr(f.nome),14)}</span><span class="tnome" title="${esc(f.nome)}">${esc(nomeFerr(f.nome))}</span><span class="tres">${esc(String(resumo).replace(/\s+/g," ").slice(0,160))}</span>${f.ts?`<time class="ht" title="${esc(quando(f.ts))}">${hora(f.ts)}</time>`:""}<span class="pst">${pill(f)}</span>`;
  if(f.patch)s.querySelector(".tres").insertAdjacentHTML("afterend",statPatch(f.patch));
  const corpo=()=>{const c=el("div",{class:"tbody"},el("div",{class:"lbl"},"Input"),el("pre",{},f.entrada),el("div",{class:"lbl"},"Output"),el("pre",{class:"saida"},f.saida||(f.fim?"(no output)":"Waiting for output…")));
   if(f.patch)c.prepend(blocoPatch(f.patch));return c};
@@ -2432,7 +2454,7 @@ function metaMsg(m,texto){
  if(u.entrada||u.saida){add("In",fmt(u.entrada));add("Out",fmt(u.saida));if(u.cache_l||u.cache_e)add("Cache",`${fmt(u.cache_l)} / ${fmt(u.cache_e)}`);if(u.pensamento)add("Thinking",fmt(u.pensamento))}
  if(c.usado)add("Context",fmt(c.usado)+(c.janela?` / ${fmt(c.janela)} · ${(c.usado/c.janela*100).toFixed(1)}%`:""));
  if(m.custo)add("API eq.","$"+(+m.custo).toFixed(4));
- if(m.duracao)add("Time",m.duracao+"s");
+ if(m.duracao){const d=Math.round(+m.duracao*10)/10,e=Math.round(d);add("Time",d<60?d+"s":e<3600?`${Math.floor(e/60)}m ${e%60}s`:`${Math.floor(e/3600)}h ${Math.floor(e%3600/60)}m`)}
  if(m.ferramentas&&m.ferramentas.length)add("Tools",m.ferramentas.length);
  if(texto){const b=el("button",{class:"btn ghost",title:"Copy reply"});b.onclick=()=>copiar(texto,b);b.innerHTML=ic("copy",13);d.append(b)}
  return d;
@@ -2588,7 +2610,8 @@ async function continuarEm(id,b){
 }
 function blocoAssist(m,i){
  const g=m.convidado,ag=g?g.agente:CHAT.agente,lado=!!(g||CHAT.convidado),b=el("div",{class:"m a"+(g?" conv":"")+(lado?" lado "+ag:"")});
- const h=cabAssist(ag,el("span",{},(m.ts?quando(m.ts):"")+(m.importada?" · imported from CLI":"")),g&&(g.nome||CURTO[g.agente]));
+ const fimTs=m.ts&&m.duracao>=60?m.ts+m.duracao:0;
+ const h=cabAssist(ag,el("span",{title:fimTs?"Started "+quando(m.ts)+" · ended "+quando(fimTs):null},(m.ts?quando(m.ts):"")+(fimTs?" → "+(dt(fimTs).toDateString()===dt(m.ts).toDateString()?hora(fimTs):quando(fimTs)):"")+(m.importada?" · imported from CLI":"")),g&&(g.nome||CURTO[g.agente]));
  if(lado)for(const x of rotulosModelo(m))h.append(x);
  if(m.local)h.append(el("span",{class:"auto",title:"Output of a command the CLI ran by itself, not a model reply"},"command"));
  if(m.debate)h.append(el("span",{class:"auto",title:"A debate turn, sent by Agents"},"debate"));
@@ -2602,7 +2625,7 @@ function blocoAssist(m,i){
   if(k.antes)cc.append(el("span",{class:"num",title:"Context before and after"},fmt(k.antes)+(k.depois?" → "+fmt(k.depois):"")+" tokens"));
   if(k.web)cc.append(el("span",{},"Your next message starts a new session from it"));
   b.append(cc)}
- if(m.texto){const c=el("div",{class:"corpo",html:md(m.texto)});
+ if(m.texto){const c=el("div",{class:"corpo",html:m.compacto&&m.compacto.web?md(m.texto):htmlPartes(m.texto,m.partes)});
   if(m.compacto&&m.compacto.web){const d=el("details",{class:"notas resumo"},el("summary",{},"Read the summary"),c);b.append(d)}else b.append(c);
   enriquecer(c)}
  if(m.negadas&&m.negadas.length)b.append(el("div",{class:"erro"},"Permission denied for: "+m.negadas.join(", ")+". Change the permission mode in the header."));
@@ -2768,7 +2791,7 @@ function escutar(desde){
  b.append(pens,grp.d,pks,ind.w,ind.sk,corpo);
  const vz=$("#col .vazio");if(vz)vz.remove();
  $("#col").append(b);rolar();
- VIVO={texto:"",mostra:0,n:desde,ctx:0,nf:0,status:"",t0:Date.now(),pens0:0,conta};let pend=false,tq=0,custo=0,ult=0;
+ VIVO={texto:"",mostra:0,n:desde,ctx:0,nf:0,status:"",t0:Date.now(),pens0:0,conta,partes:[]};let pend=false,tq=0,custo=0,ult=0;
  if(ag==="codex")carregarUsoCodex(false,conta);else desenharCotasBarra();
  const comecou=()=>ind.sk.remove();
  const fimPens=()=>{if(pens.classList.contains("vivo")&&!pens.hidden){pens.classList.remove("vivo");pens.open=false;const s=Math.max(1,Math.round((Date.now()-(VIVO.pens0||VIVO.t0))/1000));psum.innerHTML=ic("brain",14)+`Thought for ${s}s`}};
@@ -2779,7 +2802,7 @@ function escutar(desde){
   if(animOk()&&Date.now()-VIVO.t0>500&&VIVO.mostra<tot){const dt=tq?Math.min(200,t-tq):16.7;VIVO.mostra=Math.min(tot,VIVO.mostra+Math.max(1,dt*.09,(tot-VIVO.mostra)*dt/170))}
   else VIVO.mostra=tot;
   tq=VIVO.mostra<tot?t:0;let n=Math.floor(VIVO.mostra);const k=VIVO.texto.charCodeAt(n-1);if(k>=0xD800&&k<=0xDBFF)n++;
-  const a0=performance.now();corpo.innerHTML=md(VIVO.texto.slice(0,n))+'<span class="cursor"></span>';custo=performance.now()-a0;ult=t;b.append(ind.w);rolar();
+  const a0=performance.now();corpo.innerHTML=htmlPartes(VIVO.texto.slice(0,n),VIVO.partes)+'<span class="cursor"></span>';custo=performance.now()-a0;ult=t;b.append(ind.w);rolar();
   if(VIVO.mostra<tot){pend=true;requestAnimationFrame(quadro)}};
  const pinta=()=>{if(pend)return;pend=true;requestAnimationFrame(quadro)};
  ES=new EventSource(`/api/chats/${id}/eventos?desde=${desde}&t=${encodeURIComponent(TOKEN)}`);
@@ -2788,7 +2811,7 @@ function escutar(desde){
   if(!CHAT||CHAT.id!==id||!VIVO)return;
   VIVO.n=+e.lastEventId||VIVO.n+1;
   switch(ev.t){
-   case"texto":comecou();fimPens();VIVO.status="Writing";VIVO.texto+=ev.s;if(!grp.mexeu&&grp.d.open&&grp.fs.length>=3&&!grp.fs.some(f=>!f.fim))grp.d.open=false;pinta();break;
+   case"texto":comecou();fimPens();VIVO.status="Writing";if(ev.parte)VIVO.partes.push({c:VIVO.texto.length,ts:ev.parte});VIVO.texto+=ev.s;if(!grp.mexeu&&grp.d.open&&grp.fs.length>=3&&!grp.fs.some(f=>!f.fim))grp.d.open=false;pinta();break;
    case"pensando":comecou();if(pens.hidden){pens.hidden=false;pens.open=true;VIVO.pens0=Date.now()}ptxt.textContent+=ev.s;ptxt.scrollTop=ptxt.scrollHeight;rolar();break;
    case"ferramenta":comecou();fimPens();VIVO.nf++;VIVO.status="Running "+ev.nome;if(VIVO.texto&&!VIVO.texto.endsWith("\n"))VIVO.texto+="\n\n";grp.d.hidden=false;grp.fs.push({...ev});grp.L.append(blocoFerr(ev,true));grp.pinta();rolar();break;
    case"resultado":{VIVO.status="";const gf=grp.fs.find(x=>x.id===ev.id);if(gf){gf.fim=true;gf.erro=ev.erro;if(ev.patch)gf.patch=ev.patch;grp.pinta()}const d=grp.L.querySelector(`[data-id="${CSS.escape(ev.id)}"]`);if(d){d.querySelector(".saida").textContent=ev.saida||"(no output)";d.querySelector(".pst").innerHTML=pill({fim:true,erro:ev.erro});if(ev.patch){const tb=d.querySelector(".tbody"),v=tb.querySelector(".diff");if(v)v.remove();tb.prepend(blocoPatch(ev.patch));d.querySelector(".tres").insertAdjacentHTML("afterend",statPatch(ev.patch))}}break}
@@ -2946,7 +2969,7 @@ async function enviar(fixo){
  const proprio=typeof fixo==="string";   // a message the page sends itself: the box and attachments stay
  if(!proprio)fechaPM();
  if(!CHAT&&!(await novoChat()))return;
- if(REC&&!proprio)REC.stop();
+ if(REC&&!proprio)pararVoz(true);
  const id=CHAT.id,edicao=edicoesRascunho.get(id),anexos=proprio?[]:[...pendentes(id)];
  const t=proprio?fixo:$("#txt").value;
  if(!proprio&&anexos.some(p=>!p.ok)){toast("Wait for the attachments to finish uploading");return}
@@ -3026,18 +3049,81 @@ document.addEventListener("keydown",e=>{
  if(Date.now()-ESC1<1500){ESC1=0;$("#parBtn").click();return}
  ESC1=Date.now();toast("Press Esc again to stop the reply")},true);
 
-/* ---------- voice dictation ---------- */
+/* ---------- voice dictation ----------
+   Chrome's recognizer stops by itself after a silence or about a minute, and on Android its continuous
+   mode repeats what was already said ("hello hello how hello how are you"). So each session here is one
+   phrase (continuous only on desktop), it starts again by itself until you press the button, the words go
+   where the cursor was, the most confident alternative wins and spoken punctuation becomes symbols. */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let REC=null;
 $("#micBtn").hidden=!SR;
+const ANDROID=/Android/i.test(navigator.userAgent);
+const vozLang=()=>LS.get("vozlang","")||navigator.language||"en-US";
+const PONTUA={
+ pt:[[/\s*\b(ponto de interroga[çc][ãa]o)\b/gi,"?"],[/\s*\b(ponto de exclama[çc][ãa]o)\b/gi,"!"],[/\s*\b(ponto e v[íi]rgula)\b/gi,";"],
+  [/\s*\b(ponto final)\b/gi,"."],[/\s*\b(v[íi]rgula)\b/gi,","],[/\s*\b(nova linha|pr[óo]xima linha|pula linha)\b\s*/gi,"\n"],[/\s*\b(novo par[áa]grafo)\b\s*/gi,"\n\n"]],
+ en:[[/\s*\b(question mark)\b/gi,"?"],[/\s*\b(exclamation (mark|point))\b/gi,"!"],[/\s*\b(semicolon)\b/gi,";"],
+  [/\s*\b(full stop)\b/gi,"."],[/\s*\b(comma)\b/gi,","],[/\s*\b(new line)\b\s*/gi,"\n"],[/\s*\b(new paragraph)\b\s*/gi,"\n\n"]],
+ es:[[/\s*\b(signo de interrogaci[óo]n)\b/gi,"?"],[/\s*\b(signo de exclamaci[óo]n)\b/gi,"!"],[/\s*\b(punto y coma)\b/gi,";"],
+  [/\s*\b(punto final)\b/gi,"."],[/\s*\b(nueva l[íi]nea)\b\s*/gi,"\n"],[/\s*\b(nuevo p[áa]rrafo)\b\s*/gi,"\n\n"]]};
+/* what was heard, cleaned: spoken punctuation, no space before a symbol, a capital after a full stop */
+function limpaVoz(t,antes){
+ t=t.replace(/\s+/g," ").trim();if(!t)return"";
+ if(LS.get("vozpont","1")==="1")for(const[r,v]of PONTUA[vozLang().slice(0,2).toLowerCase()]||[])t=t.replace(r,v);
+ t=t.replace(/ +([,.;:!?])/g,"$1").replace(/ *\n */g,"\n");
+ const fim=antes.replace(/[ \t]+$/,"");
+ if(!fim||/[.!?]$|\n$/.test(fim))t=t.replace(/^\s*\p{Ll}/u,c=>c.toUpperCase());
+ t=t.replace(/([.!?]\s+|\n)(\p{Ll})/gu,(x,a,c)=>a+c.toUpperCase());
+ return t}
+/* the alternative the recognizer trusts most (Chrome gives a confidence for final results) */
+const melhorAlt=r=>{let b=r[0];for(let k=1;k<r.length;k++)if((r[k].confidence||0)>(b.confidence||0))b=r[k];return b.transcript};
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&REC)pararVoz(false)});
+function pararVoz(descarta){if(!REC)return;const r=REC;r.fim=true;try{r.rec.stop()}catch{}
+ if(descarta){r.descarta=true;REC=null;const B=$("#micBtn");B.classList.remove("ouvindo");B.title="Dictate"}}
 $("#micBtn").onclick=()=>{
- if(REC){REC.stop();return}
+ if(REC){pararVoz(false);return}
  if(!isSecureContext){dlgSeguro();return}
- const r=new SR(),T=$("#txt"),base=T.value&&!/\s$/.test(T.value)?T.value+" ":T.value;
- r.lang=LS.get("vozlang","")||navigator.language||"en-US";r.interimResults=true;r.continuous=true;
- r.onresult=e=>{let f="",p="";for(const x of e.results){if(x.isFinal)f+=x[0].transcript;else p+=x[0].transcript}T.value=base+f+p;ajusta();guardaRascunho()};
- r.onerror=e=>toast(e.error==="not-allowed"||e.error==="service-not-allowed"?"Microphone blocked, allow it in the site settings":e.error==="no-speech"?"No speech heard":e.error==="network"?"Speech service unreachable":e.error==="aborted"?"Dictation stopped":"Voice error: "+e.error);
- r.onend=()=>{REC=null;$("#micBtn").classList.remove("ouvindo");$("#micBtn").title="Dictate";T.focus()};
- try{r.start();REC=r;$("#micBtn").classList.add("ouvindo");$("#micBtn").title="Stop dictation"}catch(e){toast("Voice error: "+e.message)}
+ const T=$("#txt"),ini=T.selectionStart??T.value.length,fimSel=T.selectionEnd??ini;
+ const D={antes:T.value.slice(0,ini),depois:T.value.slice(fimSel),dito:"",fim:false,descarta:false,rec:null,ultimo:Date.now(),erros:0,chat:CHAT?.id};
+ REC=D;const B=$("#micBtn");
+ const escreve=prov=>{
+  if(D.descarta||!REC||REC!==D||(CHAT?.id??null)!==(D.chat??null))return;
+  const base=D.antes+(D.antes&&!/\s$/.test(D.antes)?" ":"");
+  let novo=limpaVoz(D.dito+(prov?" "+prov:""),base);
+  if(!novo&&!D.escreveu)return;D.escreveu=true;
+  const meio=base+novo,sep=D.depois&&novo&&!/^\s/.test(D.depois)?" ":"";
+  T.value=meio+sep+D.depois;const pos=meio.length;try{T.setSelectionRange(pos,pos)}catch{}ajusta();guardaRascunho()};
+ const sessao=()=>{
+  const r=new SR();D.rec=r;let fin=[];
+  r.lang=vozLang();r.interimResults=true;r.maxAlternatives=3;r.continuous=!ANDROID;
+  D.t0=Date.now();
+  r.onresult=e=>{
+   D.ultimo=Date.now();D.erros=0;D.vazias=0;let prov="";
+   for(let k=e.resultIndex;k<e.results.length;k++){const x=e.results[k];
+    if(x.isFinal){let t=melhorAlt(x).trim();
+     /* Android repeats the whole phrase in each final result: keep only what is new */
+     const ult=fin[fin.length-1]||"";
+     if(ANDROID&&ult&&t.toLowerCase().startsWith(ult.toLowerCase()))fin[fin.length-1]=t;else if(t&&!(ANDROID&&t.toLowerCase()===ult.toLowerCase()))fin.push(t)}
+    else prov+=x[0].transcript}
+   D.sessao=fin.join(" ");escreve([D.sessao,prov.trim()].filter(Boolean).join(" "));
+  };
+  r.onerror=e=>{
+   if(e.error==="no-speech"||e.error==="aborted")return;
+   if(e.error==="network"&&++D.erros<3)return;
+   D.fim=true;
+   toast(e.error==="not-allowed"||e.error==="service-not-allowed"?"Microphone blocked, allow it in the site settings":e.error==="network"?"Speech service unreachable":e.error==="audio-capture"?"No microphone found":e.error==="language-not-supported"?"This browser cannot dictate in "+vozLang():"Voice error: "+e.error)};
+  r.onend=()=>{
+   if(D.sessao){D.dito=(D.dito+" "+D.sessao).trim();D.sessao=""}
+   escreve("");
+   /* it stopped on its own (silence, a minute passed): listen again, up to a minute of nothing heard */
+   /* a session that ended at once with nothing heard (mic taken, page hidden): wait longer each time */
+   D.vazias=Date.now()-D.t0<1500&&D.ultimo<D.t0?(D.vazias||0)+1:0;
+   if(!D.fim&&!D.descarta&&REC===D&&!document.hidden&&D.vazias<6&&Date.now()-D.ultimo<60000){
+    setTimeout(()=>{if(D.fim||REC!==D){acaba();return}try{sessao()}catch{acaba()}},(ANDROID?120:40)*2**(D.vazias||0));return}
+   acaba()};
+  r.start();
+ };
+ const acaba=()=>{if(D.acabou)return;D.acabou=true;if(REC===D){REC=null;B.classList.remove("ouvindo");B.title="Dictate"}if(!D.descarta)T.focus()};
+ try{sessao();B.classList.add("ouvindo");B.title="Stop dictation ("+vozLang()+")"}catch(e){REC=null;toast("Voice error: "+e.message)}
 };
 
 /* ---------- attachments ---------- */
@@ -3367,10 +3453,11 @@ function ajustes(){
  linha("Notifications",sub,ctrl);
  B.append(el("div",{style:"display:flex;justify-content:flex-end"},el("button",{class:"btn sm",onclick:()=>{somAtivo();setTimeout(bip,60);vibra();notifica("Reply ready · Test",{body:"This is how a finished reply shows up",tag:"ag-teste",data:{}})}},"Test alert")));
  sec("Voice and agents");
- const vs=el("select",{class:"campo"});for(const[v,n]of[["","Browser language"],["pt-BR","Português (Brasil)"],["en-US","English (US)"],["es-ES","Español"]])vs.append(el("option",{value:v},n));
+ const vs=el("select",{class:"campo"});for(const[v,n]of[["","Browser language"],["pt-BR","Português (Brasil)"],["pt-PT","Português (Portugal)"],["en-US","English (US)"],["en-GB","English (UK)"],["es-ES","Español"],["es-MX","Español (México)"]])vs.append(el("option",{value:v},n));
  vs.value=LS.get("vozlang","");vs.onchange=()=>LS.set("vozlang",vs.value);
  {const b=el("button",{class:"btn sm"});b.innerHTML=ic("plug",14)+"Open";b.onclick=()=>conectores();linha("Connectors","MCP servers of every AI (Notion and others), with sign in from here, and Claude in Chrome",b)}
  linha("Dictation language",SR?"Used by the microphone button":"This browser has no speech recognition, use Chrome",vs);
+ if(SR)linha("Spoken punctuation","Say \"comma\", \"full stop\", \"question mark\" or \"new line\" (\"vírgula\", \"ponto final\", \"nova linha\" in Portuguese) while dictating",tog(LS.get("vozpont","1")==="1",v=>LS.set("vozpont",v?"1":"0")));
  linha("Smart titles","Name new chats with a short title written by Claude Haiku (about 800 tokens of the chat's Claude account, or of another Claude account for Antigravity chats)",tog(EST.padrao.titulos!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{titulos:v});toast(v?"New chats get a title":"Titles off")}catch(e){toast(cap(e.message))}}));
  {const b=el("button",{class:"btn sm"});b.innerHTML=ic("sparkles",14)+"Name old chats";
   b.onclick=async()=>{b.disabled=true;try{let r=await api("/api/titulos",{});const iv=setInterval(async()=>{try{r=await api("/api/titulos");b.textContent=r.total?`Naming… ${r.tentados}/${r.total}`:"Naming…";if(!r.rodando){clearInterval(iv);b.textContent=r.total?`Named ${r.feitos} of ${r.total}`:"Nothing to name";carregarEstado()}}catch{clearInterval(iv)}},1500)}catch(e){toast(cap(e.message));b.disabled=false}};
