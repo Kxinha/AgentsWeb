@@ -24,7 +24,9 @@ Notes
 - The AIs of a team never run at the same time, so they do not overwrite each other's files. A member that fails
   (its limit, say) gets an error line and the team goes on with the next one.
 - Calling one AI to join the chat, or starting a debate, puts the team aside; Team brings it back, and each AI
-  goes on in its own session.
+  goes on in its own session. **End the team** gives back the permission mode that Full access replaced.
+- When the leader's account reaches its limit and the chat moves to another Claude account by itself, the team's
+  accounts are skipped, and the leader's check goes on where it was.
 
 ## 2.16.0 (2026-12-20)
 
