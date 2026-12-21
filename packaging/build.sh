@@ -297,7 +297,7 @@ END
 EOF
     x86_64-w64-mingw32-windres "$WORK/res.rc" -O coff -o "$WORK/res.o"
     x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -municode -mwindows -static -o "$s/AgentsWeb.exe" \
-        "$ROOT/windows/agents-web-tray.c" "$WORK/res.o" -lws2_32 -lshell32 -luser32 -lgdi32 -ladvapi32
+        "$ROOT/windows/agents-web-tray.c" "$WORK/res.o" -lws2_32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -loleaut32 -luuid
     x86_64-w64-mingw32-strip "$s/AgentsWeb.exe"
     say "Python for Windows"
     fetch "$PY_WIN_URL" "$PY_WIN_SHA" "$WORK/python.zip"

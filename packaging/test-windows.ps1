@@ -84,6 +84,9 @@ else {
 }
 $reg = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AgentsWeb"
 if ($reg.DisplayVersion -eq $newV) { Ok "Apps and features shows $newV" } else { Bad "uninstall entry $($reg.DisplayVersion)" }
+$eu = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$adm = (Api "/api/estado").admin
+if ($adm -eq $eu) { Ok "server reports administrator = $adm, same as this shell (the AIs inherit it)" } else { Bad "admin $adm, shell $eu" }
 $trays = @(Get-Process AgentsWeb -ErrorAction SilentlyContinue)
 if ($trays.Count -eq 1) { Ok "one tray running" } else { Bad "$($trays.Count) trays running" }
 $m = Api "/api/chats/$($c.id)"

@@ -924,6 +924,8 @@ body.trabalhando .loop-b .lp-roda{animation-duration:1.4s}
 body:not(.void):not(.com-mensagens) #fundo :is(.clawd-w,.ag-w,.cx-w,.ol-w){display:none}
 .chip-sel.acesso-total{color:var(--am);border-color:var(--am)}
 .chip-sel.acesso-total select{color:inherit}
+.chip-sel.admin-sim{color:var(--ok);border-color:var(--ok)}
+.chip-sel.admin-nao{color:var(--am);border-color:var(--am)}
 #novoAgenteBtn{display:none}
 @media(max-width:820px){
  body.com-mensagens #agSeg{display:none}
@@ -2172,6 +2174,13 @@ function chipSel(icone,titulo,lista,val,onch,desab){
  s.value=val||"";s.disabled=!!desab;s.onchange=e=>onch(e.target.value);
  const c=el("label",{class:"chip-sel",title:titulo});c.innerHTML=ic(icone,14);c.append(s);c.insertAdjacentHTML("beforeend",`<svg class="i chev" viewBox="0 0 24 24"><path d="${P.chev}"/></svg>`);return c;
 }
+// Windows: whether the server (and so every AI it starts) has the administrator token the tray asks for at start
+function chipAdmin(){
+ const b=el("button",{class:"chip-sel btnc admin-"+(EST.admin?"sim":"nao"),title:EST.admin?"Windows administrator: the AIs can run administrator commands":"No Windows administrator rights: commands that need them fail"});
+ b.innerHTML=ic("shield",14)+(EST.admin?"Administrator":"No administrator");
+ b.onclick=()=>toast(EST.admin?"Agents Web runs as administrator, so Claude, Codex and Antigravity get administrator rights too":"Right click the Agents Web tray icon, pick Run as administrator and accept the Windows prompt (needs an administrator account)");
+ return b;
+}
 function desenharCab(){
  const c=CHAT,trav=!!c.sessao,C=$("#chips");
  $("#titulo").value=c.titulo;
@@ -2192,6 +2201,7 @@ function desenharCab(){
   const acesso=chipSel("shield","Permissions",PERMS[c.agente],c.perm||"",v=>salvarCfg("perm",v));
   acesso.classList.toggle("acesso-total",["full","skip","bypassPermissions"].includes(c.perm));
   C.append(acesso);
+  if(EST.windows&&EST.admin!=null)C.append(chipAdmin());
  }
  if((c.permitidos||[]).length){const fb=el("button",{class:"chip-sel btnc forget",title:"Tools Claude may use in this chat without asking. Click to make it ask again"});fb.innerHTML=ic("check",14)+esc("Always allowed: "+c.permitidos.map(nomeFerr).join(", "));
   fb.onclick=async()=>{if(!confirm(`Make Claude ask again before using ${c.permitidos.map(nomeFerr).join(", ")} in this chat?`))return;try{const r=await api(`/api/chats/${c.id}/permitidos`,{});CHAT.permitidos=r.permitidos;desenharCab();toast("Claude will ask again")}catch(e){toast(cap(e.message))}};C.append(fb)}
@@ -3467,6 +3477,7 @@ function ajustes(){
   linha("Compact Claude chats at","When a chat's context reaches this size, Claude Code summarizes it by itself, so each message reads less. /compact does it now, in any chat",
    segA([["","CLI default"],["150000","150k"],["200000","200k"],["300000","300k"],["500000","500k"]],v,async x=>{try{EST.padrao=await api("/api/preferencias",{compactar:x?+x:""});toast(x?"Claude chats compact at "+fmt(+x)+" tokens":"Claude Code decides when to compact")}catch(e){toast(cap(e.message))}}))}
  linha("Rich replies","Tell agents they can answer with live HTML previews and show PC files inline (about 140 tokens, cached)",tog(EST.padrao.dica!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{dica:v});toast(v?"Agents will know":"Hint off")}catch(e){toast(cap(e.message))}}));
+ if(EST.windows&&EST.admin!=null)linha("Windows administrator",EST.admin?"On: Agents Web asks Windows for administrator rights when it starts, and Claude, Codex and Antigravity inherit them. Turn it off with Run as administrator in the tray menu":"Off: commands that need administrator fail. Right click the tray icon, pick Run as administrator and accept the Windows prompt (needs an administrator account)",el("b",{style:"color:var(--"+(EST.admin?"ok":"am")+")"},EST.admin?"On":"Off"));
  if(EST.root)linha("Root password here","When an agent runs pkexec, ask for your password in this page (https only) instead of the window on the PC screen",tog(EST.padrao.root!==false,async v=>{try{EST.padrao=await api("/api/preferencias",{root:v});toast(v?"Root requests come here":"Root requests go to the PC screen")}catch(e){toast(cap(e.message))}}));
  sec("Loops");
  linha("Start the next run right away","A /loop with no interval runs again as soon as the reply ends, instead of the wait the AI picks (up to 60 minutes). It uses your quota faster. Each loop bar can turn it off or on, and /loop now <task> does it for one loop",

@@ -2,11 +2,17 @@
  * Starts the server with the Python that ships next to it, inside a job object: quitting the tray (or the tray
  * dying in any way) stops the server and every agent it started. Same menu and colors as the Linux tray.
  * Build: x86_64-w64-mingw32-gcc -O2 -municode -mwindows -o AgentsWeb.exe agents-web-tray.c res.o \
- *        -lws2_32 -lshell32 -luser32 -lgdi32 -ladvapi32
+ *        -lws2_32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lole32 -loleaut32 -luuid
  * Options: --open opens the page once the service answers (a second launch only opens the page),
- *          --quit stops a running tray and waits for it, --version prints the version.
+ *          --quit stops a running tray and waits for it, --version prints the version,
+ *          --replace stops a running tray and takes its place, --admin marks the copy started through UAC.
+ * Administrator: on an administrator account the tray asks Windows for the full token (the UAC prompt) every time
+ * it starts, so the server and every agent it starts (Claude, Codex, Antigravity) inherit it. "Run as
+ * administrator" in the menu turns that off (HKCU\Software\AgentsWeb RunAsAdmin = 0), and so does the environment
+ * variable AGENTS_WEB_ADMIN=0. If the prompt is refused it runs with normal rights and says so.
  * https://github.com/Kxinha/AgentsWeb (MIT license) */
 #define WIN32_LEAN_AND_MEAN
+#define COBJMACROS
 #ifndef UNICODE
 #define UNICODE
 #endif
@@ -17,6 +23,11 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <shellapi.h>
+#include <objbase.h>
+#include <shlobj.h>
+#include <exdisp.h>
+#include <shldisp.h>
+#include <servprov.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,9 +38,11 @@
 #define WM_BANDEJA (WM_APP + 1)
 #define RUN_KEY L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
 #define RUN_VALOR L"Agents Web"
+#define CHAVE L"Software\\AgentsWeb"
+#define MUTEX L"Local\\AgentsWebTray"
 
 enum { INICIANDO, OK, PARADO };
-enum { M_ABRIR = 1, M_CEL, M_REINICIA, M_AUTO, M_SAIR };
+enum { M_ABRIR = 1, M_CEL, M_REINICIA, M_AUTO, M_ADMIN, M_SAIR };
 
 static int PORTA = 47830;
 static HWND jan;
@@ -39,6 +52,7 @@ static NOTIFYICONDATAW nid;
 static UINT msg_barra;
 static HICON icone;
 static int estado = -1, tarefas, saindo, reinicios, abrir_ao_subir, reiniciando;
+static int admin; /* 2 = full administrator token, 1 = administrator account that UAC can elevate, 0 = neither */
 static ULONGLONG janela;
 static wchar_t base[MAX_PATH], pythonw[MAX_PATH], script[MAX_PATH], arqlog[MAX_PATH], exe[MAX_PATH],
     dados[MAX_PATH], motivo[160];
@@ -132,9 +146,10 @@ static HICON desenha(void) {
 }
 
 static void texto_estado(wchar_t *buf, size_t n) {
+    const wchar_t *adm = admin == 2 ? L" as administrator" : admin == 1 ? L" without administrator" : L"";
     if (estado == OK && tarefas)
-        _snwprintf(buf, n, L"Agents Web: running, %d active task%s", tarefas, tarefas == 1 ? L"" : L"s");
-    else if (estado == OK) _snwprintf(buf, n, L"Agents Web: running");
+        _snwprintf(buf, n, L"Agents Web: running%ls, %d active task%ls", adm, tarefas, tarefas == 1 ? L"" : L"s");
+    else if (estado == OK) _snwprintf(buf, n, L"Agents Web: running%ls", adm);
     else if (estado == INICIANDO) _snwprintf(buf, n, L"Agents Web: starting");
     else _snwprintf(buf, n, L"Agents Web: STOPPED%ls%ls", motivo[0] ? L", " : L"", motivo);
     buf[n - 1] = 0;
@@ -151,10 +166,108 @@ static void muda(int novo, int ntar) {
     if (velho) DestroyIcon(velho);
 }
 
+/* ------------------------------------------------------------ administrator (UAC) */
+static int nivel_admin(void) {
+    BYTE sid[SECURITY_MAX_SID_SIZE];
+    DWORD tam = sizeof sid;
+    BOOL membro = FALSE;
+    /* the Administrators group counts only in a full (elevated) token: in the filtered one it is deny only */
+    if (CreateWellKnownSid(WinBuiltinAdministratorsSid, NULL, sid, &tam) && CheckTokenMembership(NULL, sid, &membro)
+        && membro)
+        return 2;
+    HANDLE t;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)) return 0;
+    TOKEN_ELEVATION_TYPE tipo = TokenElevationTypeDefault;
+    DWORD n;
+    /* Limited = the filtered half of an administrator: UAC elevates the same user, with the same profile and
+     * folders. A standard user would need another account's password, and everything would move to its profile */
+    int nivel = GetTokenInformation(t, TokenElevationType, &tipo, sizeof tipo, &n) && tipo == TokenElevationTypeLimited;
+    CloseHandle(t);
+    return nivel;
+}
+
+static int quer_admin(void) {
+    wchar_t v[8];
+    if (GetEnvironmentVariableW(L"AGENTS_WEB_ADMIN", v, 8) && v[0] == L'0') return 0;
+    DWORD d = 1, t = sizeof d;
+    if (RegGetValueW(HKEY_CURRENT_USER, CHAVE, L"RunAsAdmin", RRF_RT_REG_DWORD, NULL, &d, &t) != ERROR_SUCCESS) return 1;
+    return d != 0;
+}
+
+static void grava_admin(DWORD d) {
+    RegSetKeyValueW(HKEY_CURRENT_USER, CHAVE, L"RunAsAdmin", REG_DWORD, &d, sizeof d);
+}
+
+/* this exe again, with the administrator token: Windows shows the UAC prompt. 0 = refused or failed */
+static int roda_como_admin(const wchar_t *args) {
+    SHELLEXECUTEINFOW se = {0};
+    se.cbSize = sizeof se;
+    se.fMask = SEE_MASK_NOASYNC;
+    se.lpVerb = L"runas";
+    se.lpFile = exe;
+    se.lpParameters = args;
+    se.nShow = SW_SHOWNORMAL;
+    return ShellExecuteExW(&se);
+}
+
+/* An elevated process passes its token to everything it starts, the browser too. Explorer runs with the normal
+ * one, so ask it to start the program (the desktop's IShellDispatch2::ShellExecute). 0 = Explorer did not answer */
+static int roda_pelo_explorer(const wchar_t *arq, const wchar_t *args) {
+    int ok = 0;
+    IShellWindows *sw = NULL;
+    IDispatch *d = NULL, *dv = NULL, *da = NULL;
+    IServiceProvider *sp = NULL;
+    IShellBrowser *sb = NULL;
+    IShellView *sv = NULL;
+    IShellFolderViewDual *fv = NULL;
+    IShellDispatch2 *sd = NULL;
+    VARIANT loc, raiz, va, vd, vo, vs;
+    VariantInit(&loc); VariantInit(&raiz); VariantInit(&va); VariantInit(&vd); VariantInit(&vo); VariantInit(&vs);
+    loc.vt = VT_I4; loc.lVal = CSIDL_DESKTOP;
+    LONG h = 0;
+    if (FAILED(CoCreateInstance(&CLSID_ShellWindows, NULL, CLSCTX_LOCAL_SERVER, &IID_IShellWindows, (void **)&sw))) goto fim;
+    if (IShellWindows_FindWindowSW(sw, &loc, &raiz, SWC_DESKTOP, &h, SWFO_NEEDDISPATCH, &d) != S_OK || !d) goto fim;
+    if (FAILED(IDispatch_QueryInterface(d, &IID_IServiceProvider, (void **)&sp))) goto fim;
+    if (FAILED(IServiceProvider_QueryService(sp, &SID_STopLevelBrowser, &IID_IShellBrowser, (void **)&sb))) goto fim;
+    if (FAILED(IShellBrowser_QueryActiveShellView(sb, &sv))) goto fim;
+    if (FAILED(IShellView_GetItemObject(sv, SVGIO_BACKGROUND, &IID_IDispatch, (void **)&dv))) goto fim;
+    if (FAILED(IDispatch_QueryInterface(dv, &IID_IShellFolderViewDual, (void **)&fv))) goto fim;
+    if (FAILED(IShellFolderViewDual_get_Application(fv, &da)) || !da) goto fim;
+    if (FAILED(IDispatch_QueryInterface(da, &IID_IShellDispatch2, (void **)&sd))) goto fim;
+    BSTR b = SysAllocString(arq);
+    if (args) { va.vt = VT_BSTR; va.bstrVal = SysAllocString(args); }
+    vs.vt = VT_I4; vs.lVal = SW_SHOWNORMAL;
+    ok = b && SUCCEEDED(IShellDispatch2_ShellExecute(sd, b, va, vd, vo, vs));
+    SysFreeString(b);
+    VariantClear(&va);
+fim:
+    if (sd) IShellDispatch2_Release(sd);
+    if (da) IDispatch_Release(da);
+    if (fv) IShellFolderViewDual_Release(fv);
+    if (dv) IDispatch_Release(dv);
+    if (sv) IShellView_Release(sv);
+    if (sb) IShellBrowser_Release(sb);
+    if (sp) IServiceProvider_Release(sp);
+    if (d) IDispatch_Release(d);
+    if (sw) IShellWindows_Release(sw);
+    return ok;
+}
+
+static void aviso(const wchar_t *titulo, const wchar_t *texto) {
+    nid.uFlags |= NIF_INFO;
+    wcsncpy(nid.szInfoTitle, titulo, sizeof nid.szInfoTitle / sizeof nid.szInfoTitle[0] - 1);
+    wcsncpy(nid.szInfo, texto, sizeof nid.szInfo / sizeof nid.szInfo[0] - 1);
+    nid.dwInfoFlags = NIIF_WARNING;
+    Shell_NotifyIconW(NIM_MODIFY, &nid);
+    nid.uFlags &= ~NIF_INFO; /* or every icon change would show it again */
+}
+
 static void abre(const wchar_t *sufixo) {
     wchar_t url[128];
     _snwprintf(url, 128, L"http://127.0.0.1:%d/%ls", PORTA, sufixo);
     url[127] = 0;
+    /* the browser must not run as administrator */
+    if (admin == 2 && roda_pelo_explorer(url, NULL)) return;
     ShellExecuteW(NULL, L"open", url, NULL, NULL, SW_SHOWNORMAL);
 }
 
@@ -323,6 +436,23 @@ static void sair(void) {
     PostQuitMessage(0);
 }
 
+/* a new copy of the tray, with or without the administrator token, takes this one's place (--replace). Agents
+ * running now are stopped, like Restart service */
+static void alterna_admin(void) {
+    if (tarefas && MessageBoxW(jan, L"Agents are working right now. Restarting Agents Web stops them. Continue?",
+                               L"Agents Web", MB_YESNO | MB_ICONQUESTION) != IDYES)
+        return;
+    if (admin == 2) {
+        grava_admin(0);
+        if (!roda_pelo_explorer(exe, L"--replace"))
+            aviso(L"Agents Web", L"Administrator turned off. It takes effect the next time Agents Web starts.");
+        return;
+    }
+    grava_admin(1);
+    if (!roda_como_admin(L"--admin --replace"))
+        aviso(L"Agents Web", L"Windows did not give administrator rights. The AIs still run with normal rights.");
+}
+
 static void menu(void) {
     HMENU m = CreatePopupMenu();
     wchar_t st[128];
@@ -334,6 +464,10 @@ static void menu(void) {
     AppendMenuW(m, MF_STRING, M_REINICIA, L"Restart service");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (no_login() ? MF_CHECKED : 0), M_AUTO, L"Start on login");
+    if (admin)
+        AppendMenuW(m, MF_STRING | (admin == 2 ? MF_CHECKED : 0), M_ADMIN, L"Run as administrator (the AIs get it too)");
+    else
+        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"Run as administrator (needs an administrator account)");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, M_SAIR, L"Quit (stops service and agents)");
     SetMenuDefaultItem(m, M_ABRIR, FALSE);
@@ -348,6 +482,7 @@ static void menu(void) {
     case M_CEL: abre(L"#celular"); break;
     case M_REINICIA: reinicia(); break;
     case M_AUTO: alterna_login(); break;
+    case M_ADMIN: alterna_admin(); break;
     case M_SAIR: sair(); break;
     }
 }
@@ -378,8 +513,10 @@ static int para_outro(void) {
     DWORD pid = 0;
     GetWindowThreadProcessId(outro, &pid);
     HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, pid);
-    PostMessageW(outro, WM_CLOSE, 0, 0);
+    PostMessageW(outro, WM_CLOSE, 0, 0); /* an elevated tray accepts it (ChangeWindowMessageFilterEx) */
     if (p) { WaitForSingleObject(p, 15000); CloseHandle(p); }
+    else /* a normal process cannot wait on an elevated one: wait for its window */
+        for (int i = 0; i < 150 && IsWindow(outro); i++) Sleep(100);
     return 1;
 }
 
@@ -387,12 +524,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE ant, PWSTR linha, int mostra) {
     (void)ant; (void)mostra;
     int argc = 0;
     wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    int sair_outro = 0;
+    int sair_outro = 0, trocar = 0, via_uac = 0, recusou = 0;
     for (int i = 1; i < argc; i++) {
         if (!wcscmp(argv[i], L"--open")) abrir_ao_subir = 1;
         else if (!wcscmp(argv[i], L"--quit")) sair_outro = 1;
+        else if (!wcscmp(argv[i], L"--replace")) trocar = 1;
+        else if (!wcscmp(argv[i], L"--admin")) via_uac = 1;
         else if (!wcscmp(argv[i], L"--version")) {
-            if (AttachConsole(ATTACH_PARENT_PROCESS)) { DWORD e; WriteConsoleA(GetStdHandle(STD_OUTPUT_HANDLE), "agents-web-tray 2\n", 18, &e, NULL); }
+            if (AttachConsole(ATTACH_PARENT_PROCESS)) { DWORD e; WriteConsoleA(GetStdHandle(STD_OUTPUT_HANDLE), "agents-web-tray 3\n", 18, &e, NULL); }
             return 0;
         }
     }
@@ -403,15 +542,32 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE ant, PWSTR linha, int mostra) {
         if (v > 0 && v < 65536) PORTA = v;
     }
 
-    HANDLE mutex = CreateMutexW(NULL, TRUE, L"Local\\AgentsWebTray");
-    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+    admin = nivel_admin();
+    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    /* a normal process cannot open the mutex of an elevated tray: access denied also means "running" */
+    HANDLE mutex = CreateMutexW(NULL, TRUE, MUTEX);
+    DWORD erro = GetLastError();
+    if (erro == ERROR_ALREADY_EXISTS || (!mutex && erro == ERROR_ACCESS_DENIED)) {
         if (sair_outro) { para_outro(); return 0; }
-        abre(L"");
-        return 0;
+        if (!trocar) { abre(L""); return 0; }
+        para_outro();
+        if (mutex) CloseHandle(mutex);
+        mutex = NULL;
+        for (int i = 0; i < 100 && !mutex; i++) { /* the tray that asked for UAC exits right after it */
+            mutex = CreateMutexW(NULL, TRUE, MUTEX);
+            if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(mutex); mutex = NULL; }
+            if (!mutex) Sleep(100);
+        }
+        if (!mutex) return 0;
     }
     if (sair_outro) return 0;
+    if (admin == 1 && !via_uac && quer_admin()) {
+        /* the UAC prompt. The elevated copy takes over (--replace) once this one exits */
+        if (roda_como_admin(abrir_ao_subir ? L"--admin --replace --open" : L"--admin --replace")) return 0;
+        recusou = 1;
+    }
 
-    GetModuleFileNameW(NULL, exe, MAX_PATH);
     wcscpy(base, exe);
     wchar_t *barra = wcsrchr(base, L'\\');
     if (barra) *barra = 0;
@@ -436,6 +592,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE ant, PWSTR linha, int mostra) {
     RegisterClassW(&wc);
     jan = CreateWindowW(CLASSE, L"Agents Web", 0, 0, 0, 0, 0, NULL, NULL, inst, NULL);
     msg_barra = RegisterWindowMessageW(L"TaskbarCreated");
+    /* Explorer and a normal "--quit" (the installer) talk to an elevated tray only through these */
+    ChangeWindowMessageFilterEx(jan, msg_barra, MSGFLT_ALLOW, NULL);
+    ChangeWindowMessageFilterEx(jan, WM_BANDEJA, MSGFLT_ALLOW, NULL);
+    ChangeWindowMessageFilterEx(jan, WM_CLOSE, MSGFLT_ALLOW, NULL);
 
     nid.cbSize = sizeof nid;
     nid.hWnd = jan;
@@ -447,6 +607,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE ant, PWSTR linha, int mostra) {
     nid.hIcon = icone;
     texto_estado(nid.szTip, sizeof nid.szTip / sizeof nid.szTip[0]);
     adiciona_icone();
+    if (recusou)
+        aviso(L"Agents Web without administrator",
+              L"The AIs cannot do administrator tasks. Right click this icon and pick Run as administrator.");
 
     SetEnvironmentVariableW(L"AGENTS_WEB_TRAY", L"2"); /* the server hands updates to the tray (see roda_instalador) */
     inicia();
@@ -460,5 +623,6 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE ant, PWSTR linha, int mostra) {
     CloseHandle(job);
     ReleaseMutex(mutex);
     LocalFree(argv);
+    CoUninitialize();
     return 0;
 }

@@ -8,7 +8,7 @@ import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html,
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.15.0"
+VERSAO = "2.16.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -913,6 +913,37 @@ OLLAMA_TXT_EXTS = {".txt", ".md", ".py", ".js", ".ts", ".tsx", ".jsx", ".json", 
 DICA_PK = ("Commands that need root: run them with plain `pkexec` (never sudo) and give that shell call a 10 minute "
            "timeout, because the user approves each one from this interface, maybe on the phone.")
 
+
+def _admin_windows():
+    """Windows: True when this server has the full administrator token. The tray asks for it through UAC when it
+    starts, and every agent started from here inherits it. None on other systems."""
+    if not WIN:
+        return None
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except (ImportError, OSError, AttributeError):
+        return False
+
+
+ADMIN_WIN = _admin_windows()
+DICA_ADMIN = {
+    True: ("This Windows PC runs Agents Web as administrator, so your commands already have administrator rights: "
+           "run them directly, never through runas, Start-Process -Verb RunAs or gsudo (that opens a UAC prompt "
+           "nobody sees)."),
+    False: ("Agents Web runs without Windows administrator rights, so commands that need them fail. Do not try runas "
+            "or Start-Process -Verb RunAs (a UAC prompt nobody sees). Tell the user to right click the Agents Web "
+            "tray icon, pick Run as administrator and accept the Windows prompt (it needs an administrator account)."),
+}
+
+
+def dicas_sistema():
+    """Notes every agent gets about what it can run on this PC (pkexec on Linux, administrator on Windows)."""
+    d = [DICA_PK] if pk_ativo() else []
+    if ADMIN_WIN is not None:
+        d.append(DICA_ADMIN[ADMIN_WIN])
+    return d
+
 # ---------------------------------------------------------------- pkexec through the browser
 # bin/pkexec (first in the agents' PATH) registers a pkttyagent for itself only and asks for the
 # password here through a unix socket
@@ -1369,8 +1400,7 @@ class Execucao:
             if ajustes:
                 cmd += ["--settings", json.dumps(ajustes)]
             extra = [DICA] if CFG["padrao"].get("dica", True) else []
-            if pk_ativo():
-                extra.append(DICA_PK)
+            extra += dicas_sistema()
             if not self.conv:
                 extra.append(DICA_LOOP)
                 lp = c.get("loop")
@@ -1433,7 +1463,7 @@ class Execucao:
             elif nota:
                 t = nota + "\n\nThe user's new message:\n" + t
         if self.chat["agente"] in ("agy", "codex") and not self.chat.get("sessao"):
-            nota = " ".join(([DICA] if CFG["padrao"].get("dica", True) else []) + ([DICA_PK] if pk_ativo() else []))
+            nota = " ".join(([DICA] if CFG["padrao"].get("dica", True) else []) + dicas_sistema())
             if nota:
                 t = f"[Interface note: {nota}]\n\n" + t
         if self.anexos:
@@ -6646,7 +6676,7 @@ class H(http.server.BaseHTTPRequestHandler):
         partes = p.strip("/").split("/")[1:]
         if partes == ["estado"]:
             contas = [{**c, "status": (_status_contas.get(c["id"]) or {}).get("s")} for c in CFG["contas"]]
-            return self.resp(200, {"versao": VERSAO, "atualizacao": resumo_atualizacao(), "windows": WIN,
+            return self.resp(200, {"versao": VERSAO, "atualizacao": resumo_atualizacao(), "windows": WIN, "admin": ADMIN_WIN,
                                    "log_atualizacao": str(ATUALIZA_LOG), "contas": contas, "chats": listar_chats(), "limites": LIMITES,
                                    "padrao": CFG["padrao"], "local": self.local, "ips": info_rede()["ips"], "porta": PORTA,
                                    "home": str(HOME), "tls": bool(TLS["ctx"]), "seguro": self.tls,

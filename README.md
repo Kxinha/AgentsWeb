@@ -166,6 +166,13 @@ The installer brings its own Python.
 | `%APPDATA%\agents-web\` | settings, access token, paired phones, extra Claude logins, https certificates |
 | `%LOCALAPPDATA%\agents-web\` | chats, uploads, previews, usage cache, `server.log`, `update.log` |
 
+**Administrator.** Each time Agents Web starts on an administrator account, Windows asks (the UAC prompt) to let
+it run as administrator. Say yes and Claude, Codex and Antigravity run as administrator too, so they can install
+programs, change system settings and run elevated PowerShell. The page shows **Administrator** next to the
+permissions of a chat. Say no and it runs with normal rights (the chip says **No administrator**). The tray menu
+item **Run as administrator** turns the prompt off or on, and `AGENTS_WEB_ADMIN=0` turns it off too. Your browser
+still opens without administrator rights.
+
 It adds **Agents Web** to the Start menu and to Apps (Settings, Apps, Installed apps). Everything works as on
 Linux except root approvals, which are a Linux feature, and the QR code for pairing, which needs `qrencode`
 (type the PIN instead). The https certificates need `openssl`, which comes with Git for Windows.

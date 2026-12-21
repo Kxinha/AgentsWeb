@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.16.0 (2026-12-20)
+
+Added
+
+- **Windows: Agents Web runs as administrator, and so do the AIs.** On an administrator account, Agents Web now
+  asks Windows for administrator rights (the UAC prompt) every time it starts. Say yes and the server, and
+  every Claude, Codex and Antigravity it starts, run with the full administrator token: Full access really is
+  full access, they can install programs, change system settings and run elevated PowerShell. Before this, even
+  in Full access, the AIs ran with the limited token and every administrator command failed.
+- A chip next to Permissions shows **Administrator** (green) or **No administrator** (amber), and Settings, Voice
+  and agents, says whether it is on. The AIs are told too, so they run admin commands directly instead of
+  trying `runas` or `Start-Process -Verb RunAs`, which would open a prompt nobody sees.
+- Tray menu: **Run as administrator** turns the prompt off or on (it restarts Agents Web). If the prompt is
+  refused, Agents Web runs with normal rights and the tray says so.
+
+Notes
+
+- Your browser still opens without administrator rights: the elevated tray asks Explorer to open the page.
+- Updates installed by Agents Web keep the administrator rights without a new prompt. Standard (non
+  administrator) Windows users are not asked, since that would need another account's password and profile.
+
 ## 2.15.0 (2026-12-19)
 
 Added
