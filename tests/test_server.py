@@ -2036,6 +2036,23 @@ class TestServidor(unittest.TestCase):
         self.assertEqual([m["sessao"] for m in d["equipe"]["membros"]], ["", ""])
         self.assertTrue(self.s.api(f"/api/chats/{cid}")["equipe"]["membros"][0]["sessao"])
 
+    def test_equipe_acesso_total_liga_e_desliga(self):
+        c = self.novo_chat(perm="plan")
+        chat = self.equipe(c["id"], acesso_total=True, rodadas=-1)
+        self.assertEqual((chat["perm"], chat["equipe"]["rodadas"]), ("bypassPermissions", 1))
+        self.assertEqual([m["perm"] for m in chat["equipe"]["membros"]], ["full", "skip"])
+        # saving again with it on keeps the mode to go back to; off goes back there, members follow
+        self.equipe(c["id"], acesso_total=True)
+        chat = self.equipe(c["id"], acesso_total=False)
+        self.assertEqual(chat["perm"], "plan")
+        self.assertEqual([m["perm"] for m in chat["equipe"]["membros"]], ["read-only", "plan"])
+        # a chat that was already in full access before the team: off means a mode that asks
+        d = self.novo_chat()
+        self.equipe(d["id"], acesso_total=True)
+        chat = self.equipe(d["id"], acesso_total=False)
+        self.assertEqual(chat["perm"], "acceptEdits")
+        self.assertEqual(self.equipe(d["id"], rodadas=0)["equipe"]["rodadas"], 0)   # no limit
+
     def test_equipe_membro_que_falha_nao_para_os_outros(self):
         self.s.api("/api/contas/nova", {"agente": "claude", "nome": "Team Gone"})
         conta = next(x["id"] for x in self.s.api("/api/estado")["contas"] if x["nome"] == "Team Gone")
@@ -2100,7 +2117,8 @@ class TestServidor(unittest.TestCase):
                 print(json.dumps({"nomes": server.nomes_equipe(c), "t": server.tarefas_do_texto(c, txt),
                                   "nada": server.tarefas_do_texto(c, "no tasks <<loop stop>>"),
                                   "claude": server.membro_por_nome(c, "claude"),
-                                  "pal": server.membro_por_nome(c, "work pal")}))
+                                  "pal": server.membro_por_nome(c, "work pal"),
+                                  "lider": server.membro_por_nome(c, "Claude (Main)")}))
             """)
             env = {"HOME": str(tmp), "PATH": "/usr/bin:/bin", "TZ": "UTC"}
             r = subprocess.run([sys.executable, "-c", codigo, str(SERVIDOR.parent)], env=env,
@@ -2113,7 +2131,8 @@ class TestServidor(unittest.TestCase):
             self.assertEqual([(t["m"], t["nome"], t["texto"]) for t in ts],
                              [(0, "Claude (Work Pal)", "backend"), (1, "Codex", "front"), (2, "Antigravity", "docs")])
             self.assertEqual(out["nada"], ["no tasks <<loop stop>>", []])
-            self.assertEqual(out["claude"], 0)   # the leader is the other Claude: it means this one
+            self.assertEqual(out["claude"], -1)   # the leader is a Claude too: its own part stays with it
+            self.assertEqual(out["lider"], -1)
             self.assertEqual(out["pal"], 0)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)

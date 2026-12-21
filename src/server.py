@@ -2446,8 +2446,10 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
             chat.pop("tentadas", None)   # a message of yours: accounts at their limit may be tried again
         if not oculta:
             chat["mensagens"].append(msg)
-            if chat.get("equipe"):
-                chat["equipe"].pop("turno", None)   # a message of yours: a fresh team turn
+            if chat.get("equipe") and not auto:
+                # a message of yours (or a loop run): a fresh team turn. "Continue where you left off" after an
+                # account switch goes on with the turn it was in
+                chat["equipe"].pop("turno", None)
                 chat["equipe"].pop("encerrar", None)
         nomear = False
         if not oculta and chat["titulo"] in ("New chat", "Novo chat") and (texto.strip() or anexos):
@@ -2466,6 +2468,7 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
         ex = Execucao(chat, texto if prompt_real is None else prompt_real, anexos, oculta=oculta, debate=debate,
                       equipe=equipe)
         ex.shell = shell
+        ex.auto = auto
         if loop:
             ex.msg["loop_rodada"] = loop
         EXECS[cid] = ex
@@ -2807,6 +2810,8 @@ def conta_livre(chat):
     chat already hit the limit on since your last message. None when there is no such account."""
     atual = conta_por_id(chat.get("conta", ""))
     tentadas = set(chat.get("tentadas") or [])
+    # the accounts of the chat's team belong to its members
+    tentadas |= {m.get("conta") for m in (chat.get("equipe") or {}).get("membros") or []} if equipe_ativa(chat) else set()
     contas = []
     for c in CFG["contas"]:
         if c["agente"] != "claude" or c["id"] == chat.get("conta") or c["id"] in tentadas or _bloqueada(c["id"]):
@@ -3618,6 +3623,7 @@ EQUIPE_MAX = 8        # AIs in a team besides the chat's own (the leader)
 EQUIPE_RODADAS = 10   # rounds of tasks the leader may hand out per message of yours (0: no limit)
 EMPRESA = {"claude": "Anthropic", "codex": "OpenAI", "agy": "Google", "ollama": "a local model with no tools"}
 PERM_TOTAL = {"claude": "bypassPermissions", "agy": "skip", "codex": "full", "ollama": "chat"}
+SEM_TOTAL = {"claude": "acceptEdits", "agy": "accept-edits", "codex": "workspace-write"}   # full access turned off
 # <<task NAME>> what to do <<end>>: how the leader of a team hands out work (the <<end>> may be left out)
 TAREFA_RE = re.compile(r"<<\s*task\s+([^<>\n]{1,80}?)\s*>>(.*?)(?:<<\s*end\s*>>|(?=<<\s*task\s)|\Z)", re.S | re.I)
 ESFORCOS = ("low", "medium", "high", "xhigh", "max")
@@ -3676,12 +3682,14 @@ def membro_por_nome(c, nome):
     alvo = _norm_nome(nome)
     if not alvo:
         return -1
-    _, nomes = nomes_equipe(c)
+    lider, nomes = nomes_equipe(c)
     for i, n in enumerate(nomes):
         if _norm_nome(n) == alvo:
             return i
     apelidos = {"claude": {"claude", "anthropic", "claudecode"}, "codex": {"codex", "openai", "gpt", "chatgpt"},
                 "agy": {"antigravity", "agy", "gemini", "google"}, "ollama": {"ollama", "local"}}
+    if _norm_nome(lider) == alvo or alvo in apelidos.get(c["agente"], ()):
+        return -1   # the leader's own part (or a name that fits the leader as well): nobody else runs it
     for cond in (lambda m: alvo in apelidos.get(m["agente"], ()),
                  lambda m: _norm_nome((conta_por_id(m.get("conta", "")) or {}).get("nome", "")) == alvo):
         achou = [i for i, m in enumerate(membros) if cond(m)]
@@ -4213,7 +4221,10 @@ def texto_membro(c, k, tarefa):
               f"{lider}: what you did, the files you edited, how you checked it, and what is still open. Reply in "
               "the user's language.]")
     else:
-        antes = ", ".join([lider] + nomes[:k])
+        u = _ultimo(msgs, lambda x: x.get("papel") == "usuario" and not x.get("para"))
+        feitos = [lider if not x.get("convidado") else x["convidado"].get("nome") or ""
+                  for x in msgs[u + 1:] if x.get("papel") == "assistente" and not x.get("erro")]
+        antes = ", ".join(dict.fromkeys(n for n in feitos if n)) or lider
         t += (f"\n\n[Each message of the user goes to the whole team in turn. {antes} answered before you and their "
               "replies are above. Work together: build on them, fix what is wrong, do the part still missing, and do "
               "not repeat what they said. If everything is covered, say so in a line or two. Reply in the user's "
@@ -4230,6 +4241,8 @@ def rodar_membro(cid, k, tarefa, atual):
         m = c["equipe"]["membros"][k]
         if not conta_por_id(m.get("conta", "")):
             raise ValueError("its account was removed. Pick another one in Team")
+        if m["agente"] == c["agente"] and m["conta"] == c.get("conta"):
+            raise ValueError("the leader uses its account now. Pick another account for it in Team")
         if m.get("sessao") and _ultimo(c["mensagens"], lambda x: mesmo_convidado(x.get("convidado"), m)) < 0:
             m["sessao"] = ""   # its replies were edited away: it starts again with the whole chat
         perm = perm_convidado(c, m["agente"])   # the leader's access, always the current one
@@ -4245,6 +4258,7 @@ def rodar_membro(cid, k, tarefa, atual):
                       equipe={"papel": "membro", "m": k, "rodada": int((t or {}).get("rodada") or 1)})
         if tarefa:
             ex.msg["tarefa"] = tarefa
+            ex.msg["tarefa_de"] = nomes_equipe(c)[0]
         EXECS[cid] = ex
     threading.Thread(target=ex.rodar, daemon=True).start()
     return ex
@@ -4267,6 +4281,8 @@ def seguir_equipe(cid, atual):
             gravar_chat(c)
             return False
         t = eq.get("turno")
+        if papel is None and t and getattr(atual, "auto", False):
+            papel = "revisao"   # the leader's check went on on another account: same turn, same round count
         if papel is None:
             # the leader answered a message of yours: the turn starts
             if atual.oculta or atual.conv or getattr(atual, "cmd_cru", False):
@@ -4322,11 +4338,14 @@ def seguir_equipe(cid, atual):
         try:
             # the leader gets the reports and checks the work
             enviar(cid, instr_revisao(c, rodada), [], atual, oculta=True, equipe={"papel": "revisao", "rodada": rodada})
-        except Exception:
+        except Exception as e:
+            # it cannot check now: say so, end the turn and let your queued messages go on
             c = ler_chat(cid)
             c["equipe"].pop("turno", None)
+            c["mensagens"].append({"papel": "assistente", "texto": "", "ferramentas": [], "uso": {}, "ts": time.time(),
+                                   "equipe": "revisao", "erro": f"could not check the team's work: {e}"})
             gravar_chat(c)
-            raise
+            return False
         return True
 
 
@@ -4382,15 +4401,27 @@ def config_equipe(cid, d):
             if v.get("admin_win") is not None:
                 m["admin_win"] = v["admin_win"]
             novos.append(m)
+        total = PERM_TOTAL.get(c["agente"], c.get("perm", ""))
+        perm_antes = eq.get("perm_antes")
         if d.get("acesso_total"):
-            # full access to this PC for the whole team: the leader's mode, which the members mirror
-            c["perm"] = PERM_TOTAL.get(c["agente"], c.get("perm", ""))
+            # full access to this PC for the whole team: the leader's mode, which the members mirror (the mode it
+            # had is kept, so turning it off goes back there)
+            if c.get("perm") != total:
+                perm_antes = c.get("perm", "")
+            c["perm"] = total
+        elif "acesso_total" in d and c.get("perm") == total and c["agente"] != "ollama":
+            c["perm"] = perm_antes if perm_antes not in (None, total) else SEM_TOTAL.get(c["agente"], "")
+            c["permitidos"] = []
+            perm_antes = None
         modo = d.get("modo") if d.get("modo") in ("lider", "vez") else (eq.get("modo") or "lider")
         try:
-            rodadas = max(0, min(EQUIPE_RODADAS, int(d.get("rodadas", eq.get("rodadas", 3)))))
+            rodadas = int(d.get("rodadas", eq.get("rodadas", 3)))
+            rodadas = 0 if rodadas == 0 else max(1, min(EQUIPE_RODADAS, rodadas))   # 0: no limit
         except (TypeError, ValueError):
             rodadas = 3
         c["equipe"] = {"ativa": True, "modo": modo, "rodadas": rodadas, "membros": novos}
+        if perm_antes is not None:
+            c["equipe"]["perm_antes"] = perm_antes
         _, nomes = nomes_equipe(c)
         for m, n in zip(novos, nomes):
             perm = perm_convidado(c, m["agente"])

@@ -2694,7 +2694,7 @@ function blocoAssist(m,i){
  else if(m.equipe)h.append(el("span",{class:"auto",title:m.tarefa?"Did a task the leader gave it":"A team member, answering in turn"},"team"));
  else if(g&&!m.duo&&!m.anfitriao)h.append(el("span",{class:"auto",title:"Called into this chat with Call another AI"},"guest"));
  b.append(h);
- if(m.tarefa)b.append(detTarefa(m.tarefa));
+ if(m.tarefa)b.append(detTarefa(m.tarefa,m.tarefa_de));
  if(m.pensamento){const p=el("details",{class:"pens"});const s=el("summary",{});s.innerHTML=ic("brain",14)+"Thinking";p.append(s,el("div",{class:"ptxt"},m.pensamento));b.append(p)}
  if(m.ferramentas&&m.ferramentas.length){for(const x of m.ferramentas)x._m=i;if(m.ferramentas.length>=3)b.append(grupoFerrs(m.ferramentas,false).d);else{const f=el("div",{class:"ferrs"});for(const x of m.ferramentas)f.append(blocoFerr(x));b.append(f)}}
  if(m.pedidos&&m.pedidos.length){const k=el("div",{class:"pks"});for(const x of m.pedidos)k.append(cartaoPk({...x,estado:x.estado==="pendente"?"cancelado":x.estado}));b.append(k)}
@@ -2720,8 +2720,8 @@ function blocoAssist(m,i){
  return b;
 }
 /* the task the leader gave a member, above its reply (folded: its first line shows) */
-function detTarefa(t){const d=el("details",{class:"tf-m"}),s=el("summary",{}),l=String(t).trim().split("\n")[0];
- s.innerHTML=ic("lista",13)+`<b>Task from ${esc(CHAT?CURTO[CHAT.agente]:"the leader")}</b><span>· ${esc(l.length>110?l.slice(0,110)+"…":l)}</span>`;
+function detTarefa(t,de){const d=el("details",{class:"tf-m"}),s=el("summary",{}),l=String(t).trim().split("\n")[0];
+ s.innerHTML=ic("lista",13)+`<b>Task from ${esc(de||(CHAT?CURTO[CHAT.agente]:"the leader"))}</b><span>· ${esc(l.length>110?l.slice(0,110)+"…":l)}</span>`;
  d.append(s,el("div",{class:"corpo",html:md(String(t))}));return d}
 /* the tasks a leader handed out, under its reply */
 function cartoesTarefas(ts){const w=el("div",{class:"tarefas"}),lb=el("div",{class:"lbl"});lb.innerHTML=ic("users",13)+"Tasks for the team";w.append(lb);
@@ -3399,7 +3399,7 @@ function dlgEquipe(){
  const rw=el("span",{},rod);
  B.append(el("div",{class:"conv-l"},el("div",{class:"lbl"},"How"),seg,rw));
  const expl=el("p",{class:"nota conv-ex"});B.append(expl);
- const tot=el("input",{type:"checkbox"});tot.checked=eq?["full","skip","bypassPermissions"].includes(CHAT.perm):true;
+ const tot=el("input",{type:"checkbox"});tot.checked=eq||CHAT.agente==="ollama"?["full","skip","bypassPermissions"].includes(CHAT.perm):true;
  B.append(el("label",{class:"eq-chk"},tot,el("span",{},"Full access to this PC for the whole team",el("small",{},"They run commands and edit files without asking. Off: everyone follows this chat's Permissions mode"))));
  const nota=el("small",{}),ok=el("button",{class:"btn pri"}),sai=el("button",{class:"btn"});sai.hidden=!eq;
  sai.innerHTML=ic("x",14)+"End the team";
