@@ -53,6 +53,7 @@ static UINT msg_barra;
 static HICON icone;
 static int estado = -1, tarefas, saindo, reinicios, abrir_ao_subir, reiniciando;
 static int admin; /* 2 = full administrator token, 1 = administrator account that UAC can elevate, 0 = neither */
+static int admin_fixo; /* the full token without UAC (UAC off, built-in Administrator): it cannot be turned off */
 static ULONGLONG janela;
 static wchar_t base[MAX_PATH], pythonw[MAX_PATH], script[MAX_PATH], arqlog[MAX_PATH], exe[MAX_PATH],
     dados[MAX_PATH], motivo[160];
@@ -172,16 +173,22 @@ static int nivel_admin(void) {
     DWORD tam = sizeof sid;
     BOOL membro = FALSE;
     /* the Administrators group counts only in a full (elevated) token: in the filtered one it is deny only */
-    if (CreateWellKnownSid(WinBuiltinAdministratorsSid, NULL, sid, &tam) && CheckTokenMembership(NULL, sid, &membro)
-        && membro)
-        return 2;
+    int cheio = CreateWellKnownSid(WinBuiltinAdministratorsSid, NULL, sid, &tam)
+        && CheckTokenMembership(NULL, sid, &membro) && membro;
     HANDLE t;
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)) return 0;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)) return cheio ? 2 : 0;
     TOKEN_ELEVATION_TYPE tipo = TokenElevationTypeDefault;
     DWORD n;
+    int lido = GetTokenInformation(t, TokenElevationType, &tipo, sizeof tipo, &n);
+    if (cheio) {
+        /* Default = no split token: an administrator in it (UAC off) has the full token whatever this tray does */
+        admin_fixo = lido && tipo == TokenElevationTypeDefault;
+        CloseHandle(t);
+        return 2;
+    }
     /* Limited = the filtered half of an administrator: UAC elevates the same user, with the same profile and
      * folders. A standard user would need another account's password, and everything would move to its profile */
-    int nivel = GetTokenInformation(t, TokenElevationType, &tipo, sizeof tipo, &n) && tipo == TokenElevationTypeLimited;
+    int nivel = lido && tipo == TokenElevationTypeLimited;
     CloseHandle(t);
     return nivel;
 }
@@ -198,8 +205,29 @@ static void grava_admin(DWORD d) {
     RegSetKeyValueW(HKEY_CURRENT_USER, CHAVE, L"RunAsAdmin", REG_DWORD, &d, sizeof d);
 }
 
+/* The copy started through UAC or Explorer gets a fresh environment, not this one: AGENTS_WEB_* settings (port,
+ * folders, release address) go along on its command line as --env=NAME=VALUE */
+static wchar_t *com_env(const wchar_t *args) {
+    static wchar_t linha[8192];
+    _snwprintf(linha, 8192, L"%ls", args);
+    linha[8191] = 0;
+    wchar_t *bloco = GetEnvironmentStringsW();
+    if (!bloco) return linha;
+    for (wchar_t *v = bloco; *v; v += wcslen(v) + 1) {
+        size_t usado = wcslen(linha), tam = wcslen(v);
+        if (_wcsnicmp(v, L"AGENTS_WEB_", 11) || !_wcsnicmp(v, L"AGENTS_WEB_TRAY=", 16) || wcschr(v, L'"')
+            || usado + tam + 12 >= 8192)
+            continue;
+        _snwprintf(linha + usado, 8192 - usado, L" \"--env=%ls\"", v);
+        linha[8191] = 0;
+    }
+    FreeEnvironmentStringsW(bloco);
+    return linha;
+}
+
 /* this exe again, with the administrator token: Windows shows the UAC prompt. 0 = refused or failed */
 static int roda_como_admin(const wchar_t *args) {
+    args = com_env(args);
     SHELLEXECUTEINFOW se = {0};
     se.cbSize = sizeof se;
     se.fMask = SEE_MASK_NOASYNC;
@@ -444,7 +472,7 @@ static void alterna_admin(void) {
         return;
     if (admin == 2) {
         grava_admin(0);
-        if (!roda_pelo_explorer(exe, L"--replace"))
+        if (!roda_pelo_explorer(exe, com_env(L"--replace")))
             aviso(L"Agents Web", L"Administrator turned off. It takes effect the next time Agents Web starts.");
         return;
     }
@@ -464,7 +492,9 @@ static void menu(void) {
     AppendMenuW(m, MF_STRING, M_REINICIA, L"Restart service");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING | (no_login() ? MF_CHECKED : 0), M_AUTO, L"Start on login");
-    if (admin)
+    if (admin_fixo)
+        AppendMenuW(m, MF_STRING | MF_CHECKED | MF_GRAYED, 0, L"Run as administrator (always: Windows UAC is off)");
+    else if (admin)
         AppendMenuW(m, MF_STRING | (admin == 2 ? MF_CHECKED : 0), M_ADMIN, L"Run as administrator (the AIs get it too)");
     else
         AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"Run as administrator (needs an administrator account)");
@@ -530,6 +560,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE ant, PWSTR linha, int mostra) {
         else if (!wcscmp(argv[i], L"--quit")) sair_outro = 1;
         else if (!wcscmp(argv[i], L"--replace")) trocar = 1;
         else if (!wcscmp(argv[i], L"--admin")) via_uac = 1;
+        else if (!wcsncmp(argv[i], L"--env=AGENTS_WEB_", 17)) {
+            wchar_t *igual = wcschr(argv[i] + 6, L'=');
+            if (igual) { *igual = 0; SetEnvironmentVariableW(argv[i] + 6, igual + 1); }
+        }
         else if (!wcscmp(argv[i], L"--version")) {
             if (AttachConsole(ATTACH_PARENT_PROCESS)) { DWORD e; WriteConsoleA(GetStdHandle(STD_OUTPUT_HANDLE), "agents-web-tray 3\n", 18, &e, NULL); }
             return 0;
@@ -554,7 +588,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE ant, PWSTR linha, int mostra) {
         para_outro();
         if (mutex) CloseHandle(mutex);
         mutex = NULL;
-        for (int i = 0; i < 100 && !mutex; i++) { /* the tray that asked for UAC exits right after it */
+        for (int i = 0; i < 600 && !mutex; i++) { /* the tray that asked for UAC exits right after it */
             mutex = CreateMutexW(NULL, TRUE, MUTEX);
             if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) { CloseHandle(mutex); mutex = NULL; }
             if (!mutex) Sleep(100);

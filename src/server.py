@@ -937,11 +937,18 @@ DICA_ADMIN = {
 }
 
 
+def dica_admin():
+    """The administrator note, on Windows when the tray started the server (it is the one that asks for UAC)."""
+    if ADMIN_WIN or (ADMIN_WIN is False and os.environ.get("AGENTS_WEB_TRAY")):
+        return DICA_ADMIN[ADMIN_WIN]
+    return ""
+
+
 def dicas_sistema():
     """Notes every agent gets about what it can run on this PC (pkexec on Linux, administrator on Windows)."""
     d = [DICA_PK] if pk_ativo() else []
-    if ADMIN_WIN is not None:
-        d.append(DICA_ADMIN[ADMIN_WIN])
+    if dica_admin():
+        d.append(dica_admin())
     return d
 
 # ---------------------------------------------------------------- pkexec through the browser
@@ -1466,6 +1473,11 @@ class Execucao:
             nota = " ".join(([DICA] if CFG["padrao"].get("dica", True) else []) + dicas_sistema())
             if nota:
                 t = f"[Interface note: {nota}]\n\n" + t
+            self.chat["admin_win"] = ADMIN_WIN
+        elif self.chat["agente"] in ("agy", "codex") and dica_admin() and self.chat.get("admin_win") != ADMIN_WIN:
+            # the session only saw the note of its first message: Run as administrator changed since
+            t = f"[Interface note: {dica_admin()}]\n\n" + t
+            self.chat["admin_win"] = ADMIN_WIN
         if self.anexos:
             t += "\n\n[Files sent through the web interface, already saved on this PC]\n"
             for a in self.anexos:
@@ -2137,6 +2149,8 @@ class Execucao:
                     compactar = atual.pop("compactar", False)
                     if not self.msg["erro"] and not self.parado:
                         atual.pop("ponte", None)  # what it missed before Keep only went in with this reply
+                        if "admin_win" in self.chat:  # the session saw this administrator note
+                            atual["admin_win"] = self.chat["admin_win"]
                         if self.shell:
                             resto = [x for x in atual.get("shell_pend") or [] if x not in self.shell]
                             if resto:
