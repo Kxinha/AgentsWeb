@@ -23,6 +23,7 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 - **Slash commands.** Type `/` in the message box for the commands of that AI, as in the terminal: `/clear`, `/compact`, `/loop`, `/model`, `/effort`, the Claude Code commands and skills of your CLI, and the `agy` commands. Arrows pick, Enter runs, Tab completes.
 - **Terminal habits.** Up and Down bring back what you sent, Shift+Tab switches the permission mode, Esc twice stops the reply, `@` picks a file of the chat's folder and `!command` runs a shell command there, with the output shown in the chat and passed to the AI with your next message.
 - **Loops that keep working.** `/loop 30m <task>` runs a task every 30 minutes, `/loop <task>` lets the AI pick its own pace and stop when done. For every AI, it survives the end of the CLI process and a restart of the service, with a bar that shows the next run, **Run now** and **Stop loop**.
+- **Team: every AI working together.** The **Team** button puts Claude Code, Codex and Antigravity (and more accounts of each, or Ollama) on one project, each on its own account and with full access to the PC if you want. The chat's AI leads: it plans, hands out a task to each AI, they do their parts one after another in the same folder, and the leader checks the work, hands out more or answers you. Or everyone answers each message in turn. See [Team](#team).
 - **Call another AI.** A button in the chat header brings a second AI into the conversation: Antigravity, Codex or Claude into a chat of another AI, or another Claude account. It reads the conversation by itself, so there is nothing to explain. It can join the chat as a team (every message goes to both, under a joined theme with both marks), answer once, or debate the chat's AI by itself for a few rounds or until you stop it. **Keep only** goes on with the other AI alone, **Remove** takes it out. Each reply shows who wrote it, with its model, effort and color.
 - **Connectors and Claude in Chrome.** The MCP servers of every AI in one place, as the CLIs see them: their state, sign in (Notion and other OAuth servers, from the phone too), add and remove. Turn on Claude in Chrome per chat and Claude uses your own browser, like `/chrome` in the terminal.
 - **Several Claude accounts.** Add extra Claude logins and pick the account per chat. Each account has its own model, effort and permission choices. When one account reaches its usage limit, the chat continues the same conversation on another one, with one click or by itself. All accounts share one Claude memory.
@@ -50,6 +51,10 @@ you already use, so your existing subscriptions, settings and terminal sessions 
   <tr>
     <td width="50%"><img src="docs/screenshots/chat-codex.png" alt="A Codex chat with its teal theme, commands it ran and the answer"><br><b>Codex</b>, with its own theme, model and effort chips</td>
     <td width="50%"><img src="docs/screenshots/chat-antigravity.png" alt="An Antigravity chat with a code block"><br><b>Antigravity</b> (Gemini), in the same page</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/team-tasks.png" alt="Claude leads a team: its plan and the tasks it gave Codex and Antigravity, then Codex doing its task"><br><b>Team</b>: Claude hands out tasks to Codex and Antigravity</td>
+    <td><img src="docs/screenshots/team-dialog.png" alt="The Team window: pick the AIs and accounts, their model and effort, how they work and full access"><br>Pick the AIs and accounts of the team</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/tools-diff.png" alt="Tool calls opened, with the diff of an edit"><br>Every tool call, with the <b>diff</b> of each edit</td>
@@ -315,6 +320,37 @@ color line (orange for Claude, blue to purple for Antigravity, teal for Codex).
 Each AI keeps its own CLI session, so calling the same one again only sends what it has not seen yet. It never
 gets more freedom than the chat: its permission mode follows the chat's one (Plan stays Plan, for example).
 Every reply uses the quota of the account that writes it.
+
+### Team
+
+<p align="center">
+  <img src="docs/screenshots/team-working.png" alt="A team chat: Codex finished its task, Antigravity is working on its own, and a bar shows the round and who works now" width="85%">
+</p>
+
+**Team**, in the chat header (or `/team`), makes the AIs you are signed in to work together on the chat's
+project, whatever company makes them: Claude Code, Codex, Antigravity, other accounts of each, and Ollama. The
+chat's own AI leads, with its account; every other AI uses its own account and its own quota. Pick who joins, the
+model and effort of each one, and how they work:
+
+- **The leader splits the work** (the default). For a job worth splitting, the leader plans it and ends its reply
+  with a task for each AI that should work. They run one after another, never at the same time, in the chat's
+  folder, and each one reads the whole chat, the plan and the reports of the ones before it. When they are done
+  the leader gets their reports, checks the work (it reads the files and runs the tests) and then hands out more
+  tasks or answers you. You pick how many rounds of tasks it may hand out per message (1 to 10, or no limit). A
+  simple question gets only the leader's answer, so a team chat costs nothing extra when there is nothing to split.
+- **Everyone answers.** Each message you send goes to the whole team: the leader first, then each AI in turn,
+  building on the replies before it.
+
+**Full access to this PC for the whole team** (on by default) puts the leader in its full access mode, and the
+others follow it on their own CLI: they run commands and edit files without asking. Turned off, everyone follows
+the chat's Permissions mode, and approval cards show up as usual.
+
+The leader's tasks show as cards under its reply, and each AI's reply starts with the task it got. While the team
+works, a bar above the message box shows the round, who is working and who comes next. **End after this reply**
+lets the current reply finish and stops the team there; Stop ends it at once. A message you send meanwhile waits
+in the queue until the team is done. Each AI keeps its own CLI session, so the next round only sends it what is
+new. **End the team** in the Team window lets the leader go on alone, and the others come back where they left
+off when you start the team again. Duplicating a team chat keeps the team.
 
 ### Commands and loops
 

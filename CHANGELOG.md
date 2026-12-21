@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.17.0 (2026-12-21)
+
+Added
+
+- **Team: Claude Code, Codex and Antigravity working together on one project.** A **Team** button in the chat
+  header (and `/team`) puts every AI you are signed in to on the chat's project, each one on its own account:
+  Claude, Codex, Antigravity, more accounts of each, and Ollama. Pick who joins and the model and effort of each.
+- **The leader splits the work.** The chat's own AI leads: it plans, hands out a task to each AI that should
+  work, they do their parts one after another in the chat's folder (each one reads the chat, the plan and the
+  reports of the others), and then the leader checks the work, hands out more tasks or answers you. Pick 1 to 10
+  rounds of tasks per message, or no limit. A simple question gets only the leader's answer.
+- **Or everyone answers.** Each message goes to the whole team in turn, each AI building on the replies before it.
+- **Full access to this PC for the whole team**, on by default: the leader gets its full access mode and the
+  others follow it on their own CLI. Off, everyone follows the chat's Permissions mode, with approval cards.
+- The leader's tasks show as cards under its reply, each AI's reply starts with the task it got, and a bar above
+  the message box shows the round, who works now and who is next, with **End after this reply**.
+- The header, the chat list and the empty chat show the whole team with the marks of all its AIs. Exports keep the
+  tasks, and Duplicate keeps the team.
+
+Notes
+
+- The AIs of a team never run at the same time, so they do not overwrite each other's files. A member that fails
+  (its limit, say) gets an error line and the team goes on with the next one.
+- Calling one AI to join the chat, or starting a debate, puts the team aside; Team brings it back, and each AI
+  goes on in its own session.
+
 ## 2.16.0 (2026-12-20)
 
 Added

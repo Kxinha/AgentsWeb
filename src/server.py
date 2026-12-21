@@ -8,7 +8,7 @@ import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html,
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.16.0"
+VERSAO = "2.17.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -792,6 +792,7 @@ def resumo_chat(c):
             "cwd": c.get("cwd", ""), "origem": c.get("origem", ""), "antigas": c.get("antigas") or [],
             "sids_conv": c.get("sids_conv") or [],
             "duo": (c.get("convidado") or {}).get("agente", "") if c.get("duo") else "",
+            "equipe": [m["agente"] for m in c["equipe"]["membros"]] if equipe_ativa(c) else [],
             "loop": (c.get("loop") or {}).get("proximo", 0) if c.get("loop") else -1,
             "rodando": c["id"] in EXECS and not EXECS[c["id"]].acabou}
 
@@ -1245,8 +1246,8 @@ def _chat_muda(ex, **campos):
             return
         if ex.conv:
             # the other AI's approvals stay with it, the chat's own AI keeps its settings
-            if mesmo_convidado(c.get("convidado"), ex.conv):
-                c["convidado"].update({k: v for k, v in campos.items() if k in ("perm", "permitidos")})
+            for cv in convs_iguais(c, ex.conv):
+                cv.update({k: v for k, v in campos.items() if k in ("perm", "permitidos")})
         else:
             c.update(campos)
         gravar_chat(c)
@@ -1309,8 +1310,9 @@ def ctl_responde(p, d):
 
 
 class Execucao:
-    def __init__(self, chat, texto, anexos, convidado=None, oculta=False, debate=False, duo=False):
+    def __init__(self, chat, texto, anexos, convidado=None, oculta=False, debate=False, duo=False, equipe=None):
         self.chat_id = chat["id"]
+        self.equipe = equipe      # a step of a team turn: {"papel": "membro" | "revisao", ...}
         # a guest run (Call another AI) sees the chat through its own agent, account, model and session
         self.conv = convidado
         self.shell = None         # results of ! commands to put in front of the message
@@ -1322,7 +1324,8 @@ class Execucao:
             chat = {**chat, "agente": convidado["agente"], "conta": convidado["conta"],
                     "modelo": convidado.get("modelo", ""), "perm": convidado.get("perm", ""),
                     "effort": convidado.get("effort", "") if convidado["agente"] in COM_EFFORT else "",
-                    "sessao": convidado.get("sessao", ""), "permitidos": list(convidado.get("permitidos") or [])}
+                    "sessao": convidado.get("sessao", ""), "permitidos": list(convidado.get("permitidos") or []),
+                    "admin_win": convidado.get("admin_win")}
             chat.pop("fork", None)
         self.chat = chat
         self.eventos = []
@@ -1343,6 +1346,8 @@ class Execucao:
             self.msg["debate"] = True
         if duo:
             self.msg["duo"] = True
+        if equipe:
+            self.msg["equipe"] = equipe["papel"]
         self.inicio = time.time()
         ATIVIDADE["t"] = time.time()
         self.pk = secrets.token_hex(16)
@@ -1457,6 +1462,7 @@ class Execucao:
                 not (self.chat.get("resumo_ctx") and not self.chat.get("sessao")):
             # a slash command of the CLI: anything in front of it would turn it into text. When the other AI
             # said something this AI has not seen yet, it goes as a message instead, so nothing is lost
+            self.cmd_cru = True
             return t.strip()
         if self.shell and not self.conv:
             t = bloco_shell(self.shell) + "\n\n[The user's new message]\n" + t
@@ -2125,6 +2131,16 @@ class Execucao:
                 self.msg["texto"] = (self.msg["texto"][:m.start()] + self.msg["texto"][m.end():]).strip()
                 self.loop_pedido = ({"parar": "the AI said the task is done"} if m.group(1).lower() == "stop" else
                                     {"modo": "ritmo", "atraso": min(3600, max(60, int(m.group(2)) * 60)), "fonte": "web"})
+        if not self.conv and not getattr(self, "cmd_cru", False):
+            with trava:
+                try:
+                    agora_c = ler_chat(self.chat_id)
+                except (FileNotFoundError, ValueError):
+                    agora_c = None
+            if agora_c and equipe_ativa(agora_c) and agora_c["equipe"].get("modo") != "vez":
+                self.msg["texto"], tarefas = tarefas_do_texto(agora_c, self.msg["texto"])
+                if tarefas:
+                    self.msg["tarefas"] = tarefas
         self.msg["partes"] = ajusta_partes(self.msg.get("partes"), self._texto_cru, self.msg["texto"])
         self.msg["effort"] = esforco_resposta(self.chat, self.msg.get("modelo") or self.chat.get("modelo", ""))
         if self.parado:
@@ -2133,9 +2149,11 @@ class Execucao:
             try:
                 atual = ler_chat(self.chat_id)
                 if self.conv:
-                    cv, sid = atual.get("convidado"), self.chat.get("sessao")
-                    if sid and mesmo_convidado(cv, self.conv):
+                    sid = self.chat.get("sessao")
+                    for cv in convs_iguais(atual, self.conv) if sid else []:
                         cv["sessao"] = sid
+                        if "admin_win" in self.chat and not self.msg["erro"] and not self.parado:
+                            cv["admin_win"] = self.chat["admin_win"]
                     if sid:
                         atual["sids_conv"] = list(dict.fromkeys((atual.get("sids_conv") or []) + [sid]))[-MAX_SIDS_CONV:]
                         cc = atual.get("contas_conv") or {}
@@ -2179,6 +2197,9 @@ class Execucao:
                                                                   "tipo": "compacto", "ts": time.time()})
                     loop_aplica(atual, self)
                 atual["mensagens"].append(self.msg)
+                if self.parado and atual.get("equipe"):
+                    atual["equipe"].pop("turno", None)   # Stop ends the team's turn too
+                    atual["equipe"].pop("encerrar", None)
                 db = atual.get("debate")
                 if db and (self.parado or self.msg["erro"]):
                     atual.pop("debate", None)
@@ -2203,10 +2224,17 @@ class Execucao:
         if not self.parado and not self.msg["erro"]:
             try:
                 # a message you queued goes first; the debate picks up after its reply
-                self.segue = (self.seguir_duo and seguir_duo(self.chat_id, self)) or proxima_fila(self.chat_id, self) \
+                self.segue = (self.seguir_duo and seguir_duo(self.chat_id, self)) \
+                    or (bool(self.equipe) and seguir_equipe(self.chat_id, self)) or proxima_fila(self.chat_id, self) \
                     or seguir_debate(self.chat_id, self) or seguir_loop(self.chat_id, self)
             except Exception as e:
                 print(f"chat {self.chat_id}: next turn failed: {e!r}", flush=True)
+        elif existe and not self.parado and self.conv and self.equipe:
+            # a member that failed (its limit, say) does not stop the team: the next one goes on
+            try:
+                self.segue = seguir_equipe(self.chat_id, self)
+            except Exception as e:
+                print(f"chat {self.chat_id}: next team turn failed: {e!r}", flush=True)
         elif existe and not self.parado and not self.conv and self.msg.get("loop_rodada") and limite_no_erro(self):
             # a loop run at the usage limit: another account of the same AI first (Claude, when that is on),
             # then the next AI of the loop's list
@@ -2392,7 +2420,7 @@ def limpar_vazios(idade=7 * 86400):
 
 
 def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, debate=False, prompt_real=None,
-           loop=0):
+           loop=0, equipe=None):
     with trava:
         if cid in EXECS and not EXECS[cid].acabou and EXECS[cid] is not substitui:
             raise ValueError("this chat is already running")
@@ -2418,6 +2446,9 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
             chat.pop("tentadas", None)   # a message of yours: accounts at their limit may be tried again
         if not oculta:
             chat["mensagens"].append(msg)
+            if chat.get("equipe"):
+                chat["equipe"].pop("turno", None)   # a message of yours: a fresh team turn
+                chat["equipe"].pop("encerrar", None)
         nomear = False
         if not oculta and chat["titulo"] in ("New chat", "Novo chat") and (texto.strip() or anexos):
             chat["titulo"] = titulo_simples(texto) or (anexos[0].get("nome") or "New chat")[:60]
@@ -2432,7 +2463,8 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
         if chat.get("shell_pend") and not (chat["agente"] == "claude" and not anexos and CMD_RE.match(texto.strip())):
             shell = list(chat["shell_pend"])
         gravar_chat(chat)
-        ex = Execucao(chat, texto if prompt_real is None else prompt_real, anexos, oculta=oculta, debate=debate)
+        ex = Execucao(chat, texto if prompt_real is None else prompt_real, anexos, oculta=oculta, debate=debate,
+                      equipe=equipe)
         ex.shell = shell
         if loop:
             ex.msg["loop_rodada"] = loop
@@ -2522,6 +2554,11 @@ def reenviar(cid, i, texto):
             c["sessao"] = ""
         if c.get("convidado") and any(m.get("convidado") or m.get("para") for m in c["mensagens"][i:]):
             c["convidado"]["sessao"] = ""
+        for mb in (c.get("equipe") or {}).get("membros") or []:
+            if any(mesmo_convidado(m.get("convidado"), mb) for m in c["mensagens"][i:]):
+                mb["sessao"] = ""
+        if c.get("equipe"):
+            c["equipe"].pop("turno", None)
         c["mensagens"] = c["mensagens"][:i]
         c["fila"] = []
         c.pop("debate", None)
@@ -2872,7 +2909,7 @@ DESC_CLAUDE = {
     "fewer-permission-prompts": "Allow common read-only commands", "update-config": "Change Claude Code settings",
     "claude-api": "Claude API reference", "dataviz": "Charts and dashboards", "design": "Design work",
 }
-OCULTOS_CLAUDE = {"clear", "export", "model", "effort", "config", "chrome", "mcp", "color", "focus", "heapdump", "doctor", "reload-plugins",
+OCULTOS_CLAUDE = {"clear", "export", "team", "model", "effort", "config", "chrome", "mcp", "color", "focus", "heapdump", "doctor", "reload-plugins",
                   "reload-skills", "keybindings-help", "design-consent", "design-revoke", "list-agents", "team-onboarding",
                   "skill-doctor", "run-skill-generator", "workflow-launch-exec", "auto-mode-setup", "design-sync"}
 _CMDS_AGY = {"t": 0, "v": []}
@@ -2945,7 +2982,9 @@ def comandos(agente, conta):
                          + (" (the same model at another level)" if agente == "agy" else "")), "fonte": "web"})
     web += [{"nome": "usage", "desc": "Open the Usage page", "fonte": "ui"},
             {"nome": "new", "desc": "Start a new chat", "fonte": "ui"},
-            {"nome": "export", "args": "[pdf|txt|json|html|md]", "desc": "Save this chat as a file", "fonte": "ui"}]
+            {"nome": "export", "args": "[pdf|txt|json|html|md]", "desc": "Save this chat as a file", "fonte": "ui"},
+            {"nome": "team", "desc": "Team: Claude, Codex and Antigravity work together on this chat's project",
+             "fonte": "ui"}]
     nomes = {c["nome"] for c in web}
     if agente == "claude":
         v = CMDS_CLAUDE.get(conta.get("id", "") if conta else "") or next(iter(CMDS_CLAUDE.values()), None) or \
@@ -3079,6 +3118,8 @@ def tratar_comando(cid, texto, substitui=None):
                 c.pop(k, None)
             if c.get("convidado"):
                 c["convidado"]["sessao"] = ""
+            for mb in (c.get("equipe") or {}).get("membros") or []:
+                mb["sessao"] = ""
             c.setdefault("divisores", []).append({"i": len(c["mensagens"]), "tipo": "limpo", "ts": time.time()})
             gravar_chat(c)
             return {"ok": True, "aviso": "Context cleared. The next message starts a fresh session", "chat": True}
@@ -3573,6 +3614,12 @@ NOME_AG = {"claude": "Claude", "agy": "Antigravity", "codex": "Codex", "ollama":
 CONV_MAX = 60_000     # characters of conversation passed along in one go (the newest part wins)
 CONV_MSG = 8_000      # characters of one message
 DEBATE_MAX = 10       # rounds (one reply from each AI)
+EQUIPE_MAX = 8        # AIs in a team besides the chat's own (the leader)
+EQUIPE_RODADAS = 10   # rounds of tasks the leader may hand out per message of yours (0: no limit)
+EMPRESA = {"claude": "Anthropic", "codex": "OpenAI", "agy": "Google", "ollama": "a local model with no tools"}
+PERM_TOTAL = {"claude": "bypassPermissions", "agy": "skip", "codex": "full", "ollama": "chat"}
+# <<task NAME>> what to do <<end>>: how the leader of a team hands out work (the <<end>> may be left out)
+TAREFA_RE = re.compile(r"<<\s*task\s+([^<>\n]{1,80}?)\s*>>(.*?)(?:<<\s*end\s*>>|(?=<<\s*task\s)|\Z)", re.S | re.I)
 ESFORCOS = ("low", "medium", "high", "xhigh", "max")
 ESFORCOS_CODEX = ("minimal", "low", "medium", "high", "xhigh", "max", "ultra")
 ESFORCOS_OLLAMA = ("off", "on")
@@ -3587,6 +3634,82 @@ def esforco_ok(agente, e):
 
 def mesmo_convidado(a, b):
     return bool(a and b) and a.get("agente") == b.get("agente") and a.get("conta") == b.get("conta")
+
+
+def equipe_ativa(c):
+    eq = c.get("equipe")
+    return bool(eq and eq.get("ativa") and eq.get("membros"))
+
+
+def convs_iguais(c, conv):
+    """Every place a chat keeps the state of that other AI (its session, permissions): the guest of Call another
+    AI and the team member with the same AI and account share one session."""
+    out = [c["convidado"]] if mesmo_convidado(c.get("convidado"), conv) else []
+    return out + [m for m in (c.get("equipe") or {}).get("membros") or [] if mesmo_convidado(m, conv)]
+
+
+def nomes_equipe(c):
+    """How the AIs of a team call each other: the AI's name, plus the account's when that AI is there twice."""
+    membros = (c.get("equipe") or {}).get("membros") or []
+    todos = [{"agente": c["agente"], "conta": c.get("conta", "")}] + membros
+    vezes = {}
+    for x in todos:
+        vezes[x["agente"]] = vezes.get(x["agente"], 0) + 1
+    nomes = []
+    for x in todos:
+        n = NOME_AG.get(x["agente"], x["agente"])
+        if vezes[x["agente"]] > 1:
+            n += f" ({(conta_por_id(x.get('conta', '')) or {}).get('nome') or x.get('conta', '')})"
+        while n in nomes:
+            n += " 2"
+        nomes.append(n)
+    return nomes[0], nomes[1:]
+
+
+def _norm_nome(s):
+    return re.sub(r"[^0-9a-z]+", "", str(s).lower())
+
+
+def membro_por_nome(c, nome):
+    """The team member a task names: its full name, or the AI or account name when only one member has it."""
+    membros = (c.get("equipe") or {}).get("membros") or []
+    alvo = _norm_nome(nome)
+    if not alvo:
+        return -1
+    _, nomes = nomes_equipe(c)
+    for i, n in enumerate(nomes):
+        if _norm_nome(n) == alvo:
+            return i
+    apelidos = {"claude": {"claude", "anthropic", "claudecode"}, "codex": {"codex", "openai", "gpt", "chatgpt"},
+                "agy": {"antigravity", "agy", "gemini", "google"}, "ollama": {"ollama", "local"}}
+    for cond in (lambda m: alvo in apelidos.get(m["agente"], ()),
+                 lambda m: _norm_nome((conta_por_id(m.get("conta", "")) or {}).get("nome", "")) == alvo):
+        achou = [i for i, m in enumerate(membros) if cond(m)]
+        if len(achou) == 1:
+            return achou[0]
+    return -1
+
+
+def tarefas_do_texto(c, texto):
+    """The leader's reply without its <<task NAME>> blocks, and those tasks (one per member, in the order the leader
+    gave them; a name that is no member gets m -1 and does not run)."""
+    tarefas = []
+    for x in TAREFA_RE.finditer(texto or ""):
+        corpo = x.group(2).strip()
+        if not corpo:
+            continue
+        k = membro_por_nome(c, x.group(1))
+        ja = next((t for t in tarefas if t["m"] == k and (k >= 0 or t["nome"] == x.group(1).strip())), None)
+        if ja:
+            ja["texto"] = (ja["texto"] + "\n\n" + corpo)[:20_000]
+            continue
+        nome = nomes_equipe(c)[1][k] if k >= 0 else x.group(1).strip()
+        agente = c["equipe"]["membros"][k]["agente"] if k >= 0 else ""
+        tarefas.append({"m": k, "nome": nome, "agente": agente, "texto": corpo[:20_000]})
+    if not tarefas:
+        return texto, []
+    limpo = re.sub(r"<<\s*end\s*>>", "", TAREFA_RE.sub("", texto), flags=re.I)
+    return re.sub(r"\n{3,}", "\n\n", limpo).strip(), tarefas
 
 
 def _ultimo(msgs, cond):
@@ -3627,6 +3750,9 @@ def transcricao(msgs, anfitriao):
                 t = "(no text in this reply)"
         if len(t) > CONV_MSG:
             t = t[:CONV_MSG] + "\n[... the rest of this message was left out]"
+        if m.get("tarefas"):
+            ts = "\n".join(f"- {x.get('nome', '')}: {x.get('texto', '')}" for x in m["tarefas"])
+            t += "\n\n[Tasks it gave the team]\n" + (ts[:CONV_MSG] + "\n[... cut]" if len(ts) > CONV_MSG else ts)
         ax = [a.get("caminho", "") for a in (m.get("anexos") or [])]
         if ax:
             t += "\n[Files attached, saved on this PC: " + ", ".join(ax) + "]"
@@ -3649,7 +3775,12 @@ def nota_anfitriao(c, oculta):
     cv = c.get("convidado") if (c.get("convidado") or {}).get("agente") in NOME_AG else None
     eu, g = nomes_ias(c, cv) if cv else (NOME_AG[c["agente"]], "")
     equipe = ""
-    if c.get("duo") and cv and not oculta:
+    time_ = equipe_ativa(c)
+    if time_:
+        eu = nomes_equipe(c)[0]
+        if not oculta:
+            equipe = nota_lider(c)
+    elif c.get("duo") and cv and not oculta:
         equipe = (f"[Agents Web: {g} is in this chat with you as a team. It answers each message of the user right "
                   f"after you, with your reply in front of it, so cover the main answer and leave room for it.]")
     ponte = c.get("ponte")
@@ -3673,6 +3804,9 @@ def nota_anfitriao(c, oculta):
     nomes = list(dict.fromkeys(m["convidado"].get("nome") or "another AI" for m in novas if m.get("convidado")))
     quem = " and ".join(nomes) or "another AI"
     lingua = " Reply in the user's language." if oculta else ""   # a turn with no message of the user's
+    if time_:
+        return ((equipe + "\n\n" if equipe else "") + "[Agents Web: what your team wrote since your last reply:]"
+                f"\n\n<conversation>\n{transcricao(novas, eu)}\n</conversation>")
     return ((equipe + "\n\n" if equipe else "") +
             f"[Agents Web: the user called {quem} into this chat as a second AI.{lingua} New since your last reply:]"
             f"\n\n<conversation>\n{transcricao(novas, eu)}\n</conversation>")
@@ -3818,6 +3952,9 @@ def convidar(cid, d):
             c.pop("debate", None)
         if modo == "junto":
             c["duo"] = True
+        if modo != "uma" and c.get("equipe"):
+            c["equipe"]["ativa"] = False   # one joined AI or a debate instead of the team (Team brings it back)
+            c["equipe"].pop("turno", None)
         c["ajustado"] = True
         if modo == "junto" and not pedido:
             checa_convidado(conv)
@@ -3856,8 +3993,11 @@ def seguir_duo(cid, atual):
             c = ler_chat(cid)
         except (FileNotFoundError, ValueError):
             return False
-        if not c.get("duo") or not c.get("convidado") or c.get("debate"):
+        time_ = equipe_ativa(c)
+        if not time_ and (not c.get("duo") or not c.get("convidado") or c.get("debate")):
             return False
+    if time_:
+        return seguir_equipe(cid, atual)
     try:
         rodar_convidado(cid, "", atual, duo=True)
         return True
@@ -3967,6 +4107,9 @@ def assumir(cid, d, atual=None):
                  permitidos=list(conv.get("permitidos") or []), sessao=sid, antigas=[], duo=False)
         for k in ("fork", "debate", "renomear_cli", "tentadas"):
             c.pop(k, None)
+        if c.get("equipe"):
+            c["equipe"]["ativa"] = False   # another leader: Team picks the members again
+            c["equipe"].pop("turno", None)
         velho["nome"] = nomes_ias(c, velho)[1]
         for m in msgs:
             g = m.get("convidado")
@@ -4007,6 +4150,259 @@ def seguir_debate(cid, atual):
             c.pop("debate", None)
             gravar_chat(c)
         raise
+
+
+# ---------------------------------------------------------------- team (2.17)
+# A team chat: the chat's own AI leads, and AIs of any company (each on its own account) work with it on this PC, in
+# the same folder, one at a time. "lider": the leader hands out tasks with <<task NAME>> blocks, the members do them,
+# then the leader checks the work and hands out more or answers you. "vez": everyone answers each message in turn.
+def nota_lider(c):
+    eq = c["equipe"]
+    lider, nomes = nomes_equipe(c)
+    quem = ", ".join(f"{n} ({EMPRESA.get(m['agente'], m['agente'])})" for n, m in zip(nomes, eq["membros"]))
+    pasta = c.get("cwd") or str(HOME)
+    if eq.get("modo") == "vez":
+        return (f"[Agents Web: you, {lider}, work in a team in this chat with {quem}. After you answer each message "
+                f"of the user, each of them answers in turn, with the replies before it in front of it, on this PC and "
+                f"in the same folder ({pasta}). Cover the main answer and leave room for them.]")
+    lim = int(eq.get("rodadas") or 0)
+    return (f"[Agents Web: you, {lider}, lead a team of AIs in this chat: {quem}. They work on this PC with the same "
+            f"access as you, in the same folder ({pasta}), one after another. When the work is worth splitting, plan "
+            "it, then end your reply with one block per member that should work:\n"
+            "<<task NAME>>\nwhat to do: the files, the details, how to check it\n<<end>>\n"
+            f"NAME is one of: {', '.join(nomes)}. Give each one a separate part so they do not edit the same files, "
+            "and do your own part too if you like. Members with no block do not run, so for a simple question just "
+            "answer, with no blocks. When they finish you get their reports, check the work, then hand out more "
+            "tasks the same way or answer the user"
+            + (f" (up to {lim} rounds of tasks per message of the user)" if lim else "") + ".]")
+
+
+def instr_revisao(c, rodada):
+    lim = int((c.get("equipe") or {}).get("rodadas") or 0)
+    fim = (" That was the last round: hand out no more tasks. Finish or fix what is missing yourself, then answer "
+           "the user with the result." if lim and rodada >= lim else
+           " Then, if something is still missing or wrong, hand out more tasks with <<task NAME>> blocks; when "
+           "everything is done, answer the user with the result and no blocks.")
+    return (f"[Agents Web: your team finished round {rodada}" + (f" of {lim}" if lim else "") +
+            f". Check their work (read the files they edited, run the tests).{fim} Reply in the user's language.]")
+
+
+def texto_membro(c, k, tarefa):
+    eq = c["equipe"]
+    m = eq["membros"][k]
+    lider, nomes = nomes_equipe(c)
+    g = nomes[k]
+    msgs = c["mensagens"]
+    novo = not m.get("sessao") or m["agente"] == "ollama"
+    i = -1 if novo else _ultimo(msgs, lambda x: mesmo_convidado(x.get("convidado"), m))
+    conversa = transcricao(msgs[i + 1:], lider)
+    if novo:
+        ferr = (" You have no tools here: help with text." if m["agente"] == "ollama" else
+                " Your tools work on this PC as usual.")
+        t = (f"[Agents Web: the user works with a team of AIs from different companies in one chat of a web interface "
+             f"on their PC. The team: {lider} (the leader, the chat's own AI) and {', '.join(nomes)}. You are {g}. "
+             f"Everyone works on this PC in the same folder, {c.get('cwd') or HOME}, one after another (never at the "
+             f"same time), and reads what the others write.{ferr} The conversation so far:]\n\n"
+             f"<conversation>\n{conversa or '(nothing yet)'}\n</conversation>")
+    else:
+        t = (f"[Agents Web: new in the chat since your last reply:]\n\n<conversation>\n{conversa}\n</conversation>"
+             if conversa else "")
+    if tarefa:
+        t += (f"\n\n[{lider} leads the team and gave you this task:]\n{tarefa}\n\n[Do it now, with your tools, in that "
+              f"folder. Stick to your part: do not redo or undo what the others did. End with a short report for "
+              f"{lider}: what you did, the files you edited, how you checked it, and what is still open. Reply in "
+              "the user's language.]")
+    else:
+        antes = ", ".join([lider] + nomes[:k])
+        t += (f"\n\n[Each message of the user goes to the whole team in turn. {antes} answered before you and their "
+              "replies are above. Work together: build on them, fix what is wrong, do the part still missing, and do "
+              "not repeat what they said. If everything is covered, say so in a line or two. Reply in the user's "
+              "language.]")
+    return t.strip()
+
+
+def rodar_membro(cid, k, tarefa, atual):
+    with trava:
+        ex = EXECS.get(cid)
+        if ex and not ex.acabou and ex is not atual:
+            raise ValueError("wait for the current reply to finish")
+        c = ler_chat(cid)
+        m = c["equipe"]["membros"][k]
+        if not conta_por_id(m.get("conta", "")):
+            raise ValueError("its account was removed. Pick another one in Team")
+        if m.get("sessao") and _ultimo(c["mensagens"], lambda x: mesmo_convidado(x.get("convidado"), m)) < 0:
+            m["sessao"] = ""   # its replies were edited away: it starts again with the whole chat
+        perm = perm_convidado(c, m["agente"])   # the leader's access, always the current one
+        if m.get("perm") != perm:
+            m["permitidos"] = []
+        m["perm"] = perm
+        checa_convidado(m)
+        m["nome"] = nomes_equipe(c)[1][k]
+        t = c["equipe"].get("turno")
+        gravar_chat(c)
+        texto = texto_membro(c, k, tarefa)
+        ex = Execucao(c, texto, [], convidado=dict(m),
+                      equipe={"papel": "membro", "m": k, "rodada": int((t or {}).get("rodada") or 1)})
+        if tarefa:
+            ex.msg["tarefa"] = tarefa
+        EXECS[cid] = ex
+    threading.Thread(target=ex.rodar, daemon=True).start()
+    return ex
+
+
+def seguir_equipe(cid, atual):
+    """What a team chat runs after a reply: the members' turns, then (leader mode) the leader's check. Called by
+    the reply that just ended, before its "fim" event, like the queue."""
+    papel = (getattr(atual, "equipe", None) or {}).get("papel")
+    with trava:
+        try:
+            c = ler_chat(cid)
+        except (FileNotFoundError, ValueError):
+            return False
+        if not equipe_ativa(c) or c.get("debate"):
+            return False
+        eq = c["equipe"]
+        if eq.pop("encerrar", False):   # End after this reply
+            eq.pop("turno", None)
+            gravar_chat(c)
+            return False
+        t = eq.get("turno")
+        if papel is None:
+            # the leader answered a message of yours: the turn starts
+            if atual.oculta or atual.conv or getattr(atual, "cmd_cru", False):
+                return False
+            if eq.get("modo") == "vez":
+                fila = [{"m": i, "tarefa": ""} for i in range(len(eq["membros"]))]
+            else:
+                fila = [{"m": x["m"], "tarefa": x["texto"]} for x in atual.msg.get("tarefas") or [] if x["m"] >= 0]
+            if not fila:
+                eq.pop("turno", None)
+                gravar_chat(c)
+                return False
+            t = eq["turno"] = {"fila": fila, "rodada": 1}
+        elif papel == "revisao":
+            if not t:
+                return False
+            fila = [{"m": x["m"], "tarefa": x["texto"]} for x in atual.msg.get("tarefas") or [] if x["m"] >= 0]
+            lim = int(eq.get("rodadas") or 0)
+            if not fila or (lim and t["rodada"] >= lim):
+                eq.pop("turno", None)
+                gravar_chat(c)
+                return False
+            t = eq["turno"] = {"fila": fila, "rodada": t["rodada"] + 1}
+        elif not t:
+            return False   # the turn was ended
+        while t["fila"]:
+            passo = t["fila"].pop(0)
+            if not 0 <= passo["m"] < len(eq["membros"]):
+                continue
+            t["atual"] = passo
+            gravar_chat(c)
+            try:
+                rodar_membro(cid, passo["m"], passo["tarefa"], atual)
+                return True
+            except Exception as e:
+                # it cannot work now: say so in the chat and go on with the next one
+                c = ler_chat(cid)
+                eq = c["equipe"]
+                t = eq.get("turno") or {"fila": [], "rodada": 1}
+                m = eq["membros"][passo["m"]] if passo["m"] < len(eq["membros"]) else {}
+                c["mensagens"].append({"papel": "assistente", "texto": "", "ferramentas": [], "uso": {},
+                                       "ts": time.time(), "equipe": "membro", "tarefa": passo["tarefa"],
+                                       "convidado": {"agente": m.get("agente", ""), "conta": m.get("conta", ""),
+                                                     "nome": m.get("nome", "")},
+                                       "erro": f"could not work: {e}"})
+        t.pop("atual", None)
+        if eq.get("modo") == "vez":
+            eq.pop("turno", None)
+            gravar_chat(c)
+            return False
+        rodada = t["rodada"]
+        gravar_chat(c)
+        try:
+            # the leader gets the reports and checks the work
+            enviar(cid, instr_revisao(c, rodada), [], atual, oculta=True, equipe={"papel": "revisao", "rodada": rodada})
+        except Exception:
+            c = ler_chat(cid)
+            c["equipe"].pop("turno", None)
+            gravar_chat(c)
+            raise
+        return True
+
+
+def config_equipe(cid, d):
+    """Make the team (members with model and effort, how they work, rounds), change it, end the running turn after
+    the reply that runs now, or end the team. Members that stay keep their sessions."""
+    with trava:
+        c = ler_chat(cid)
+        ex = EXECS.get(cid)
+        ocupado = bool(ex and not ex.acabou)
+        eq = c.get("equipe") or {}
+        if d.get("encerrar"):
+            if eq:
+                eq["encerrar"] = True
+                gravar_chat(c)
+            return c
+        if d.get("sair"):
+            if ocupado and eq.get("turno"):
+                raise ValueError("the team is working. Press Stop, or End after this reply, first")
+            if eq:
+                eq["ativa"] = False
+                eq.pop("turno", None)
+                eq.pop("encerrar", None)
+                gravar_chat(c)
+            return c
+        if ocupado:
+            raise ValueError("wait for the current reply to finish")
+        lista = d.get("membros")
+        if not isinstance(lista, list) or not lista:
+            raise ValueError("pick at least one AI for the team")
+        if len(lista) > EQUIPE_MAX:
+            raise ValueError(f"a team has up to {EQUIPE_MAX} AIs besides the leader")
+        velhos = list(eq.get("membros") or []) + ([c["convidado"]] if c.get("convidado") else [])
+        novos = []
+        for x in lista:
+            if not isinstance(x, dict) or x.get("agente") not in NOME_AG:
+                raise ValueError("pick the AIs of the team")
+            agente = x["agente"]
+            conta = conta_por_id(str(x.get("conta") or ""))
+            if not conta:
+                raise ValueError("an account of the team was removed. Pick another one")
+            if conta["agente"] != agente:
+                raise ValueError("this account does not belong to the selected AI")
+            chave = {"agente": agente, "conta": conta["id"]}
+            if agente == c["agente"] and conta["id"] == c.get("conta"):
+                raise ValueError(f"{conta.get('nome') or conta['id']} already leads this chat. Pick another account")
+            if any(mesmo_convidado(y, chave) for y in novos):
+                raise ValueError(f"{conta.get('nome') or conta['id']} is in the team twice")
+            v = next((y for y in velhos if mesmo_convidado(y, chave)), {})
+            m = {**chave, "sessao": v.get("sessao", ""), "perm": v.get("perm", ""),
+                 "permitidos": list(v.get("permitidos") or []),
+                 "modelo": str(x.get("modelo") or "")[:200], "effort": esforco_ok(agente, x.get("effort"))}
+            if v.get("admin_win") is not None:
+                m["admin_win"] = v["admin_win"]
+            novos.append(m)
+        if d.get("acesso_total"):
+            # full access to this PC for the whole team: the leader's mode, which the members mirror
+            c["perm"] = PERM_TOTAL.get(c["agente"], c.get("perm", ""))
+        modo = d.get("modo") if d.get("modo") in ("lider", "vez") else (eq.get("modo") or "lider")
+        try:
+            rodadas = max(0, min(EQUIPE_RODADAS, int(d.get("rodadas", eq.get("rodadas", 3)))))
+        except (TypeError, ValueError):
+            rodadas = 3
+        c["equipe"] = {"ativa": True, "modo": modo, "rodadas": rodadas, "membros": novos}
+        _, nomes = nomes_equipe(c)
+        for m, n in zip(novos, nomes):
+            perm = perm_convidado(c, m["agente"])
+            if m["perm"] != perm:
+                m["permitidos"] = []
+            m["perm"] = perm
+            m["nome"] = n
+        c["duo"] = False   # a team takes the place of a joined AI (False: the page merges it into what it has)
+        c.pop("debate", None)
+        c["ajustado"] = True
+        gravar_chat(c)
+        return c
 
 
 # ---------------------------------------------------------------- attachments
@@ -6909,6 +7305,8 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self.resp(200, {"ok": True, "rodando": bool(ex)})
             if acao == "convidado":
                 return self.resp(200, config_convidado(cid, self.corpo_json()))
+            if acao == "equipe":
+                return self.resp(200, config_equipe(cid, self.corpo_json()))
             if acao == "assumir":
                 return self.resp(200, assumir(cid, self.corpo_json()))
             if acao == "debate":
@@ -6997,6 +7395,15 @@ class H(http.server.BaseHTTPRequestHandler):
                 c = ler_chat(cid)
                 n = novo_chat({**{k: c[k] for k in ("agente", "conta", "modelo", "perm", "effort", "cwd")},
                                "chrome": bool(c.get("chrome")), "ajustado": True})
+                if equipe_ativa(c):
+                    with trava:
+                        n = ler_chat(n["id"])
+                        eq = c["equipe"]
+                        n["equipe"] = {"ativa": True, "modo": eq.get("modo", "lider"), "rodadas": eq.get("rodadas", 3),
+                                       "membros": [{**{k: m.get(k, "") for k in ("agente", "conta", "modelo", "effort",
+                                                                                 "perm", "nome")},
+                                                    "sessao": "", "permitidos": []} for m in eq["membros"]]}
+                        gravar_chat(n)
                 return self.resp(200, n)
             if acao == "reenviar":
                 d = self.corpo_json()

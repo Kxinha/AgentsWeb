@@ -175,6 +175,14 @@ FAKE_CLAUDE = textwrap.dedent(f"""\
             interrompido(d)
     # (a loop run: the task, not the note in front of it, which names the stop marker)
     reply = "echo: " + prompt.strip().splitlines()[-1 if prompt.startswith("[Agents Web loop") else 0]
+    if "your team finished round" in prompt:
+        if os.path.exists(H + "/team-more") and "finished round 1" in prompt:
+            reply = "One more fix.\\n<<task Codex>>\\nfix the bug\\n<<end>>"
+        else:
+            reply = "All checked, done."
+    elif "team plan" in prompt and "lead a team" in prompt:
+        reply = ("Here is the plan.\\n<<task Codex>>\\nwrite the tests\\n<<end>>\\n<<task gemini>>\\nwrite the docs\\n"
+                 "<<task Nobody>>\\nlost task\\n<<end>>\\n<<task codex>>\\nand run them\\n<<end>>")
     if prompt.startswith("ask tool"):
         r = pede("Bash", {{"command": "ls /"}}, "r1")
         reply = "tool " + r["behavior"] + (": " + r["message"] if r.get("message") else "")
@@ -1878,6 +1886,237 @@ class TestServidor(unittest.TestCase):
         self.s.api(f"/api/chats/{c['id']}/convidar", {"agente": "claude", "conta": cid_conta, "modo": "junto"},
                    esperado=400)
 
+
+    # ---------------------------------------------------------------- team (2.17)
+    def equipe(self, cid, **kw):
+        corpo = {"membros": [{"agente": "codex", "conta": "openai"}, {"agente": "agy", "conta": "google"}], **kw}
+        return self.s.api(f"/api/chats/{cid}/equipe", corpo)
+
+    def prompts_claude(self):
+        return [d["message"]["content"] for d in self.s.stdin_claude() if d.get("type") == "user"]
+
+    def test_equipe_lider_divide_confere_e_termina(self):
+        c = self.novo_chat(perm="plan")
+        chat = self.equipe(c["id"], modo="lider", rodadas=3, acesso_total=True)
+        eq = chat["equipe"]
+        self.assertEqual((eq["ativa"], eq["modo"], eq["rodadas"]), (True, "lider", 3))
+        # full access for the whole team: the leader's mode, mirrored on each CLI
+        self.assertEqual(chat["perm"], "bypassPermissions")
+        self.assertEqual([(m["agente"], m["perm"], m["nome"]) for m in eq["membros"]],
+                         [("codex", "full", "Codex"), ("agy", "skip", "Antigravity")])
+        self.assertEqual(next(x for x in self.s.api("/api/estado")["chats"] if x["id"] == c["id"])["equipe"],
+                         ["codex", "agy"])
+        n_codex, n_agy, n_claude = len(self.prompts_codex()), len(self.s.args_agy()), len(self.prompts_claude())
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "team plan for the app"})
+        chat = self.espera_n(c["id"], 5, 40)
+        ms = chat["mensagens"]
+        quem = [m["papel"] + ("/" + m["convidado"]["agente"] if m.get("convidado") else "") for m in ms]
+        self.assertEqual(quem, ["usuario", "assistente", "assistente/codex", "assistente/agy", "assistente"])
+        lider = ms[1]
+        self.assertEqual(lider["texto"], "Here is the plan.")   # the blocks come out of the text
+        self.assertEqual([(t["m"], t["nome"], t["texto"]) for t in lider["tarefas"]],
+                         [(0, "Codex", "write the tests\n\nand run them"), (1, "Antigravity", "write the docs"),
+                          (-1, "Nobody", "lost task")])
+        self.assertEqual((ms[2]["equipe"], ms[2]["tarefa"]), ("membro", "write the tests\n\nand run them"))
+        self.assertEqual((ms[3]["equipe"], ms[3]["tarefa"]), ("membro", "write the docs"))
+        self.assertEqual(ms[4]["equipe"], "revisao")
+        self.assertEqual(ms[4]["texto"], "All checked, done.")
+        self.assertNotIn("turno", chat["equipe"])
+        # the leader knows its team and how to hand out work
+        p0 = self.prompts_claude()[n_claude]
+        self.assertIn("lead a team of AIs in this chat: Codex (OpenAI), Antigravity (Google)", p0)
+        self.assertIn("NAME is one of: Codex, Antigravity", p0)
+        self.assertTrue(p0.endswith("The user's new message:\nteam plan for the app"))
+        # each member gets the chat, the leader's plan and its own task
+        pc = self.prompts_codex()[n_codex]
+        self.assertIn("You are Codex", pc)
+        self.assertIn("### Claude\nHere is the plan.", pc)
+        self.assertIn("[Tasks it gave the team]\n- Codex: write the tests", pc)
+        self.assertIn("Claude leads the team and gave you this task:]\nwrite the tests\n\nand run them", pc)
+        args = self.s.args_agy()[n_agy]
+        self.assertIn("--dangerously-skip-permissions", args)
+        pa = args[args.index("-p") + 1]
+        self.assertIn("### Codex\ncodex:", pa)   # it reads what the member before it did
+        self.assertIn("gave you this task:]\nwrite the docs", pa)
+        # the leader gets the reports and checks the work
+        p1 = self.prompts_claude()[n_claude + 1]
+        self.assertIn("what your team wrote since your last reply", p1)
+        self.assertIn("### Codex\ncodex:", p1)
+        self.assertIn("### Antigravity\nagy:", p1)
+        self.assertIn("your team finished round 1 of 3", p1)
+        self.assertNotIn("last round", p1)
+        # a simple message with no tasks: only the leader answers
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "thanks"})
+        chat = self.espera_n(c["id"], 7)
+        time.sleep(0.4)
+        self.assertEqual(len(self.s.api(f"/api/chats/{c['id']}")["mensagens"]), 7)
+        self.assertEqual(len(self.prompts_codex()), n_codex + 1)
+
+    def test_equipe_mais_rodadas_ate_o_limite(self):
+        (self.s.home / "team-more").write_text("1")
+        try:
+            c = self.novo_chat()
+            self.equipe(c["id"], rodadas=2)
+            self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "team plan two rounds"})
+            chat = self.espera_n(c["id"], 7, 40)
+            ms = chat["mensagens"]
+            quem = [(m.get("convidado") or {}).get("agente") or m.get("equipe") or m["papel"] for m in ms]
+            self.assertEqual(quem, ["usuario", "assistente", "codex", "agy", "revisao", "codex", "revisao"])
+            self.assertEqual(ms[5]["tarefa"], "fix the bug")
+            self.assertIn("finished round 2 of 2. Check their work", self.prompts_claude()[-1])
+            self.assertIn("That was the last round", self.prompts_claude()[-1])
+            # one round only: tasks handed out in the check do not run
+            c = self.novo_chat()
+            self.equipe(c["id"], rodadas=1)
+            self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "team plan one round"})
+            chat = self.espera_n(c["id"], 5, 40)
+            time.sleep(0.5)
+            chat = self.s.api(f"/api/chats/{c['id']}")
+            self.assertEqual(len(chat["mensagens"]), 5)
+            self.assertEqual(chat["mensagens"][4]["tarefas"][0]["texto"], "fix the bug")
+            self.assertNotIn("turno", chat["equipe"])
+        finally:
+            (self.s.home / "team-more").unlink()
+
+    def test_equipe_todos_respondem_em_vez(self):
+        c = self.novo_chat()
+        self.equipe(c["id"], modo="vez")
+        n_codex = len(self.execs_codex())
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "team plan ideas"})
+        chat = self.espera_n(c["id"], 4, 40)
+        quem = [(m.get("convidado") or {}).get("agente") or m["papel"] for m in chat["mensagens"]]
+        self.assertEqual(quem, ["usuario", "assistente", "codex", "agy"])
+        self.assertNotIn("tarefas", chat["mensagens"][1])   # nobody hands out tasks in this mode
+        self.assertIn("you, Claude, work in a team in this chat with Codex (OpenAI), Antigravity (Google)", self.prompts_claude()[-1])
+        args = self.s.args_agy()[-1]
+        self.assertIn("Claude, Codex answered before you", args[args.index("-p") + 1])
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "more"})
+        chat = self.espera_n(c["id"], 8, 40)
+        self.assertIn("### Antigravity\nagy:", self.prompts_claude()[-1])
+        self.assertIn("resume", self.execs_codex()[-1])   # each member goes on in its own session
+        self.assertEqual(len(self.execs_codex()), n_codex + 2)
+
+    def test_equipe_regras_e_sair(self):
+        c = self.novo_chat()
+        cid = c["id"]
+        self.s.api(f"/api/chats/{cid}/equipe", {"membros": []}, esperado=400)
+        self.s.api(f"/api/chats/{cid}/equipe", {"membros": [{"agente": "claude", "conta": "claude1"}]}, esperado=400)
+        self.s.api(f"/api/chats/{cid}/equipe", {"membros": [{"agente": "codex", "conta": "google"}]}, esperado=400)
+        self.s.api(f"/api/chats/{cid}/equipe", {"membros": [{"agente": "agy", "conta": "google"}] * 2}, esperado=400)
+        self.s.api(f"/api/chats/{cid}/equipe", {"membros": [{"agente": "agy", "conta": "nope"}]}, esperado=400)
+        chat = self.equipe(cid, rodadas=99, modo="??")
+        self.assertEqual((chat["equipe"]["rodadas"], chat["equipe"]["modo"]), (10, "lider"))
+        self.assertEqual(chat["perm"], "bypassPermissions")
+        # model and effort per member; the members follow the leader's access, now and later
+        chat = self.s.api(f"/api/chats/{cid}/equipe", {"membros": [{"agente": "codex", "conta": "openai",
+                                                                   "modelo": "gpt-fake-1", "effort": "high"}]})
+        self.assertEqual([(m["modelo"], m["effort"]) for m in chat["equipe"]["membros"]], [("gpt-fake-1", "high")])
+        self.s.api(f"/api/chats/{cid}/config", {"perm": "plan"})
+        self.s.api(f"/api/chats/{cid}/enviar", {"texto": "team plan with plan mode"})
+        chat = self.espera_n(cid, 4, 40)
+        ex = self.execs_codex()[-1]
+        self.assertIn('sandbox_mode="read-only"', ex)
+        self.assertEqual(ex[ex.index("-m") + 1], "gpt-fake-1")
+        self.assertIn('model_reasoning_effort="high"', ex)
+        self.assertEqual(chat["equipe"]["membros"][0]["perm"], "read-only")
+        # out of the team: the leader alone again
+        n = len(self.execs_codex())
+        chat = self.s.api(f"/api/chats/{cid}/equipe", {"sair": True})
+        self.assertFalse(chat["equipe"]["ativa"])
+        self.assertEqual(next(x for x in self.s.api("/api/estado")["chats"] if x["id"] == cid)["equipe"], [])
+        self.s.api(f"/api/chats/{cid}/enviar", {"texto": "team plan solo"})
+        self.espera_n(cid, 6)
+        time.sleep(0.4)
+        self.assertEqual(len(self.s.api(f"/api/chats/{cid}")["mensagens"]), 6)
+        self.assertEqual(len(self.execs_codex()), n)
+        # back again: the member goes on in its session
+        self.equipe(cid)
+        d = self.s.api(f"/api/chats/{cid}/duplicar", {})
+        self.assertEqual([m["agente"] for m in d["equipe"]["membros"]], ["codex", "agy"])
+        self.assertEqual([m["sessao"] for m in d["equipe"]["membros"]], ["", ""])
+        self.assertTrue(self.s.api(f"/api/chats/{cid}")["equipe"]["membros"][0]["sessao"])
+
+    def test_equipe_membro_que_falha_nao_para_os_outros(self):
+        self.s.api("/api/contas/nova", {"agente": "claude", "nome": "Team Gone"})
+        conta = next(x["id"] for x in self.s.api("/api/estado")["contas"] if x["nome"] == "Team Gone")
+        c = self.novo_chat()
+        self.s.api(f"/api/chats/{c['id']}/equipe", {"modo": "vez", "membros": [
+            {"agente": "claude", "conta": conta}, {"agente": "agy", "conta": "google"}]})
+        self.s.api("/api/contas/editar", {"id": conta, "remover": True})
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "hello team"})
+        chat = self.espera_n(c["id"], 4, 40)
+        ms = chat["mensagens"]
+        self.assertEqual([(m.get("convidado") or {}).get("agente") or m["papel"] for m in ms],
+                         ["usuario", "assistente", "claude", "agy"])
+        self.assertIn("could not work", ms[2]["erro"])
+        self.assertFalse(ms[3].get("erro"))
+
+    def test_equipe_encerrar_depois_desta_resposta(self):
+        c = self.novo_chat()
+        self.equipe(c["id"])
+        n = len(self.execs_codex())
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "team plan slow"})
+        time.sleep(0.3)
+        self.s.api(f"/api/chats/{c['id']}/equipe", {"encerrar": True})
+        chat = self.espera_n(c["id"], 2)
+        time.sleep(0.5)
+        chat = self.s.api(f"/api/chats/{c['id']}")
+        self.assertEqual(len(chat["mensagens"]), 2)
+        self.assertTrue(chat["mensagens"][1]["tarefas"])
+        self.assertEqual(len(self.execs_codex()), n)
+        self.assertNotIn("encerrar", chat["equipe"])
+        # the next message of yours is a fresh turn
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "team plan again"})
+        self.espera_n(c["id"], 7, 40)
+
+    def test_equipe_editar_recomeca_os_membros(self):
+        c = self.novo_chat()
+        self.equipe(c["id"], modo="vez")
+        self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "first try"})
+        chat = self.espera_n(c["id"], 4, 40)
+        self.assertTrue(all(m["sessao"] for m in chat["equipe"]["membros"]))
+        n = len(self.execs_codex())
+        self.s.api(f"/api/chats/{c['id']}/reenviar", {"indice": 0, "texto": "second try"})
+        chat = self.espera_n(c["id"], 4, 40)
+        self.assertEqual(chat["mensagens"][0]["texto"], "second try")
+        self.assertNotIn("resume", self.execs_codex()[n])   # its replies were cut: a fresh session
+
+    def test_equipe_tarefas_do_texto(self):
+        tmp = Path(tempfile.mkdtemp(prefix="agents-web-equipe-"))
+        try:
+            codigo = textwrap.dedent("""
+                import sys, json
+                sys.path.insert(0, sys.argv[1])
+                import server
+                server.CFG = {"contas": [{"id": "claude1", "agente": "claude", "nome": "Main"},
+                                         {"id": "claude2", "agente": "claude", "nome": "Work Pal"},
+                                         {"id": "openai", "agente": "codex", "nome": "GPT"},
+                                         {"id": "google", "agente": "agy", "nome": "Antigravity"}], "padrao": {}}
+                c = {"agente": "claude", "conta": "claude1", "equipe": {"ativa": True, "membros": [
+                    {"agente": "claude", "conta": "claude2"}, {"agente": "codex", "conta": "openai"},
+                    {"agente": "agy", "conta": "google"}]}}
+                txt = ("Plan:\\n<<TASK Claude (Work Pal)>>\\nbackend\\n<< end >>\\nmiddle words\\n"
+                       "<<task openai>>front\\n<<task Antigravity>>\\n\\n<<task GEMINI>>docs")
+                print(json.dumps({"nomes": server.nomes_equipe(c), "t": server.tarefas_do_texto(c, txt),
+                                  "nada": server.tarefas_do_texto(c, "no tasks <<loop stop>>"),
+                                  "claude": server.membro_por_nome(c, "claude"),
+                                  "pal": server.membro_por_nome(c, "work pal")}))
+            """)
+            env = {"HOME": str(tmp), "PATH": "/usr/bin:/bin", "TZ": "UTC"}
+            r = subprocess.run([sys.executable, "-c", codigo, str(SERVIDOR.parent)], env=env,
+                               capture_output=True, text=True, timeout=60)
+            out = json.loads(r.stdout.strip().splitlines()[-1])
+            self.assertEqual(out["nomes"], ["Claude (Main)", ["Claude (Work Pal)", "Codex", "Antigravity"]])
+            texto, ts = out["t"]
+            self.assertEqual(texto, "Plan:\n\nmiddle words")
+            # an empty block is skipped, two blocks for one member join, OpenAI and Gemini find their AI
+            self.assertEqual([(t["m"], t["nome"], t["texto"]) for t in ts],
+                             [(0, "Claude (Work Pal)", "backend"), (1, "Codex", "front"), (2, "Antigravity", "docs")])
+            self.assertEqual(out["nada"], ["no tasks <<loop stop>>", []])
+            self.assertEqual(out["claude"], 0)   # the leader is the other Claude: it means this one
+            self.assertEqual(out["pal"], 0)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
     # ---------------------------------------------------------------- Codex (2.4.0)
     def args_codex(self):
