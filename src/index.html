@@ -1702,7 +1702,7 @@ function mdChat(c){
   L.push(`## ${m.convidado?(m.convidado.nome||CURTO[m.convidado.agente]):ag}${q}`,"");
   for(const f of m.ferramentas||[]){let r=f.entrada;try{r=resumoEntrada(JSON.parse(f.entrada))||f.entrada}catch{}L.push(`> **${nomeFerr(f.nome)}** \`${String(r).replace(/\s+/g," ").replace(/`/g,"'").slice(0,200)}\`${f.erro?" (failed)":""}`)}
   if((m.ferramentas||[]).length)L.push("");
-  if(m.tarefa)L.push(`> **Task from ${ag}** ${String(m.tarefa).replace(/\s+/g," ").slice(0,600)}`,"");
+  if(m.tarefa)L.push(`> **Task from ${m.tarefa_de||ag}** ${String(m.tarefa).replace(/\s+/g," ").slice(0,600)}`,"");
   if(m.texto)L.push(m.texto,"");for(const t of m.tarefas||[])L.push(`### Task for ${t.nome}`,"",t.texto||"","");if(m.erro)L.push(`> Error ${m.erro}`,"");
  }
  return L.join("\n");
@@ -1721,7 +1721,7 @@ function txtChat(c){
   if(m.papel==="usuario"&&m.shell){L.push("$ "+(m.texto||"").replace(/^!\s*/,""),m.shell.saida||"","");continue}
   for(const f of m.ferramentas||[]){const[n,r,e]=linhaFerr(f);L.push(`[${n}] ${r}${e?" (failed)":""}`)}
   if((m.ferramentas||[]).length)L.push("");
-  if(m.tarefa)L.push("Task from the leader: "+m.tarefa,"");
+  if(m.tarefa)L.push("Task from "+(m.tarefa_de||"the leader")+": "+m.tarefa,"");
   if(m.texto)L.push(m.texto,"");
   for(const t of m.tarefas||[])L.push("Task for "+t.nome+": "+(t.texto||""),"");
   for(const a of m.anexos||[])L.push(`Attached ${a.nome} (${a.caminho})`);

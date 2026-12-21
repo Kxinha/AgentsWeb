@@ -156,6 +156,34 @@ The guest's permission mode follows the chat's own mode (`PERM_PAR` maps between
 match become Plan), and its approvals (`Always allow`) stay with the guest. Editing and forking skip the guest
 part: a branch starts at the last reply of the chat's own AI, and the guest part is passed along again.
 
+### Team
+
+`chats/<id>/equipe` stores a team in the chat: `equipe: {ativa, modo, rodadas, membros, turno}`. Each member is
+stored like a guest (agent, account, model, effort, permission mode, approvals, its own CLI session, `nome`);
+the chat's own AI is the leader. A member's (agent, account) pair must differ from the leader's and from the
+other members', and `convs_iguais` keeps a member and a Call another AI guest with the same pair on one session.
+Names come from `nomes_equipe`: the AI's name, plus the account's name when that AI is in the team twice.
+
+- `modo: "lider"` (the default): the leader's prompt carries `nota_lider`, which lists the members and the
+  `<<task NAME>> ... <<end>>` block format. `finalizar` takes the blocks out of the leader's text
+  (`tarefas_do_texto`, names matched by `membro_por_nome`: full name, then the AI or account name when only one
+  member has it; a name that fits the leader stays with it) and keeps them in `tarefas: [{m, nome, agente, texto}]`
+  (`m` -1 for a name that is no member). `seguir_equipe`, first in the reply chain, puts the tasks in
+  `turno: {fila, rodada, atual}` and runs them one by one (`rodar_membro`, with `texto_membro`: the chat since the
+  member's last reply, the plan, its task). When the queue is empty the leader gets a hidden turn
+  (`equipe: {papel: "revisao"}`) with the members' replies and `instr_revisao`; tasks it gives there start the
+  next round, up to `rodadas` (0 is no limit). A turn with no tasks ends at once.
+- `modo: "vez"`: after the leader's reply every member answers in turn, told who answered before it.
+
+Members never run at the same time, so they cannot overwrite each other's files. A member's permission mode is
+computed from the leader's (`perm_convidado`) at every run, and `acesso_total` sets the leader to its full
+access mode (`PERM_TOTAL`), keeping the old one in `perm_antes` for when it is turned off or the team ends. A
+member that cannot start or fails gets an error reply and the next one goes on; a leader that fails ends the
+turn. A message of yours (or a loop run) starts a fresh turn; the continuation after an automatic account switch
+of the leader's check keeps it. `encerrar: true` ends the turn after the running reply, Stop ends it at once.
+Calling one AI to join, a debate or Keep only set `ativa` to false. Edits and `/clear` reset the sessions of
+members whose replies are gone, and the automatic account switch skips the members' accounts.
+
 ### Codex
 
 Each reply is one `codex exec --json --skip-git-repo-check [-m model] [-c ...] [resume] [--image=<file>...] [<thread id>] -`
@@ -316,6 +344,7 @@ that chat and opens the most recent one if it was on screen.
 | `chats/<id>/assumir` | POST | keep only the other AI: the guest (or the AI given by `agente`, `conta`, `modelo`, `effort`) becomes the chat's own AI |
 | `chats/<id>/convidado` | POST | change the guest's `modelo` or `effort`, or `sair: true` to end join mode |
 | `chats/<id>/debate` | POST | end the debate after the reply that is running |
+| `chats/<id>/equipe` | POST | make or change the team (`membros: [{agente, conta, modelo, effort}]`, `modo` `lider` or `vez`, `rodadas` 0 to 10, `acesso_total`), `encerrar: true` to end the turn after the running reply, `sair: true` to end the team |
 | `chats/<id>/loop` | POST | `agora: true` runs the chat's loop now, `parar: true` stops it |
 | `comandos?chat=<id>`, `comandos?agente=<ai>` | GET | the slash commands offered in the message box |
 | `chats/<id>/duplicar` | POST | copy a chat |
@@ -387,6 +416,10 @@ tray, runs the unit tests against the installed copy, starts the tray, updates f
 checks `agents-web update` and removes everything. `packaging/test-windows.ps1` installs the older Windows
 build silently, chats through a fake `claude.exe`, updates from the page, uninstalls with `/PURGE` and runs
 `install.ps1` in Windows PowerShell 5.1.
+
+`tests/e2e_equipe.py` is run by hand too: a team of the real Claude (Haiku), Codex and Antigravity splits a small
+task in a temporary Python project, and it checks that the leader handed out the tasks, both members did them,
+the leader checked the work and the project's tests pass.
 
 `tests/e2e_contas.py` is run by hand. It starts a second server on a free port with temporary data and the real
 Claude accounts, and checks with the real CLI that a moved conversation is remembered on the other account and

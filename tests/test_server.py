@@ -2052,6 +2052,17 @@ class TestServidor(unittest.TestCase):
         chat = self.equipe(d["id"], acesso_total=False)
         self.assertEqual(chat["perm"], "acceptEdits")
         self.assertEqual(self.equipe(d["id"], rodadas=0)["equipe"]["rodadas"], 0)   # no limit
+        # ending the team gives back the mode Full access replaced
+        e = self.novo_chat(perm="acceptEdits")
+        self.equipe(e["id"], acesso_total=True)
+        chat = self.s.api(f"/api/chats/{e['id']}/equipe", {"sair": True})
+        self.assertEqual((chat["perm"], chat["equipe"]["ativa"]), ("acceptEdits", False))
+        # the leader cannot move onto the account of one of its members
+        self.s.api("/api/contas/nova", {"agente": "claude", "nome": "Team Pal"})
+        pal = next(x["id"] for x in self.s.api("/api/estado")["contas"] if x["nome"] == "Team Pal")
+        self.s.api(f"/api/chats/{e['id']}/equipe", {"membros": [{"agente": "claude", "conta": pal}]})
+        self.s.api(f"/api/chats/{e['id']}/conta", {"conta": pal}, esperado=400)
+        self.s.api("/api/contas/editar", {"id": pal, "remover": True})
 
     def test_equipe_membro_que_falha_nao_para_os_outros(self):
         self.s.api("/api/contas/nova", {"agente": "claude", "nome": "Team Gone"})

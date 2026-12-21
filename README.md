@@ -588,6 +588,15 @@ python3 tests/e2e_contas.py            # the first two Claude accounts
 python3 tests/e2e_contas.py claude1 claude2
 ```
 
+`tests/e2e_equipe.py` runs a real Team: Claude (Haiku) leads, Codex and Antigravity do the tasks it gives them in
+a small temporary project, and the project's tests must pass at the end. It uses the first account of each AI (or
+the ones you name) and their cheapest models, and deletes its chat and sessions:
+
+```bash
+python3 tests/e2e_equipe.py
+python3 tests/e2e_equipe.py claude1 openai google
+```
+
 ## License
 
 [MIT](LICENSE)

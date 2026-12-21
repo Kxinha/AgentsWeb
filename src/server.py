@@ -1319,7 +1319,7 @@ class Execucao:
         self.oculta = oculta      # a debate turn of the chat's own AI: no message of yours before it
         self.debate = debate
         # a reply of the chat's own AI to a message of yours: in a duo chat the other AI answers right after
-        self.seguir_duo = not convidado and not oculta
+        self.seguir_duo = not convidado and not oculta and not equipe
         if convidado:
             chat = {**chat, "agente": convidado["agente"], "conta": convidado["conta"],
                     "modelo": convidado.get("modelo", ""), "perm": convidado.get("perm", ""),
@@ -2061,7 +2061,9 @@ class Execucao:
             self.msg["troca"] = {"de": de, "para": alvo["id"]}
             self.emite({"t": "troca", "de": de, "para": alvo["id"]})
             print(f"chat {self.chat_id} hit the limit on {de}, continuing on {alvo['id']}", flush=True)
-            enviar(self.chat_id, "Continue where you left off.", [], self, auto=True)
+            # the leader's check of a team round goes on as that check, in the same turn
+            enviar(self.chat_id, "Continue where you left off.", [], self, auto=True,
+                   equipe=self.equipe if (self.equipe or {}).get("papel") == "revisao" else None)
             return True
         except Exception as e:
             print(f"automatic account switch failed: {e!r}", flush=True)
@@ -2238,12 +2240,21 @@ class Execucao:
         elif existe and not self.parado and not self.conv and self.msg.get("loop_rodada") and limite_no_erro(self):
             # a loop run at the usage limit: another account of the same AI first (Claude, when that is on),
             # then the next AI of the loop's list
-            if not (self.chat["agente"] == "claude" and CFG["padrao"].get("troca_auto") and LIMITE_RE.search(self.msg["erro"])
-                    and self.troca_automatica()):
-                self.troca_loop()
+            self.continuou = (self.chat["agente"] == "claude" and CFG["padrao"].get("troca_auto")
+                              and LIMITE_RE.search(self.msg["erro"]) and self.troca_automatica()) or self.troca_loop()
         elif (existe and not self.parado and not self.conv and self.chat["agente"] == "claude" and CFG["padrao"].get("troca_auto")
               and LIMITE_RE.search(self.msg["erro"])):
-            self.troca_automatica()
+            self.continuou = self.troca_automatica()
+        if existe and self.msg["erro"] and not self.parado and not self.conv and not getattr(self, "continuou", False):
+            # the leader failed and nothing goes on for it: the team's turn ends here (and its bar goes away)
+            with trava:
+                try:
+                    c = ler_chat(self.chat_id)
+                    if c.get("equipe") and (c["equipe"].pop("turno", None) is not None) | \
+                            (c["equipe"].pop("encerrar", None) is not None):
+                        gravar_chat(c)
+                except (FileNotFoundError, ValueError):
+                    pass
         with self.cond:
             self.acabou = True
             ATIVIDADE["t"] = time.time()
@@ -2446,9 +2457,9 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
             chat.pop("tentadas", None)   # a message of yours: accounts at their limit may be tried again
         if not oculta:
             chat["mensagens"].append(msg)
-            if chat.get("equipe") and not auto:
-                # a message of yours (or a loop run): a fresh team turn. "Continue where you left off" after an
-                # account switch goes on with the turn it was in
+            if chat.get("equipe") and (equipe or {}).get("papel") != "revisao":
+                # a message of yours (or a loop run): a fresh team turn. "Continue where you left off" after the
+                # leader's check moved to another account goes on with the turn it was in
                 chat["equipe"].pop("turno", None)
                 chat["equipe"].pop("encerrar", None)
         nomear = False
@@ -2468,7 +2479,6 @@ def enviar(cid, texto, anexos_ids, substitui=None, auto=False, oculta=False, deb
         ex = Execucao(chat, texto if prompt_real is None else prompt_real, anexos, oculta=oculta, debate=debate,
                       equipe=equipe)
         ex.shell = shell
-        ex.auto = auto
         if loop:
             ex.msg["loop_rodada"] = loop
         EXECS[cid] = ex
@@ -2724,6 +2734,8 @@ def mover_conta(cid, destino, atual=None):
         de, para = conta_por_id(c.get("conta", "")), conta_por_id(destino or "")
         if not para or para["agente"] != "claude":
             raise ValueError("account not found")
+        if equipe_ativa(c) and any(m.get("conta") == para["id"] for m in c["equipe"]["membros"]):
+            raise ValueError(f"{para.get('nome') or para['id']} works in this chat's team. Take it out in Team first")
         if de and de["id"] == para["id"]:
             return c
         sids = [x for x in dict.fromkeys([c.get("sessao") or ""] + list(c.get("antigas") or []))
@@ -4185,14 +4197,17 @@ def nota_lider(c):
             + (f" (up to {lim} rounds of tasks per message of the user)" if lim else "") + ".]")
 
 
-def instr_revisao(c, rodada):
+def instr_revisao(c, rodada, perdidas=()):
     lim = int((c.get("equipe") or {}).get("rodadas") or 0)
+    nomes = nomes_equipe(c)[1]
+    sem = (f" Your tasks for {', '.join(perdidas)} went to nobody: no member has that name (they are {', '.join(nomes)})."
+           if perdidas else "")
     fim = (" That was the last round: hand out no more tasks. Finish or fix what is missing yourself, then answer "
            "the user with the result." if lim and rodada >= lim else
            " Then, if something is still missing or wrong, hand out more tasks with <<task NAME>> blocks; when "
            "everything is done, answer the user with the result and no blocks.")
     return (f"[Agents Web: your team finished round {rodada}" + (f" of {lim}" if lim else "") +
-            f". Check their work (read the files they edited, run the tests).{fim} Reply in the user's language.]")
+            f". Check their work (read the files they edited, run the tests).{sem}{fim} Reply in the user's language.]")
 
 
 def texto_membro(c, k, tarefa):
@@ -4222,13 +4237,17 @@ def texto_membro(c, k, tarefa):
               "the user's language.]")
     else:
         u = _ultimo(msgs, lambda x: x.get("papel") == "usuario" and not x.get("para"))
-        feitos = [lider if not x.get("convidado") else x["convidado"].get("nome") or ""
+        por_conta = {(y["agente"], y["conta"]): n for y, n in zip(eq["membros"], nomes)}
+        feitos = [lider if not x.get("convidado") else x["convidado"].get("nome") or
+                  por_conta.get((x["convidado"].get("agente"), x["convidado"].get("conta"))) or
+                  NOME_AG.get(x["convidado"].get("agente"), "another AI")
                   for x in msgs[u + 1:] if x.get("papel") == "assistente" and not x.get("erro")]
-        antes = ", ".join(dict.fromkeys(n for n in feitos if n)) or lider
-        t += (f"\n\n[Each message of the user goes to the whole team in turn. {antes} answered before you and their "
-              "replies are above. Work together: build on them, fix what is wrong, do the part still missing, and do "
-              "not repeat what they said. If everything is covered, say so in a line or two. Reply in the user's "
-              "language.]")
+        antes = ", ".join(dict.fromkeys(feitos))
+        t += ("\n\n[Each message of the user goes to the whole team in turn. " +
+              (f"{antes} answered before you and their replies are above. " if antes else
+               "Nobody answered this one before you. ") +
+              "Work together: build on what the others said, fix what is wrong, do the part still missing, and do "
+              "not repeat it. If everything is covered, say so in a line or two. Reply in the user's language.]")
     return t.strip()
 
 
@@ -4264,6 +4283,10 @@ def rodar_membro(cid, k, tarefa, atual):
     return ex
 
 
+def _perdidas(ex):
+    return list(dict.fromkeys(x.get("nome", "") for x in ex.msg.get("tarefas") or [] if x.get("m", -1) < 0))
+
+
 def seguir_equipe(cid, atual):
     """What a team chat runs after a reply: the members' turns, then (leader mode) the leader's check. Called by
     the reply that just ended, before its "fim" event, like the queue."""
@@ -4281,8 +4304,6 @@ def seguir_equipe(cid, atual):
             gravar_chat(c)
             return False
         t = eq.get("turno")
-        if papel is None and t and getattr(atual, "auto", False):
-            papel = "revisao"   # the leader's check went on on another account: same turn, same round count
         if papel is None:
             # the leader answered a message of yours: the turn starts
             if atual.oculta or atual.conv or getattr(atual, "cmd_cru", False):
@@ -4295,7 +4316,7 @@ def seguir_equipe(cid, atual):
                 eq.pop("turno", None)
                 gravar_chat(c)
                 return False
-            t = eq["turno"] = {"fila": fila, "rodada": 1}
+            t = eq["turno"] = {"fila": fila, "rodada": 1, "perdidas": _perdidas(atual)}
         elif papel == "revisao":
             if not t:
                 return False
@@ -4305,7 +4326,7 @@ def seguir_equipe(cid, atual):
                 eq.pop("turno", None)
                 gravar_chat(c)
                 return False
-            t = eq["turno"] = {"fila": fila, "rodada": t["rodada"] + 1}
+            t = eq["turno"] = {"fila": fila, "rodada": t["rodada"] + 1, "perdidas": _perdidas(atual)}
         elif not t:
             return False   # the turn was ended
         while t["fila"]:
@@ -4337,7 +4358,8 @@ def seguir_equipe(cid, atual):
         gravar_chat(c)
         try:
             # the leader gets the reports and checks the work
-            enviar(cid, instr_revisao(c, rodada), [], atual, oculta=True, equipe={"papel": "revisao", "rodada": rodada})
+            enviar(cid, instr_revisao(c, rodada, t.get("perdidas") or ()), [], atual, oculta=True,
+                   equipe={"papel": "revisao", "rodada": rodada})
         except Exception as e:
             # it cannot check now: say so, end the turn and let your queued messages go on
             c = ler_chat(cid)
@@ -4369,6 +4391,11 @@ def config_equipe(cid, d):
                 eq["ativa"] = False
                 eq.pop("turno", None)
                 eq.pop("encerrar", None)
+                # the full access the team gave goes back to the mode the chat had
+                if eq.get("perm_antes") is not None and c.get("perm") == PERM_TOTAL.get(c["agente"]):
+                    c["perm"] = eq["perm_antes"]
+                    c["permitidos"] = []
+                eq.pop("perm_antes", None)
                 gravar_chat(c)
             return c
         if ocupado:
@@ -4413,6 +4440,8 @@ def config_equipe(cid, d):
             c["perm"] = perm_antes if perm_antes not in (None, total) else SEM_TOTAL.get(c["agente"], "")
             c["permitidos"] = []
             perm_antes = None
+        if c.get("perm") != total:
+            perm_antes = None   # changed by hand since: nothing to go back to
         modo = d.get("modo") if d.get("modo") in ("lider", "vez") else (eq.get("modo") or "lider")
         try:
             rodadas = int(d.get("rodadas", eq.get("rodadas", 3)))
