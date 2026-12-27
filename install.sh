@@ -18,7 +18,9 @@
 #   --from <dir>        install from an unpacked release or a checkout (used by updates)
 #
 # Every download is checked against the SHA256SUMS file of the release.
-# https://github.com/Kxinha/AgentsWeb (MIT license)
+# https://github.com/Kxinha/AgentsWeb (GPL-3.0-or-later)
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
 GH_REPO="Kxinha/AgentsWeb"

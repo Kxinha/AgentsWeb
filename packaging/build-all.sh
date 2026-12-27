@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
 # Builds every release file, each in the official container image it is meant for (docker or podman):
 #   packaging/build-all.sh                          dist/: the .deb, .rpm, pacman package, AppImage, Windows
 #                                                   installer, the tarball for install.sh and SHA256SUMS
 #   OUT=dist/old VERSION=1.9.9 packaging/build-all.sh   an older build for the update tests
-# https://github.com/Kxinha/AgentsWeb (MIT license)
+# https://github.com/Kxinha/AgentsWeb (GPL-3.0-or-later)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/${OUT:-dist}"

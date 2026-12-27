@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
 # Agents Web installer for Windows 10 and 11. In PowerShell:
 #
 #   irm https://raw.githubusercontent.com/Kxinha/AgentsWeb/main/install.ps1 | iex
@@ -5,7 +8,7 @@
 #
 # Downloads the installer of the latest release, checks it against the release's SHA256SUMS and installs it
 # for your user (no administrator rights). Running it again updates Agents Web; it also updates by itself.
-# https://github.com/Kxinha/AgentsWeb (MIT license)
+# https://github.com/Kxinha/AgentsWeb (GPL-3.0-or-later)
 param([switch]$GitLab, [string]$Version = "", [switch]$NoStart)
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"

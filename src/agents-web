@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
 # agents-web: start Agents Web, or open it when it is already running.
-# https://github.com/Kxinha/AgentsWeb (MIT license)
+# https://github.com/Kxinha/AgentsWeb (GPL-3.0-or-later)
 set -u
 # set by install.sh and the packages to where the app lives
 APP_DEFAULT="$HOME/.local/opt/agents-web"

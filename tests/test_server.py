@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """End to end tests for src/server.py (Python standard library only).
 
 Each run starts the real server in a throwaway HOME, on a free port, with a fake `claude` binary

@@ -599,4 +599,6 @@ python3 tests/e2e_equipe.py claude1 openai google
 
 ## License
 
-[MIT](LICENSE)
+[GPL-3.0-or-later](LICENSE). Copyright (C) 2026 Kxinha.
+
+You can use, change and share this project. If you share it, changed or not, the source code has to stay open under the same license, and the credit to Kxinha with the link to this repository has to stay. That credit is an additional term under section 7(b) of the GPL, written at the end of [LICENSE](LICENSE).

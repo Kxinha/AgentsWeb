@@ -1,3 +1,5 @@
+/* Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE. */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* AgentsWeb.exe: tray icon for Agents Web on Windows 10 and 11.
  * Starts the server with the Python that ships next to it, inside a job object: quitting the tray (or the tray
  * dying in any way) stops the server and every agent it started. Same menu and colors as the Linux tray.
@@ -10,7 +12,7 @@
  * it starts, so the server and every agent it starts (Claude, Codex, Antigravity) inherit it. "Run as
  * administrator" in the menu turns that off (HKCU\Software\AgentsWeb RunAsAdmin = 0), and so does the environment
  * variable AGENTS_WEB_ADMIN=0. If the prompt is refused it runs with normal rights and says so.
- * https://github.com/Kxinha/AgentsWeb (MIT license) */
+ * https://github.com/Kxinha/AgentsWeb (GPL-3.0-or-later) */
 #define WIN32_LEAN_AND_MEAN
 #define COBJMACROS
 #ifndef UNICODE

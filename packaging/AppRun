@@ -5,7 +5,9 @@
 #   Agents_Web.AppImage tray      start without opening the page (used by "Start on login")
 #   Agents_Web.AppImage server    run only the server, in the foreground (headless machines)
 #   Agents_Web.AppImage stop | restart | status | version | update
-# https://github.com/Kxinha/AgentsWeb (MIT license)
+# https://github.com/Kxinha/AgentsWeb (GPL-3.0-or-later)
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
 HERE="$(dirname "$(readlink -f "$0")")"
 APP="$HERE/usr/lib/agents-web"
 export AGENTS_WEB_HOME="$APP"

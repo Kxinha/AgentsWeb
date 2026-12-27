@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Tests for the updater of src/server.py: a fake release (file:// URLs, as GitHub lists them) and an installed
 copy of the server in a throwaway folder. Nothing is downloaded and nothing outside the temporary folder changes.
 

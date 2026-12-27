@@ -1,10 +1,12 @@
+/* Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE. */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* agents-web-tray: tray icon for Agents Web (StatusNotifierItem + dbusmenu over sd-bus).
  * Starts the server as a child process. Quitting the tray stops the service and any running agent.
  * Build: gcc -O2 -Wall -o agents-web-tray agents-web-tray.c -lsystemd -lm
  * Options: --open opens the page once the service answers. A second launch only opens the page.
  * --version prints the version and exits (the installer uses it to check that a prebuilt tray runs here).
  * Python: $AGENTS_WEB_PYTHON, else python/bin/python3 next to the server (the AppImage), else /usr/bin/python3.
- * https://github.com/Kxinha/AgentsWeb (MIT license) */
+ * https://github.com/Kxinha/AgentsWeb (GPL-3.0-or-later) */
 #define _GNU_SOURCE
 #include <systemd/sd-bus.h>
 #include <systemd/sd-event.h>

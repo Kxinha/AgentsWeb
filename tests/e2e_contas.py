@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """End to end check of moving Claude chats between accounts, with the real `claude` CLI and two of your own
 Claude accounts. It is not part of the unit tests (it spends a little of each account's usage: about 15 short
 Claude Haiku replies), so run it by hand:

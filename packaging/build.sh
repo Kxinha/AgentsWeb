@@ -14,7 +14,9 @@
 #
 # Output goes to dist/ (or $DIST). VERSION overrides the version (tests build an older one to update from).
 # Downloads are pinned to their SHA256 sum as published by python.org and GitHub.
-# https://github.com/Kxinha/AgentsWeb (MIT license)
+# https://github.com/Kxinha/AgentsWeb (GPL-3.0-or-later)
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -169,7 +171,7 @@ Name: agents-web
 Version: $VERSION
 Release: 1
 Summary: $SUMMARY
-License: MIT
+License: GPL-3.0-or-later
 URL: https://github.com/Kxinha/AgentsWeb
 ExclusiveArch: x86_64
 Requires: python3 >= 3.9
@@ -216,7 +218,7 @@ pkgrel=1
 pkgdesc="$SUMMARY"
 arch=(x86_64)
 url="https://github.com/Kxinha/AgentsWeb"
-license=(MIT)
+license=(GPL-3.0-or-later)
 depends=(python systemd-libs util-linux iproute2 procps-ng curl)
 optdepends=('openssl: https for the phone' 'qrencode: pairing QR code' 'polkit: root approvals in the page'
             'xdg-utils: open the page from the tray')
@@ -286,7 +288,7 @@ BEGIN
       VALUE "ProductVersion", "$VERSION"
       VALUE "FileVersion", "$VERSION"
       VALUE "OriginalFilename", "AgentsWeb.exe"
-      VALUE "LegalCopyright", "MIT license"
+      VALUE "LegalCopyright", "Copyright (C) 2026 Kxinha, GPL-3.0-or-later"
     END
   END
   BLOCK "VarFileInfo"

@@ -1,7 +1,10 @@
+; Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+; SPDX-License-Identifier: GPL-3.0-or-later
+;
 ; Agents Web installer for Windows 10 and 11 (NSIS 3). Installs for the current user, no administrator rights.
 ; makensis -DVERSION=2.0.0 -DSTAGE=<folder with AgentsWeb.exe, app\ and python\> -DOUT=<file.exe> installer.nsi
 ; Silent: /S. /UPDATE (used by the updater) and /START start Agents Web when done; /S alone does not.
-; https://github.com/Kxinha/AgentsWeb (MIT license)
+; https://github.com/Kxinha/AgentsWeb (GPL-3.0-or-later)
 Unicode true
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
@@ -23,7 +26,7 @@ VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "${APPNAME} installer"
-VIAddVersionKey "LegalCopyright" "MIT license"
+VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 Kxinha, GPL-3.0-or-later"
 
 !define MUI_ICON "${STAGE}\agents-web.ico"
 !define MUI_UNICON "${STAGE}\agents-web.ico"

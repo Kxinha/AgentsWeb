@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
 # Installs, uses, updates and removes the Windows build, on a throwaway Windows (the windows-latest runner of CI).
 #   packaging\test-windows.ps1 -Dist dist      dist\ has the new AgentsWeb-Setup-*.exe, dist\old\ an older one
 # A fake claude.exe (the fake CLI of tests/test_server.py) answers the chat; updates come from file:// releases.

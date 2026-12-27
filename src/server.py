@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
 # Agents Web: a local web interface for the Claude Code CLI and the Antigravity CLI (agy).
 # Python standard library only. Listens on 0.0.0.0 (IPv4) but only accepts loopback and the
 # local network (zt*, docker, VPN and similar interfaces are left out). Phones pair with a PIN.
-# https://github.com/Kxinha/AgentsWeb (MIT license)
+# https://github.com/Kxinha/AgentsWeb (GPL-3.0-or-later)
 import json, os, sys, time, threading, subprocess, signal, secrets, re, ipaddress, errno
 import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html, mimetypes, platform
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue

@@ -1,4 +1,7 @@
 #!/bin/bash
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
 # Install test of the Linux builds, run as root inside a container of a distribution (see .github/workflows/ci.yml):
 #   docker run --rm -v "$PWD:/src:ro" -v "$PWD/dist:/dist" debian:12 bash /src/packaging/test-install.sh pkg
 # MODE: pkg (the .deb, .rpm or pacman package), script (install.sh piped from curl) or appimage.

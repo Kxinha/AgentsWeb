@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Kxinha. This credit must be kept, see the end of LICENSE.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """End to end check of a Team with the real CLIs: Claude leads, Codex and Antigravity do the tasks it gives them
 in a small Python project, then Claude checks the work. Not part of the unit tests (it spends a little usage of
 one Claude, one Codex and one Antigravity account, with their cheapest models), so run it by hand:
