@@ -280,8 +280,15 @@ do_install() {
     echo script > "$APP/install-kind"
     rm -f "$tray"
     rm -rf "$APP/__pycache__" "$APP/python"
-    sed "s|^APP_DEFAULT=.*|APP_DEFAULT=\"$APP\"|" "$SRC/src/agents-web" > "$BIN/agents-web"
-    chmod 755 "$BIN/agents-web"
+    # During "agents-web update" Bash is still reading the old launcher. Replace
+    # its directory entry so the open file stays intact even if the size changes.
+    local launcher
+    launcher="$(mktemp "$BIN/.agents-web.XXXXXXXX")"
+    if ! sed "s|^APP_DEFAULT=.*|APP_DEFAULT=\"$APP\"|" "$SRC/src/agents-web" > "$launcher" ||
+       ! chmod 755 "$launcher" || ! mv -fT "$launcher" "$BIN/agents-web"; then
+        rm -f "$launcher"
+        die "could not install the launcher"
+    fi
     install -m 644 "$SRC/data/agents-web.svg" "$SHARE/icons/hicolor/scalable/apps/agents-web.svg"
     desktop_entry "$SHARE/applications/agents-web.desktop" "$BIN/agents-web"
     if [ -f "$SHARE/icons/hicolor/icon-theme.cache" ] && command -v gtk-update-icon-cache >/dev/null; then

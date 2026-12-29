@@ -126,7 +126,12 @@ script)
     [ "$(U agents-web version)" = $OLD ] && ok "agents-web version = $OLD" || bad "version $(U agents-web version)"
     start_tray /home/tester/.local/opt/agents-web/agents-web-tray
     step "update in the page (no password)"
+    # An open launcher must keep its old contents during a terminal update.
+    launcher=/home/tester/.local/bin/agents-web
+    exec 9< "$launcher"
     update_in_page script
+    if [ "$launcher" -ef /proc/self/fd/9 ]; then bad "launcher overwritten in place"; else ok "launcher replaced"; fi
+    exec 9<&-
     [ "$(U agents-web version)" = $NEW ] && ok "user copy is now $NEW" || bad "version $(U agents-web version)"
     [ -n "$(tpids agents-web-tray)" ] && ok "tray running again after the update" || bad "tray not restarted"
     step "install.sh --package over the user copy"

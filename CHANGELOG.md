@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.18.1 (2026-12-29)
+
+- Fixed a Linux terminal update from 2.17.0 that could report a Bash syntax error after a successful
+  install. The installer now replaces the launcher in one step so the running command can finish.
+- Includes the 2.18.0 changes. **New chat** shows 5-hour usage and reset times for each account.
+  In **Full access**, Claude Code tool requests such as Bash and file edits run without approval cards.
+  Questions, plan reviews and Linux password prompts stay separate.
+
 ## 2.18.0 (2026-12-29)
 
 - **New chat** shows how much of each account's 5-hour limit you have used and when it resets.
