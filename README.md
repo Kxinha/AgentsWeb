@@ -28,7 +28,7 @@ you already use, so your existing subscriptions, settings and terminal sessions 
 - **Connectors and Claude in Chrome.** The MCP servers of every AI in one place, as the CLIs see them: their state, sign in (Notion and other OAuth servers, from the phone too), add and remove. Turn on Claude in Chrome per chat and Claude uses your own browser, like `/chrome` in the terminal.
 - **Several Claude accounts.** Add extra Claude logins and pick the account per chat. Each account has its own model, effort and permission choices. When one account reaches its usage limit, the chat continues the same conversation on another one, with one click or by itself. All accounts share one Claude memory.
 - **Your model and effort by default.** Pick in Settings the model and effort every new chat of each AI starts with, so you do not change them in each chat.
-- **Real usage limits.** Shows the 5-hour session and weekly limits as reported by the CLIs themselves (Claude, Antigravity and the ChatGPT plan behind Codex), right above the message box, plus tokens per model.
+- **Real usage limits.** Shows the 5-hour session and weekly limits as reported by the CLIs themselves (Claude, Antigravity and the ChatGPT plan behind Codex), right above the message box, plus tokens per model. **New chat** shows the percentage used and time to reset for each account before you pick one. Antigravity follows the default model for new chats. Local Ollama has no 5-hour limit.
 - **Light on tokens.** The page is just a front end for the CLIs, with the same sessions and prompt cache as the terminal. `/clear` and `/compact` work for every AI, Claude chats compact by themselves at a context size you pick, and a chip in the token bar reminds you to compact when the context grows big.
 - **Terminal conversations.** Your existing `claude` and `agy` sessions show up in the sidebar. You can open, continue, rename or delete them, and a Claude chat can move to another working folder.
 - **Rich replies.** Markdown with tables, live previews of `html` and `svg` blocks in a sandboxed frame that follows the page theme, and inline images, videos, audio and PDFs for absolute file paths the agent mentions.
@@ -271,14 +271,17 @@ for agy). Pick another mode per chat from the permission chip.
 
 | Claude mode | What happens |
 |---|---|
-| Full access | everything runs without asking |
+| Full access | Agents Web automatically allows tool requests, including Bash and file changes |
 | Accept edits, ask for the rest | file edits and basic file commands such as `touch` in the working folder run, other commands show a card |
 | Ask before each action | reading files and read only commands such as `echo` run, anything else shows a card first |
 | Plan first, then approve | Claude explores and writes a plan, you approve it (then edits are accepted, or Claude asks before each change) or send it back |
 | Auto | Claude Code decides on its own which actions to allow |
 | Don't ask (deny) | anything not already allowed is refused without a card |
 
-A card shows the command, the URL or a diff of the edit. **Allow**, **Deny** (with an optional note that Claude
+Full access still shows questions, plans for review and separate Linux password requests through `pkexec`.
+Changing the mode during a reply takes effect on the next message.
+
+In modes that ask for permission, a card shows the command, the URL or a diff of the edit. **Allow**, **Deny** (with an optional note that Claude
 reads) or **Always allow <tool> here**, which stops the questions for that tool in that chat. The header lists
 those tools, and clicking the list makes Claude ask again. Questions from Claude (multiple choice or your own
 words) appear the same way, in every mode. You get a notification when the page is in the background.

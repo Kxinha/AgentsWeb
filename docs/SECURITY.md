@@ -48,7 +48,9 @@ password for a root request is only accepted over https or from the PC itself.
 ## Agents and permissions
 
 New chats run with full access (`bypassPermissions` for Claude, `--dangerously-skip-permissions` for agy).
-This is the same as running those flags in a terminal. For Claude you can choose "Ask before each action",
+In Full access, Agents Web also approves tool requests that Claude Code still sends, including shell commands
+and file changes. Questions, plan reviews and the separate root approvals below still need your input.
+For Claude you can choose "Ask before each action",
 "Accept edits, ask for the rest" or "Plan first, then approve" per chat, and every prompt becomes a card in
 the page. Anyone who can use the page can also answer those cards, so the same rules as above apply.
 "Always allow <tool> here" is stored in that chat only and can be undone from the chat header. Antigravity

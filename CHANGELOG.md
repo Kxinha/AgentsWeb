@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.18.0 (2026-12-29)
+
+- **New chat** shows how much of each account's 5-hour limit you have used and when it resets.
+  You can spot exhausted accounts before starting a chat. Antigravity shows the quota for the default
+  model for new chats. Local Ollama has no 5-hour limit.
+- **Full access** now automatically allows tool requests from Claude Code, including Bash and file edits,
+  even when the CLI still asks. This applies to the current run and saves no permanent exceptions.
+  Questions, plan reviews and Linux password requests still wait for you. If you change permissions
+  during a reply, the new mode applies from the next message.
+
 ## 2.17.0 (2026-12-21)
 
 Added

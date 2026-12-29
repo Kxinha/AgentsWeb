@@ -948,6 +948,11 @@ body.trabalhando .loop-b .lp-roda{animation-duration:1.4s}
 #pmenu .dica-c{padding:8px 10px;font-size:12px;color:var(--mu)}#pmenu .dica-c b{font:600 12.5px var(--mono);color:var(--tx)}
 @media (max-width:820px){.cmp,.m.a>details.resumo{margin-left:0}.cx-w,body[data-tema=duo] .cx-w{left:auto;top:auto;right:50%;transform:translateX(50%);bottom:24vh;width:62vw}.cx-p{opacity:.1}}
 .escolha-conta{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 8px;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--p1);font:inherit;text-align:left;color:var(--tx);cursor:pointer}
+dialog[open][data-tipo="novo"]{display:flex;flex-direction:column;overflow:hidden}
+.cota-novo{display:block;margin-top:5px;font-size:12px;color:var(--mu);line-height:1.4;font-variant-numeric:tabular-nums}
+.cota-novo .barra-m{display:block;margin:3px 0 0;height:4px}
+.cota-novo strong{color:var(--tx);font-weight:600}
+.cota-novo .alto{color:var(--am)}.cota-novo .critico{color:var(--er)}
 .escolha-conta:last-child{margin-bottom:0}
 .escolha-conta:enabled:hover,.escolha-conta:focus-visible{border-color:var(--acs);background:var(--tint)}
 .escolha-conta:disabled{opacity:.6;cursor:default}
@@ -1831,7 +1836,7 @@ const USO_CODEX=new Map();
 let usoForcando=false,usoGeralPendente=null;
 function limiteConta(c){return c.agente==="codex"?USO_CODEX.get(c.id)?.limite:USO?.limites[c.id]}
 function janelasCodex(c,L){
- const js=(L?.janelas||[]).filter(j=>j.usado!=null).map(j=>({n:j.nome,p:j.usado,z:j.reinicia,cinco:j.minutos===300}));
+ const js=(L?.janelas||[]).filter(j=>j.usado!=null).map(j=>({n:j.nome,p:j.usado,z:j.reinicia,cinco:j.minutos===300,semanal:j.minutos===10080,limite:j.limite}));
  if(!js.length&&USO_CODEX.get(c.id)?.pedido)js.push({n:"5 hours",cinco:true});
  return js;
 }
@@ -1932,7 +1937,7 @@ function desenharUso(){
   corpo.append(m);
  }
  if(!corpo.children.length)corpo.append(el("div",{class:"medidor"},"Loading usage…"));
- U.append(cab,corpo);corpo.scrollTop=rol;desenharTrilho();
+ U.append(cab,corpo);corpo.scrollTop=rol;desenharTrilho();desenharCotasNovo();
 }
 function redesenharUso(soCodex=false){
  desenharUso();desenharCotasBarra();
@@ -1965,8 +1970,8 @@ async function carregarUsoCodex(forcar=false,conta=null){
 function carregarUso(forcar){
  if(!forcar&&usoGeralPendente)return usoGeralPendente;
  const pedido=api("/api/uso?sem_codex=1"+(forcar?"&forcar="+encodeURIComponent(forcar):""))
-  .then(uso=>{USO=uso;redesenharUso();return true}).catch(()=>false)
-  .finally(()=>{if(usoGeralPendente===pedido)usoGeralPendente=null});
+  .then(uso=>{USO=uso;return true}).catch(()=>false)
+  .finally(()=>{if(usoGeralPendente===pedido)usoGeralPendente=null;redesenharUso()});
  usoGeralPendente=pedido;
  return pedido;
 }
@@ -2248,7 +2253,7 @@ function desenharCab(){
  if(c.agente!=="ollama"||ollamaPronto(conta?.status)){const es=esforcosDe(c.agente,c.modelo,c.conta);if(es)C.append(chipSel("gauge","Reasoning effort",es,valorEsforco(c.agente,c.modelo,c.effort),
    v=>salvarCfg(c.agente==="agy"?juntaModelo("agy",valorModelo("agy",c.modelo),v):{effort:v})))}
  if(c.agente!=="ollama"){
-  const acesso=chipSel("shield","Permissions",PERMS[c.agente],c.perm||"",v=>salvarCfg("perm",v));
+  const acesso=chipSel("shield","Permissions",PERMS[c.agente],c.perm||"",mudarPerm);
   acesso.classList.toggle("acesso-total",["full","skip","bypassPermissions"].includes(c.perm));
   C.append(acesso);
   if(EST.windows&&EST.admin!=null)C.append(chipAdmin());
@@ -3116,10 +3121,11 @@ function listaHist(){
 function guardaHist(t){t=(t||"").trim();if(!t||t.length>8000)return;let g=[];try{g=JSON.parse(LS.get("ag.hist","[]"))}catch{}
  if(!Array.isArray(g))g=[];LS.set("ag.hist",JSON.stringify([t,...g.filter(x=>x!==t)].slice(0,100)))}
 const CICLO={claude:["bypassPermissions","acceptEdits","plan","manual"],agy:["skip","accept-edits","plan"],codex:["full","workspace-write","read-only"]};
-async function ciclaPerm(){
- if(!CHAT)return;const l=CICLO[CHAT.agente];if(!l)return;
- const v=l[(l.indexOf(CHAT.perm)+1)%l.length];await salvarCfg("perm",v);
- if(CHAT.perm===v)toast(((PERMS[CHAT.agente].find(p=>p[0]===v)||[])[1]||v)+(VIVO?" · from the next message":""))}
+async function mudarPerm(v){
+ await salvarCfg("perm",v);
+ if(CHAT?.perm===v)toast(((PERMS[CHAT.agente].find(p=>p[0]===v)||[])[1]||v)+(VIVO?" · from the next message":""))}
+function ciclaPerm(){
+ if(!CHAT)return;const l=CICLO[CHAT.agente];if(l)return mudarPerm(l[(l.indexOf(CHAT.perm)+1)%l.length])}
 $("#txt").addEventListener("keydown",e=>{
  if(e.isComposing||e.defaultPrevented||PM||e.altKey||e.ctrlKey||e.metaKey)return;
  const T=$("#txt");
@@ -3255,8 +3261,34 @@ async function novoChat(agente,conta,origem){
  }
  CRIADOS.add(c.id);await carregarEstado();await abrir(c.id,false,origem);$("#txt").focus();return c;
 }
+// Refresh only the meter so a quota response never moves focus or replaces a Start button.
+function desenharCotasNovo(){
+ if(!dlg.open||dlg.dataset.tipo!=="novo")return;
+ for(const d of dlg.querySelectorAll(".cota-novo")){
+  const c=EST.contas.find(x=>x.id===d.dataset.conta);
+  if(!c||c.agente==="ollama")continue;
+  const L=limiteConta(c),r=resumoConta(c,padraoNovo(c.agente)?.modelo||"");
+  // Codex can also return separate limits for specialist tools.
+  const ls=r.ls.filter(j=>!j.limite||j.limite==="codex");
+  const j=ls.find(j=>j.cinco),s=j&&estadoCincoHoras(c,j,L);
+  const lendo=c.agente==="codex"?USO_CODEX.get(c.id)?.pedido:usoGeralPendente;
+  d.replaceChildren();
+  d.title=[r.grupo,j?.z?"Resets "+diaHora(j.z):"",s?.quando?"Updated "+quando(s.quando):""].filter(Boolean).join(" · ");
+  if(j?.p==null)d.append(lendo?"5h · Checking…":"5h · Unavailable");
+  else if(j.z&&dt(j.z)<=Date.now())d.append("5h · Reset pending");
+  else{
+   const cor=nivel(j.p);
+   d.append(el("strong",{class:cor},"5h · "+fmtP(j.p)+" used"),
+    s.antigo?" · Last known":j.p>=100?" · Limit reached":"",
+    j.z?" · Resets in "+falta(j.z):"",
+    el("span",{class:"barra-m","aria-hidden":"true"},el("u",{class:cor,style:"width:"+Math.max(0,Math.min(100,j.p))+"%"})));
+  }
+  if(ls.some(x=>(x.semanal||x.n==="Weekly")&&x.p>=100&&(!x.z||dt(x.z)>Date.now())&&!(x.antigo||L?.antigo)))
+   d.append(el("strong",{class:"critico",style:"display:block"},"Weekly limit reached"));
+ }
+}
 $("#novoBtn").onclick=()=>{
- abreDlg("New chat","estreito");const B=$("#dlgB");
+ abreDlg("New chat","estreito","novo");const B=$("#dlgB");
  for(const ct of EST.contas){
   const s=ct.status;
   const ollama=ct.agente==="ollama",setup=ollama&&!ollamaPronto(s);
@@ -3268,6 +3300,8 @@ $("#novoBtn").onclick=()=>{
   if(status)info.append(el("small",{},status));
   const tp=!setup&&!s?.falta&&textoPadrao(ct.agente);
   if(tp)info.append(el("small",{class:"padrao-novo"},tp));
+  const cota=el("span",{class:"cota-novo",id:"cota-novo-"+ct.id,"data-conta":ct.id},ollama?"Local · No 5h limit":"");
+  info.append(cota);bt.setAttribute("aria-describedby",cota.id);
   bt.append(avatar(ct.agente,true),info,el("span",{class:"iniciar-conta"},setup?"Set up":"Start"));
   if(!ollama&&s?.falta)bt.lastChild.hidden=true;
   B.append(bt);
@@ -3275,6 +3309,8 @@ $("#novoBtn").onclick=()=>{
  const ln=el("button",{class:"btn ghost txt",style:"margin-top:4px"});ln.innerHTML=ic("cpu",13)+"Default model and effort";
  ln.onclick=()=>{ajustes();$("#ajNovos")?.scrollIntoView({block:"start"})};
  B.append(el("div",{style:"display:flex;justify-content:flex-end"},ln));
+ if(!USO||Date.now()/1000-USO.agora>60)carregarUso();
+ carregarUsoCodex();desenharCotasNovo();
 };
 $("#chamaBtn").onclick=()=>dlgChamar();
 function dlgChamar(preferida){
@@ -4093,7 +4129,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
  salvaNovos();
  await carregarEstado();
  api("/api/modelos?agente=claude").then(m=>{MODELOS.claude=m;if(CHAT)desenharCab()}).catch(()=>{});
- api("/api/modelos?agente=agy").then(m=>{MODELOS.agy=m;if(CHAT)desenharCab()}).catch(()=>{});
+ api("/api/modelos?agente=agy").then(m=>{MODELOS.agy=m;desenharCotasNovo();if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/modelos?agente=codex").then(m=>{MODELOS.codex=m;if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/modelos?agente=ollama").then(m=>{MODELOS.ollama=m;if(CHAT)desenharCab()}).catch(()=>{});
  api("/api/contas/status").then(async()=>{await carregarEstado();if(CHAT?.agente==="ollama")desenharCab()}).catch(()=>{});

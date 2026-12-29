@@ -937,6 +937,27 @@ class TestServidor(unittest.TestCase):
         return {d["response"]["request_id"]: d["response"]["response"] for d in self.s.stdin_claude()
                 if d.get("type") == "control_response"}
 
+    def test_acesso_total_sem_cartao_nem_excecao_permanente(self):
+        c = self.novo_chat(perm="bypassPermissions")
+        url = f"/api/chats/{c['id']}"
+        self.s.api(url + "/enviar", {"texto": "ask tool"})
+        chat = self.s.espera_parado(c["id"])
+        self.assertEqual(chat["mensagens"][-1]["texto"], "tool allow")
+        self.assertNotIn("pedidos", chat["mensagens"][-1])
+        self.assertFalse(chat.get("permitidos"))
+        self.assertEqual(self.respostas_ctl()["r1"], {"behavior": "allow", "updatedInput": {"command": "ls /"}})
+        self.s.api(url + "/enviar", {"texto": "ask plan"})
+        plano = self.s.espera_pedido(c["id"])
+        self.assertEqual(plano["tipo"], "plano")
+        self.s.api("/api/pedido", {"id": plano["id"], "acao": "negar"})
+        self.s.espera_parado(c["id"])
+        self.s.api(url + "/config", {"perm": "acceptEdits"})
+        self.s.api(url + "/enviar", {"texto": "ask tool"})
+        pedido = self.s.espera_pedido(c["id"])
+        self.assertEqual(pedido["ferramenta"], "Bash")
+        self.s.api("/api/pedido", {"id": pedido["id"], "acao": "negar"})
+        self.s.espera_parado(c["id"])
+
     def test_aprovar_negar_e_sempre(self):
         c = self.novo_chat(perm="manual")
         self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "ask tool"})
@@ -965,7 +986,7 @@ class TestServidor(unittest.TestCase):
         self.assertEqual(r["permitidos"], [])
 
     def test_pergunta(self):
-        c = self.novo_chat()
+        c = self.novo_chat(perm="bypassPermissions")
         self.s.api(f"/api/chats/{c['id']}/enviar", {"texto": "ask question"})
         p = self.s.espera_pedido(c["id"])
         self.assertEqual(p["tipo"], "pergunta")

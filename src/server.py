@@ -11,7 +11,7 @@ import shutil, uuid, urllib.parse, http.server, http.client, socketserver, html,
 import ssl, hmac, hashlib, socket, unicodedata, struct, shlex, sqlite3, base64, gzip, queue
 from pathlib import Path
 
-VERSAO = "2.17.0"
+VERSAO = "2.18.0"
 BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 WIN = os.name == "nt"
@@ -1582,8 +1582,11 @@ class Execucao:
             if r.get("subtype") != "can_use_tool":
                 self.escreve({"type": "control_response", "response": {
                     "subtype": "error", "request_id": d.get("request_id"), "error": "not supported by Agents Web"}})
-            elif (r.get("tool_name") not in ("AskUserQuestion", "ExitPlanMode")
-                  and r.get("tool_name") in (self.chat.get("permitidos") or [])):
+            # Claude may still ask over stdio in bypassPermissions. Use this run's mode
+            # (including guests), without adding a lasting "Always allow" exception.
+            elif (r.get("tool_name") and r["tool_name"] not in ("AskUserQuestion", "ExitPlanMode")
+                  and (self.chat.get("perm") == "bypassPermissions"
+                       or r["tool_name"] in (self.chat.get("permitidos") or []))):
                 self.responde_ctl(d.get("request_id"), {"behavior": "allow", "updatedInput": r.get("input") or {}})
             else:
                 ctl_novo(self, d.get("request_id"), r)
